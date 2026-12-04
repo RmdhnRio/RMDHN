@@ -1,0 +1,324 @@
+import { useEffect, useRef, useState } from 'react';
+import { Maximize2, X } from 'lucide-react';
+import { ScrollReveal } from './ScrollReveal';
+import { playHoverTick, playKeyClick } from '../utils/sound';
+
+type GlyphArtworkId = 'blueprint' | 'boot-matrix' | 'identity-lockup' | 'companions';
+
+interface ConceptItem {
+  id: GlyphArtworkId;
+  index: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  spanClass: string;
+}
+
+const CONCEPTS: ConceptItem[] = [
+  {
+    id: 'blueprint',
+    index: '01.',
+    title: 'Three-View Industrial Blueprint',
+    subtitle: '11° Tilted Bezel · Dual-Side Vents · Rear I/O Bay',
+    description:
+      'Complete orthographic chassis schematic showing the backward-leaning front bezel, sculpted chin overhang, five lower ventilation louvers on both flanks, and recessed rear switch and power port.',
+    spanClass: 'lg:col-span-3',
+  },
+  {
+    id: 'boot-matrix',
+    index: '02.',
+    title: 'Dynamic Boot Interface',
+    subtitle: 'CRT Scanline Aperture · Segmented LCD Progress',
+    description:
+      'A tactile monochrome grid display that drives the vintage-TV zoom portal before handing control seamlessly to the live spatial workspace.',
+    spanClass: 'lg:col-span-2',
+  },
+  {
+    id: 'identity-lockup',
+    index: '03.',
+    title: 'Identity Hardware Unit',
+    subtitle: 'RMDHN Pixel Lockup · Modular Side Vents',
+    description:
+      'Compact architectural proportions featuring precision micro-perforated side vents and crisp dot-matrix lettering across an anti-glare CRT glass face.',
+    spanClass: 'lg:col-span-1',
+  },
+  {
+    id: 'companions',
+    index: '04.',
+    title: 'Expressive Companion Studies',
+    subtitle: 'Pointer-Tracking Eyes · Tactile Caret Switch',
+    description:
+      'Three form-factor explorations pairing industrial geometry with playful digital personality—from isometric display cubes to cursor-following pixel eyes anchored by the signature black ^ switch.',
+    spanClass: 'lg:col-span-3',
+  },
+];
+
+function renderGlyphFrame(id: GlyphArtworkId, tick: number, expanded: boolean): string {
+  const pulse = Math.floor(tick / 4);
+  const scanRow = tick % 11;
+
+  if (id === 'blueprint') {
+    const heart = pulse % 2 === 0 ? '  ██ ██  ' : '  ▓▓ ▓▓  ';
+    const heartMid = pulse % 2 === 0 ? ' ███████ ' : ' ▓▓▓▓▓▓▓ ';
+    const heartBot = pulse % 2 === 0 ? '   ███   ' : '   ▓▓▓   ';
+    const scanChar = (row: number) => (row === scanRow ? '─' : '·');
+    return [
+      `  FRONT 3/4 VIEW              SIDE PROFILE (11°)          REAR I/O BAY`,
+      `  ┌───────────────────┐          ▄███████████▄            ┌───────────────────┐`,
+      `  │ ╔═══════════════╗ │        ▄█▀           ▀█▄          │ ╭───────────────╮ │`,
+      `  │ ║${scanChar(2)}${heart}${scanChar(2)}    ║ │       █▀  TILT 11°   ▀█         │ │               │ │`,
+      `  │ ║${scanChar(3)}${heartMid}${scanChar(3)}    ║ │      █                 █        │ │   BACK SHELL  │ │`,
+      `  │ ║${scanChar(4)}  █████      ║ │      █                 █        │ │   SOFT DOME   │ │`,
+      `  │ ║${scanChar(5)}${heartBot}${scanChar(5)}    ║ │      █                 █        │ │               │ │`,
+      `  │ ╚═══════════════╝ │      █  ══════════     █        │ │  [⏻]     (◎)  │ │`,
+      `  │ [ ^ ]       ◦ ═══ │      █  ══════════     █        │ ╰──┬─────────┬──╯ │`,
+      `  └──┬─────────────┬──┘       ▀█▄▄▄▄▄▄▄▄▄▄▄▄▄██▀        │ ===│ [█]  (•)│=== │`,
+      `     └─────────────┘             └─────────┘            └───────────────────┘`,
+    ].join('\n');
+  }
+
+  if (id === 'boot-matrix') {
+    const total = expanded ? 28 : 22;
+    const fill = ((tick % (total + 1)) + total) % (total + 1);
+    const bar = '█'.repeat(fill) + '░'.repeat(total - fill);
+    const pct = String(Math.round((fill / total) * 100)).padStart(3, '0');
+    const wave = Array.from({ length: total + 4 }, (_, i) => {
+      const v = Math.sin(i * 0.45 + tick * 0.35);
+      return v > 0.55 ? '^' : v > 0 ? '+' : '·';
+    }).join('');
+    return [
+      `  ┌────────────────────────────────────┐`,
+      `  │  ${wave}  │`,
+      `  │                                    │`,
+      `  │     L O A D I N G . . .  ${pct}%      │`,
+      `  │     [${bar}]     │`,
+      `  │                                    │`,
+      `  │  CRT APERTURE · PORTAL CALIBRATED  │`,
+      `  │  ${wave.split('').reverse().join('')}  │`,
+      `  └────────────────────────────────────┘`,
+    ].join('\n');
+  }
+
+  if (id === 'identity-lockup') {
+    const caret = pulse % 2 === 0 ? '[^]' : '[▲]';
+    return [
+      `  ┌──────────────────────────┐`,
+      `  │  ███▄ █▄ ▄█ ███▄ █ █ █▄█ │`,
+      `  │  █  █ █ █ █ █  █ ███ █▀█ │`,
+      `  │  ███▀ █   █ █  █ █ █ █ █ │`,
+      `  │  █  █ █   █ ███▀ █ █ █ █ │`,
+      `  │ ──────────────────────── │`,
+      `  │  ${caret}  UNIT 01  ·  ◦ ═══  │`,
+      `  └──────────────────────────┘`,
+    ].join('\n');
+  }
+
+  // Expressive Companions Trio
+  const blink = tick % 18 === 0;
+  const eyeTop = blink ? ' ───  ─── ' : ' ███  ███ ';
+  const eyeMid = blink ? '          ' : ' ███  ███ ';
+  const smile = pulse % 2 === 0 ? '╰────╯' : '╰════╯';
+  return [
+    `    CUBE COMPANION              CRT EYES UNIT               ISOMETRIC NODE`,
+    `    ╭──────────────╮          ┌─────────────────┐            ╱──────────╲`,
+    `   ╱                ╲         │ ╔═════════════╗ │          ╱  ┌────────┐  ╲`,
+    `  │   ●          ●   │        │ ║  ${eyeTop} ║ │         │   │${eyeTop}│  │`,
+    `  │      ${smile}      │ [^]    │ ║  ${eyeMid} ║ │         │   │${eyeMid}│[^]`,
+    `  │                  │        │ ╚═════════════╝ │         │   └────────┘  │`,
+    `   ╲────────────────╱         │  [^]      ◦ ═══ │          ╲              ╱`,
+    `    ╰──────•••─────╯          └───┬─────────┬───┘            ╲──────────╱`,
+  ].join('\n');
+}
+
+interface GlyphPlateCanvasProps {
+  id: GlyphArtworkId;
+  useAmber: boolean;
+  expanded?: boolean;
+}
+
+function GlyphPlateCanvas({ id, useAmber, expanded = false }: GlyphPlateCanvasProps) {
+  const [tick, setTick] = useState(0);
+  const activeRef = useRef(false);
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const interval = window.setInterval(() => {
+      setTick((prev) => prev + (activeRef.current || expanded ? 1 : 1));
+    }, 180);
+    return () => window.clearInterval(interval);
+  }, [expanded]);
+
+  const ascii = renderGlyphFrame(id, tick, expanded);
+
+  return (
+    <div
+      onMouseEnter={() => {
+        activeRef.current = true;
+      }}
+      onMouseLeave={() => {
+        activeRef.current = false;
+      }}
+      className={`lcd-grid-bg flex w-full items-center justify-center overflow-hidden rounded-[14px] border border-[#141413]/10 bg-[#E7EAE6] p-5 shadow-[inset_0_2px_12px_rgba(20,20,19,0.08)] dark:border-white/10 dark:bg-[#0B1010] dark:shadow-[inset_0_2px_18px_rgba(0,0,0,0.72)] ${
+        expanded ? 'min-h-[300px] sm:min-h-[340px]' : 'h-60 sm:h-68'
+      }`}
+    >
+      <pre
+        aria-label={`Live procedural ASCII glyph diagram for ${id}`}
+        className={`select-none overflow-x-auto font-mono leading-[1.35] transition-transform duration-300 ease-out group-hover:scale-[1.02] ${
+          expanded ? 'text-[10px] sm:text-[13px]' : 'text-[8.5px] sm:text-[10.5px]'
+        } ${
+          useAmber
+            ? 'text-[#9C3F14] dark:text-[#F59E56]'
+            : 'text-[#0E5C43] dark:text-[#34F5B5]'
+        }`}
+      >
+        {ascii}
+      </pre>
+    </div>
+  );
+}
+
+interface HardwareShowcaseProps {
+  soundEnabled: boolean;
+}
+
+export function HardwareShowcase({ soundEnabled }: HardwareShowcaseProps) {
+  const [selected, setSelected] = useState<ConceptItem | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!selected) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSelected(null);
+        triggerRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selected]);
+
+  const closeModal = () => {
+    setSelected(null);
+    requestAnimationFrame(() => {
+      triggerRef.current?.focus();
+    });
+  };
+
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {CONCEPTS.map((item, idx) => {
+          const useAmberHover = idx % 2 === 1;
+          return (
+            <ScrollReveal
+              key={item.id}
+              delayMs={idx * 100}
+              className={`flex ${item.spanClass}`}
+            >
+              {/* Concentric radii per better-ui: outer 24px = inner 14px + padding ~10–20px */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  triggerRef.current = e.currentTarget;
+                  playKeyClick(soundEnabled);
+                  setSelected(item);
+                }}
+                onMouseEnter={() => playHoverTick(soundEnabled)}
+                className={`frosted-panel frosted-panel-interactive subtle-neon-ring ${
+                  useAmberHover ? 'frosted-amber-hover' : ''
+                } group flex w-full cursor-pointer flex-col overflow-hidden rounded-[24px] p-5 text-start sm:p-6`}
+              >
+                <div className="relative w-full">
+                  <GlyphPlateCanvas id={item.id} useAmber={useAmberHover} />
+
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#141413]/10 bg-[#F4F1EA]/90 text-[#141413] opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 dark:border-white/15 dark:bg-[#14161A]/90 dark:text-[#F4F1EA]"
+                  >
+                    <Maximize2 className="h-4 w-4" strokeWidth={1.75} />
+                  </span>
+                </div>
+
+                <div className="mt-5 flex flex-1 flex-col justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-[#76736B] dark:text-[#9A9891]">
+                      {item.subtitle}
+                    </p>
+                    <h3 className="mt-1.5 font-display text-xl font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+                      <span
+                        className={`mr-2 font-mono text-sm font-medium tabular-nums ${
+                          useAmberHover
+                            ? 'text-[#C9561E] dark:text-[#F47C3C]'
+                            : 'text-[#008A60] dark:text-[#34F5B5]'
+                        }`}
+                      >
+                        {item.index}
+                      </span>
+                      {item.title}
+                    </h3>
+                    <p className="mt-2.5 max-w-[65ch] text-sm leading-relaxed text-[#52504A] [text-wrap:pretty] dark:text-[#B9B5AA]">
+                      {item.description}
+                    </p>
+                  </div>
+                </div>
+              </button>
+            </ScrollReveal>
+          );
+        })}
+      </div>
+
+      {/* Inspection Lightbox Modal with overscroll-behavior: contain (better-ui) */}
+      {selected && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={selected.title}
+          onClick={closeModal}
+          className="fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-[#141413]/65 p-4 backdrop-blur-md sm:p-8"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="frosted-panel relative w-full max-w-4xl overflow-hidden rounded-[26px] bg-[#F4F1EA]/95 p-5 shadow-2xl dark:bg-[#101317]/95 sm:p-7"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-medium text-[#76736B] dark:text-[#9A9891]">
+                  {selected.subtitle}
+                </p>
+                <h3 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+                  {selected.index} {selected.title}
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  playKeyClick(soundEnabled);
+                  closeModal();
+                }}
+                aria-label="Close schematic preview"
+                className="press-scale subtle-neon-ring inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#141413]/12 bg-[#ECE7DC] text-[#141413] hover:bg-[#E2DCD0] dark:border-white/12 dark:bg-[#1C1F26] dark:text-[#F4F1EA] dark:hover:bg-[#262A33] cursor-pointer"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </div>
+
+            <div className="mt-5">
+              <GlyphPlateCanvas
+                id={selected.id}
+                useAmber={selected.id === 'boot-matrix' || selected.id === 'companions'}
+                expanded
+              />
+            </div>
+
+            <p className="mt-4 max-w-[70ch] text-sm leading-relaxed text-[#52504A] [text-wrap:pretty] dark:text-[#B9B5AA]">
+              {selected.description}
+            </p>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

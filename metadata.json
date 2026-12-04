@@ -1,0 +1,6 @@
+{
+  "name": "RMDHN Spatial Console",
+  "description": "Retro-futuristic 3D console experience with ASCII onboarding, Lenis smooth scroll, frosted glass surfaces, and adaptive bone-white and obsidian themes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
