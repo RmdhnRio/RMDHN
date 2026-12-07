@@ -1,0 +1,307 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learning Journey (Notion Notes) — RMDHN Spatial Console</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#004C36',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#16654B',
+        'light-on-primary-container': '#96DFBF',
+        'light-secondary': '#A1400E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDBCD',
+        'light-on-secondary-container': '#6B2500',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-background': '#EFECE6',
+        'light-on-background': '#141413',
+        'light-surface': '#F7F5F0',
+        'light-surface-container-low': '#F1EFE9',
+        'light-surface-container': '#EAE7E0',
+        'light-surface-container-high': '#E2DFD7',
+        'light-on-surface': '#141413',
+        'light-on-surface-variant': '#5F5E59',
+        'light-outline': '#6F7973',
+        'light-outline-variant': '#D9D5CC',
+        'light-ink': '#141413',
+        'light-on-ink': '#F7F5F0',
+        'light-crt-bg': '#E6ECE7',
+        'light-on-crt': '#004C36',
+        'dark-primary': '#22E39B',
+        'dark-on-primary': '#003827',
+        'dark-primary-container': '#16654B',
+        'dark-on-primary-container': '#96DFBF',
+        'dark-secondary': '#F59E0B',
+        'dark-on-secondary': '#361800',
+        'dark-secondary-container': '#591D00',
+        'dark-on-secondary-container': '#FFDBCD',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-background': '#0A0D0C',
+        'dark-on-background': '#F4F2EC',
+        'dark-surface': '#121615',
+        'dark-surface-container-low': '#161B19',
+        'dark-surface-container': '#1B211F',
+        'dark-surface-container-high': '#232A27',
+        'dark-on-surface': '#F4F2EC',
+        'dark-on-surface-variant': '#9CA39F',
+        'dark-outline': '#89938D',
+        'dark-outline-variant': '#262D2A',
+        'dark-ink': '#F4F2EC',
+        'dark-on-ink': '#121615',
+        'dark-crt-bg': '#080C0A',
+        'dark-on-crt': '#22E39B',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Afacad Flux"', 'sans-serif'],
+        'headline': ['"Afacad Flux"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Source Code Pro"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['52px', { lineHeight: '56px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'headline-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Afacad+Flux:wght@500;700&amp;family=Instrument+Sans:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background dark:bg-dark-background dark:text-dark-on-background font-body antialiased transition-colors duration-surface-enter">
+  <div class="min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Persistent App Shell Header -->
+    <header class="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-background/95 dark:bg-dark-background/95 sticky top-0 z-30">
+      <div class="max-w-[1200px] mx-auto px-6 h-16 flex items-center justify-between gap-4">
+        <a href="#top" class="inline-flex items-center gap-2.5 text-light-on-surface dark:text-dark-on-surface">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded bg-light-ink text-light-on-ink dark:bg-dark-surface-container-high dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md" data-design-text-token="label-md">^</span>
+          <span class="font-headline text-title-lg tracking-tight" data-design-text-token="title-lg">RMDHN</span>
+        </a>
+
+        <nav aria-label="Primary Navigation" class="hidden md:flex items-center gap-6">
+          <a href="#overview" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors" data-design-text-token="body-md">Overview</a>
+          <a href="#projects" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors" data-design-text-token="body-md">Projects</a>
+          <a href="#social" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors" data-design-text-token="body-md">Social</a>
+          <a href="#blog" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors" data-design-text-token="body-md">Blog</a>
+          <a href="#notes" class="font-label text-label-lg text-light-secondary dark:text-dark-secondary border-b-2 border-light-secondary dark:border-dark-secondary py-1" data-design-text-token="label-lg">Notes</a>
+          <a href="#rirekisho" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors" data-design-text-token="body-md">Rirekisho</a>
+          <a href="#shokumukeirekisho" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors" data-design-text-token="body-md">Shokumukeirekisho</a>
+        </nav>
+
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 bg-light-ink text-light-on-ink dark:bg-dark-primary dark:text-dark-on-primary transition-colors duration-state-change ease-state-change hover:opacity-90">
+          <span class="font-label text-label-md" data-design-text-token="label-md">Start Project</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-[1200px] w-full mx-auto px-6 py-12 flex flex-col gap-12">
+      <!-- Header & Notion Sync Telemetry -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div class="lg:col-span-8 rounded-xl p-8 bg-light-surface border border-light-outline-variant dark:bg-dark-surface dark:border-dark-outline-variant flex flex-col justify-between gap-6">
+          <div class="flex flex-col gap-3">
+            <span class="font-label text-label-md text-light-primary dark:text-dark-primary" data-design-text-token="label-md">Notion Knowledge Base · Learning Journey</span>
+            <h1 class="font-display text-display-lg text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="display-lg">
+              Public study logs, shader math, and language notes.
+            </h1>
+            <p class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant max-w-prose text-pretty" data-design-text-token="body-lg">
+              Structured Notion databases synced to the console—tracking active technical deep dives, JLPT N2 study blocks, and WebGPU experiments.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <a href="https://notion.so" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center gap-2 rounded-full px-5 py-2.5 bg-light-ink text-light-on-ink dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-lg hover:opacity-90">
+              <span data-design-text-token="label-lg">Open Notion Workspace</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">north_east</span>
+            </a>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">Last synced: 2026-12-06 · 14:20 UTC+7</span>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4 rounded-xl p-6 bg-light-surface border border-light-outline-variant dark:bg-dark-surface dark:border-dark-outline-variant flex flex-col justify-between gap-4">
+          <span class="font-label text-label-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="label-sm">Q4 2026 STUDY SPRINT</span>
+          <div class="flex flex-col gap-4">
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">WebGPU &amp; WGSL</span>
+                <span class="font-label text-label-sm text-light-primary dark:text-dark-primary tabular-nums" data-design-text-token="label-sm">78%</span>
+              </div>
+              <div class="h-2 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full w-[78%] rounded-full bg-light-primary dark:bg-dark-primary"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Japanese (JLPT N2)</span>
+                <span class="font-label text-label-sm text-light-secondary dark:text-dark-secondary tabular-nums" data-design-text-token="label-sm">64%</span>
+              </div>
+              <div class="h-2 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full w-[64%] rounded-full bg-light-secondary dark:bg-dark-secondary"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Rust / WASM Tooling</span>
+                <span class="font-label text-label-sm text-light-primary dark:text-dark-primary tabular-nums" data-design-text-token="label-sm">90%</span>
+              </div>
+              <div class="h-2 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+                <div class="h-full w-[90%] rounded-full bg-light-primary dark:bg-dark-primary"></div>
+              </div>
+            </div>
+          </div>
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums" data-design-text-token="label-sm">42 Notes · 14 Completed Modules</span>
+        </div>
+      </section>
+
+      <!-- Notion Database Table -->
+      <section class="flex flex-col gap-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span class="font-label text-label-sm text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">01 · Notion Database Index</span>
+            <h2 class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">Study Modules &amp; Notes</h2>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button data-component-id="chip-filter-active" data-component-type="chip" data-component-variant="filter" aria-pressed="true" type="button" class="rounded-full px-3.5 py-1.5 bg-light-ink text-light-on-ink dark:bg-dark-primary dark:text-dark-on-primary font-label text-label-md">
+              <span data-design-text-token="label-md">All Modules</span>
+            </button>
+            <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="rounded-full px-3.5 py-1.5 bg-light-surface text-light-on-surface border border-light-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-label-md">
+              <span data-design-text-token="label-md">Graphics</span>
+            </button>
+            <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="rounded-full px-3.5 py-1.5 bg-light-surface text-light-on-surface border border-light-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-label-md">
+              <span data-design-text-token="label-md">Engineering</span>
+            </button>
+            <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="rounded-full px-3.5 py-1.5 bg-light-surface text-light-on-surface border border-light-outline-variant dark:bg-dark-surface dark:text-dark-on-surface dark:border-dark-outline-variant font-label text-label-md">
+              <span data-design-text-token="label-md">Japanese</span>
+            </button>
+          </div>
+        </div>
+
+        <div data-component-id="table-interactive" data-component-type="table" data-component-variant="interactive" class="w-full overflow-x-auto rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low">
+                <th scope="col" class="px-5 py-3.5 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="label-md">Note Title</span></th>
+                <th scope="col" class="px-5 py-3.5 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="label-md">Domain</span></th>
+                <th scope="col" class="px-5 py-3.5 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="label-md">Status</span></th>
+                <th scope="col" aria-sort="descending" class="px-5 py-3.5 font-label text-label-md text-light-primary dark:text-dark-primary"><span data-design-text-token="label-md">Updated</span></th>
+                <th scope="col" class="px-5 py-3.5 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-right"><span data-design-text-token="label-md">Shortcut</span></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+              <tr class="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors">
+                <td class="px-5 py-4 font-title text-title-md text-light-on-surface dark:text-dark-on-surface"><span data-design-text-token="title-md">Signed Distance Functions &amp; Raymarching Primitives</span></td>
+                <td class="px-5 py-4 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="label-sm">GLSL / Graphics</span></td>
+                <td class="px-5 py-4"><span class="rounded-full px-2.5 py-1 bg-light-surface-container dark:bg-dark-surface-container font-label text-label-sm text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">In Progress</span></td>
+                <td class="px-5 py-4 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums"><span data-design-text-token="label-sm">2026-12-04</span></td>
+                <td class="px-5 py-4 text-right"><a href="#notion-1" class="inline-flex items-center gap-1 font-label text-label-md text-light-primary dark:text-dark-primary hover:underline"><span data-design-text-token="label-md">Open Note</span><span class="material-symbols-outlined text-[15px]" aria-hidden="true">north_east</span></a></td>
+              </tr>
+              <tr class="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors">
+                <td class="px-5 py-4 font-title text-title-md text-light-on-surface dark:text-dark-on-surface"><span data-design-text-token="title-md">Rirekisho &amp; Shokumukeirekisho Business Keigo</span></td>
+                <td class="px-5 py-4 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="label-sm">Japanese · N2</span></td>
+                <td class="px-5 py-4"><span class="rounded-full px-2.5 py-1 bg-light-surface-container dark:bg-dark-surface-container font-label text-label-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="label-sm">Verified</span></td>
+                <td class="px-5 py-4 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums"><span data-design-text-token="label-sm">2026-11-29</span></td>
+                <td class="px-5 py-4 text-right"><a href="#notion-2" class="inline-flex items-center gap-1 font-label text-label-md text-light-primary dark:text-dark-primary hover:underline"><span data-design-text-token="label-md">Open Note</span><span class="material-symbols-outlined text-[15px]" aria-hidden="true">north_east</span></a></td>
+              </tr>
+              <tr class="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors">
+                <td class="px-5 py-4 font-title text-title-md text-light-on-surface dark:text-dark-on-surface"><span data-design-text-token="title-md">WebGPU Compute Shaders for Particle Fields</span></td>
+                <td class="px-5 py-4 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="label-sm">WGSL / Compute</span></td>
+                <td class="px-5 py-4"><span class="rounded-full px-2.5 py-1 bg-light-surface-container dark:bg-dark-surface-container font-label text-label-sm text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">In Progress</span></td>
+                <td class="px-5 py-4 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums"><span data-design-text-token="label-sm">2026-11-21</span></td>
+                <td class="px-5 py-4 text-right"><a href="#notion-3" class="inline-flex items-center gap-1 font-label text-label-md text-light-primary dark:text-dark-primary hover:underline"><span data-design-text-token="label-md">Open Note</span><span class="material-symbols-outlined text-[15px]" aria-hidden="true">north_east</span></a></td>
+              </tr>
+              <tr class="hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-colors">
+                <td class="px-5 py-4 font-title text-title-md text-light-on-surface dark:text-dark-on-surface"><span data-design-text-token="title-md">WCAG Contrast Luminance Math &amp; Perceptual Tones</span></td>
+                <td class="px-5 py-4 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant"><span data-design-text-token="label-sm">Design Systems</span></td>
+                <td class="px-5 py-4"><span class="rounded-full px-2.5 py-1 bg-light-surface-container dark:bg-dark-surface-container font-label text-label-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="label-sm">Verified</span></td>
+                <td class="px-5 py-4 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums"><span data-design-text-token="label-sm">2026-11-12</span></td>
+                <td class="px-5 py-4 text-right"><a href="#notion-4" class="inline-flex items-center gap-1 font-label text-label-md text-light-primary dark:text-dark-primary hover:underline"><span data-design-text-token="label-md">Open Note</span><span class="material-symbols-outlined text-[15px]" aria-hidden="true">north_east</span></a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- Persistent App Shell Footer -->
+    <footer class="border-t border-light-outline-variant dark:border-dark-outline-variant mt-12">
+      <div class="max-w-[1200px] mx-auto px-6 py-6 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded bg-light-ink text-light-on-ink dark:bg-dark-surface-container-high dark:text-dark-on-surface font-label text-label-sm" data-design-text-token="label-sm">^</span>
+          <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">RMDHN</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">© 2026 Spatial Hardware &amp; Web Craft</span>
+        </div>
+        <div class="flex items-center gap-4">
+          <button id="theme-toggle" type="button" class="inline-flex items-center gap-1.5 font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">contrast</span>
+            <span id="theme-label" data-design-text-token="label-sm">Bone White Mode</span>
+          </button>
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">studio@rmdhn.space</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeLabel = document.getElementById('theme-label');
+    if (themeToggle && themeLabel) {
+      themeToggle.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        themeLabel.textContent = isDark ? 'Bone White Mode' : 'Dark Obsidian Mode';
+      });
+    }
+  </script>
+
+
+</body></html>

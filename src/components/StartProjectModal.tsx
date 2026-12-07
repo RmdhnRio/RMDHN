@@ -1,0 +1,291 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowUpRight, Check, Copy, Mail, Send, X } from 'lucide-react';
+import { Locale, TRANSLATIONS } from '../i18n/translations';
+import { buildProjectInquiryEmail, SOCIAL_LINKS } from '../data/portfolioData';
+import { AsciiHoverText } from './AsciiHoverText';
+import { playHoverTick, playKeyClick } from '../utils/sound';
+
+interface StartProjectModalProps {
+  isOpen: boolean;
+  locale: Locale;
+  soundEnabled: boolean;
+  onClose: () => void;
+}
+
+export function StartProjectModal({
+  isOpen,
+  locale,
+  soundEnabled,
+  onClose,
+}: StartProjectModalProps) {
+  const t = TRANSLATIONS[locale].inquiry;
+
+  const [focusIdx, setFocusIdx] = useState(0);
+  const [timelineIdx, setTimelineIdx] = useState(0);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [outline, setOutline] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  const selectedFocus = t.focusOptions[focusIdx] ?? t.focusOptions[0];
+  const selectedTimeline = t.timelineOptions[timelineIdx] ?? t.timelineOptions[0];
+
+  const formatted = useMemo(
+    () =>
+      buildProjectInquiryEmail({
+        locale,
+        focus: selectedFocus,
+        name,
+        email,
+        timeline: selectedTimeline,
+        outline,
+      }),
+    [locale, selectedFocus, name, email, selectedTimeline, outline]
+  );
+
+  // Escape dismissal
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const handleCopy = async () => {
+    playKeyClick(soundEnabled);
+    try {
+      await navigator.clipboard.writeText(`To: ${formatted.to}\nSubject: ${formatted.subject}\n\n${formatted.body}`);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="start-project-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#08090B]/68 p-4 backdrop-blur-md sm:p-6"
+      onClick={onClose}
+    >
+      <div
+        data-lenis-prevent
+        onClick={(e) => e.stopPropagation()}
+        className="frosted-panel max-h-[90dvh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-[28px] bg-[#F4F1EA]/96 p-6 sm:p-8 dark:bg-[#0D1015]/96"
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4 border-b border-[#141413]/10 pb-5 dark:border-white/10">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#008A60] dark:text-[#34F5B5]">
+              <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>
+                {t.targetLabel}: {SOCIAL_LINKS.email}
+              </span>
+            </div>
+            <h2
+              id="start-project-title"
+              className="mt-2 font-display text-2xl font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]"
+            >
+              {t.modalTitle}
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+              {t.modalSubtitle}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              playHoverTick(soundEnabled);
+              onClose();
+            }}
+            aria-label={t.closeModal}
+            className="press-scale subtle-neon-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#141413]/14 text-[#52504A] hover:text-[#141413] dark:border-white/14 dark:text-[#9A9891] dark:hover:text-[#F4F1EA] cursor-pointer"
+          >
+            <X className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+        </div>
+
+        {/* Two-Column Builder + Live Automated Email Preview */}
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Left Form Controls */}
+          <div className="space-y-4 lg:col-span-6">
+            <div>
+              <label className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]">
+                {t.focusLabel}
+              </label>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {t.focusOptions.map((opt, idx) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => {
+                      playHoverTick(soundEnabled);
+                      setFocusIdx(idx);
+                    }}
+                    className={`press-scale rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                      focusIdx === idx
+                        ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                        : 'border border-[#141413]/12 text-[#52504A] hover:text-[#141413] dark:border-white/12 dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]">
+                {t.timelineLabel}
+              </label>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {t.timelineOptions.map((opt, idx) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => {
+                      playHoverTick(soundEnabled);
+                      setTimelineIdx(idx);
+                    }}
+                    className={`press-scale rounded-lg px-3 py-1.5 text-xs font-medium cursor-pointer ${
+                      timelineIdx === idx
+                        ? 'bg-[#C9561E] text-[#F4F1EA] dark:bg-[#F47C3C] dark:text-[#08090B]'
+                        : 'border border-[#141413]/12 text-[#52504A] hover:text-[#141413] dark:border-white/12 dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="modal-inquiry-name"
+                  className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]"
+                >
+                  {t.nameLabel}
+                </label>
+                <input
+                  id="modal-inquiry-name"
+                  type="text"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={t.namePlaceholder}
+                  className="subtle-neon-ring mt-1 w-full rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/90 px-3.5 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#11151B] dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="modal-inquiry-email"
+                  className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]"
+                >
+                  {t.emailLabel}
+                </label>
+                <input
+                  id="modal-inquiry-email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t.emailPlaceholder}
+                  className="subtle-neon-ring mt-1 w-full rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/90 px-3.5 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#11151B] dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="modal-inquiry-outline"
+                className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]"
+              >
+                {t.outlineLabel}
+              </label>
+              <textarea
+                id="modal-inquiry-outline"
+                rows={4}
+                value={outline}
+                onChange={(e) => setOutline(e.target.value)}
+                placeholder={t.outlinePlaceholder}
+                className="subtle-neon-ring mt-1 w-full resize-none rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/90 px-3.5 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#11151B] dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+              />
+            </div>
+          </div>
+
+          {/* Right Automated Email Preview */}
+          <div className="flex flex-col justify-between rounded-[20px] border border-[#141413]/12 bg-[#ECE7DC]/75 p-4 sm:p-5 dark:border-white/12 dark:bg-[#090B0E] lg:col-span-6">
+            <div>
+              <div className="flex items-center justify-between border-b border-[#141413]/10 pb-2.5 font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] dark:border-white/10 dark:text-[#848179]">
+                <span>{t.previewLabel}</span>
+                <span className="text-[#008A60] dark:text-[#34F5B5]">AUTO-FORMAT</span>
+              </div>
+
+              <div className="mt-3 space-y-1.5 border-b border-[#141413]/10 pb-3 font-mono text-[11px] dark:border-white/10">
+                <div className="truncate text-[#52504A] dark:text-[#9A9891]">
+                  <span className="font-semibold text-[#141413] dark:text-[#F4F1EA]">To:</span>{' '}
+                  {formatted.to}
+                </div>
+                <div className="break-words text-[#52504A] dark:text-[#9A9891]">
+                  <span className="font-semibold text-[#141413] dark:text-[#F4F1EA]">Subject:</span>{' '}
+                  {formatted.subject}
+                </div>
+              </div>
+
+              <pre className="mt-3 max-h-[210px] overflow-y-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-[#141413] dark:text-[#D9D5CA]">
+                {formatted.body}
+              </pre>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-[#141413]/10 pt-4 dark:border-white/10">
+              <a
+                href={formatted.mailtoHref}
+                onClick={() => playKeyClick(soundEnabled)}
+                className="press-scale subtle-neon-ring inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#141413] px-4 py-2.5 text-xs font-semibold text-[#F4F1EA] hover:bg-[#232321] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#57F9C4] whitespace-nowrap"
+              >
+                <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <AsciiHoverText text={t.launchMailApp} />
+              </a>
+
+              <a
+                href={formatted.gmailHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => playKeyClick(soundEnabled)}
+                className="press-scale subtle-neon-ring inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#C9561E]/35 bg-[#C9561E]/10 px-3.5 py-2.5 text-xs font-semibold text-[#C9561E] hover:bg-[#C9561E]/15 dark:border-[#F47C3C]/40 dark:bg-[#F47C3C]/12 dark:text-[#F47C3C] whitespace-nowrap"
+              >
+                <span>{t.openGmail}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+              </a>
+
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="press-scale subtle-neon-ring inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/85 px-3.5 py-2.5 text-xs font-semibold text-[#141413] hover:border-[#008A60] dark:border-white/14 dark:bg-[#141820] dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] whitespace-nowrap cursor-pointer"
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5 text-[#008A60] dark:text-[#34F5B5]" strokeWidth={2} />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+                )}
+                <span>{copied ? t.copiedLabel : t.copyFormatted}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

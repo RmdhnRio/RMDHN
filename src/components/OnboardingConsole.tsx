@@ -5,25 +5,22 @@ import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUnifo
 import { ChevronDown, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
 import { AsciiInteractiveField } from './AsciiInteractiveField';
 import { AsciiHoverText } from './AsciiHoverText';
+import { AmbientBackdrop } from './AmbientBackdrop';
 import { buildConsoleModel, drawConsoleScreen, ScreenMode } from '../three/buildConsoleModel';
 import { playBootChime, playHoverTick, playKeyClick } from '../utils/sound';
+
+import { Locale, LOCALE_OPTIONS, TRANSLATIONS } from '../i18n/translations';
 
 interface OnboardingConsoleProps {
   isDark: boolean;
   onToggleTheme: () => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
+  locale: Locale;
+  onChangeLocale: (next: Locale) => void;
   onExitStart?: () => void;
   onComplete: () => void;
 }
-
-const BOOT_STEPS = [
-  { at: 0, label: 'Warming CRT cathode filament' },
-  { at: 28, label: 'Calibrating Lenis inertia scroll' },
-  { at: 58, label: 'Syncing RMDHN 3D hardware chassis' },
-  { at: 86, label: 'Locking optical screen portal' },
-  { at: 100, label: 'Ready · Click screen or scroll to enter' },
-];
 
 // Pre-allocated math helpers outside render loop (zero GC)
 const _raycaster = new THREE.Raycaster();
@@ -51,9 +48,12 @@ export function OnboardingConsole({
   onToggleTheme,
   soundEnabled,
   onToggleSound,
+  locale,
+  onChangeLocale,
   onExitStart,
   onComplete,
 }: OnboardingConsoleProps) {
+  const t = TRANSLATIONS[locale].onboarding;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState<'loading' | 'identity' | 'ready'>('loading');
@@ -549,12 +549,12 @@ export function OnboardingConsole({
   }, [handleEnter, triggerPortalOpen]);
 
   const currentCaption = useMemo(() => {
-    let label = BOOT_STEPS[0].label;
-    for (const step of BOOT_STEPS) {
+    let label = t.bootSteps[0].label;
+    for (const step of t.bootSteps) {
       if (progress >= step.at) label = step.label;
     }
     return label;
-  }, [progress]);
+  }, [progress, t.bootSteps]);
 
   const asciiBar = useMemo(() => {
     const total = 20;
@@ -572,25 +572,8 @@ export function OnboardingConsole({
         portalOpen ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
-      {/* Full-bleed Dark Mode Emerald -> Warm Orange -> Obsidian Studio Aurora */}
-      {isDark && (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div
-            className="animate-aurora-a absolute -left-[12%] -top-[14%] h-[68%] w-[62%] rounded-full blur-[110px]"
-            style={{
-              background:
-                'radial-gradient(circle, rgba(16, 168, 126, 0.36) 0%, rgba(13, 108, 92, 0.2) 45%, rgba(8, 9, 11, 0) 76%)',
-            }}
-          />
-          <div
-            className="animate-aurora-b absolute -right-[10%] top-[8%] h-[66%] w-[58%] rounded-full blur-[115px]"
-            style={{
-              background:
-                'radial-gradient(circle, rgba(244, 124, 60, 0.34) 0%, rgba(201, 86, 30, 0.18) 45%, rgba(8, 9, 11, 0) 76%)',
-            }}
-          />
-        </div>
-      )}
+      {/* Solid Background + Hover-Activated Emerald-to-Amber Glow & Outer Micro-Grain (Light & Dark) */}
+      <AmbientBackdrop isDark={isDark} className="absolute inset-0 z-0" />
 
       {/* Full-bleed interactive Nous-style ASCII background field */}
       <div
@@ -632,14 +615,38 @@ export function OnboardingConsole({
           <span className="font-display text-base font-bold tracking-tight">RMDHN</span>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-3">
+        <div className="pointer-events-auto flex items-center gap-2.5 sm:gap-3">
+          {/* Quick Language Text Buttons */}
+          <div className="inline-flex items-center gap-1 rounded-lg border border-[#141413]/12 bg-[#F4F1EA]/90 px-2 py-1.5 font-mono text-[11px] dark:border-white/12 dark:bg-[#14161A]/90">
+            {LOCALE_OPTIONS.map((opt, idx) => (
+              <span key={opt.code} className="inline-flex items-center gap-1">
+                {idx > 0 && <span className="text-[#141413]/20 dark:text-white/20">/</span>}
+                <button
+                  type="button"
+                  onClick={() => {
+                    playHoverTick(soundEnabled);
+                    onChangeLocale(opt.code);
+                  }}
+                  aria-pressed={locale === opt.code}
+                  className={`px-1 transition-colors cursor-pointer ${
+                    locale === opt.code
+                      ? 'font-bold text-[#008A60] dark:text-[#34F5B5]'
+                      : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              </span>
+            ))}
+          </div>
+
           <button
             type="button"
             onClick={() => {
               playHoverTick(soundEnabled);
               onToggleSound();
             }}
-            aria-label={soundEnabled ? 'Mute console audio' : 'Enable console audio'}
+            aria-label={soundEnabled ? t.muteAudio : t.enableAudio}
             className="press-scale subtle-neon-ring inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#141413]/12 bg-[#F4F1EA]/90 text-[#52504A] hover:text-[#141413] dark:border-white/12 dark:bg-[#14161A]/90 dark:text-[#B5B1A6] dark:hover:text-[#F4F1EA] cursor-pointer"
           >
             {soundEnabled ? (
@@ -662,7 +669,7 @@ export function OnboardingConsole({
             ) : (
               <Moon className="h-3.5 w-3.5 text-[#008A60]" strokeWidth={1.75} />
             )}
-            <span>{isDark ? 'White Bone' : 'Dark Mode'}</span>
+            <span>{isDark ? t.whiteBone : t.darkMode}</span>
           </button>
         </div>
       </div>
@@ -676,7 +683,7 @@ export function OnboardingConsole({
         <div className="mb-3 flex flex-wrap items-center justify-center gap-3 px-4 font-mono text-[11px] text-[#52504A] tabular-nums dark:text-[#B9B5AA]">
           <span>{asciiBar}</span>
           <span aria-hidden="true">·</span>
-          <span>{hoveringConsole ? 'Click screen to zoom in' : currentCaption}</span>
+          <span>{hoveringConsole ? t.hoverCue : currentCaption}</span>
           <span aria-hidden="true">·</span>
           <span className="font-semibold text-[#141413] dark:text-[#F4F1EA]">
             {String(progress).padStart(3, '0')}%
@@ -687,11 +694,11 @@ export function OnboardingConsole({
           type="button"
           onClick={handleEnter}
           onMouseEnter={() => playHoverTick(soundEnabled)}
-          aria-label="Enter console screen by clicking or scrolling down"
+          aria-label={t.enterAria}
           className="press-scale pointer-events-auto subtle-neon-ring group flex flex-col items-center gap-2 rounded-xl px-5 py-2 text-[#52504A] hover:text-[#141413] dark:text-[#B9B5AA] dark:hover:text-[#F4F1EA] cursor-pointer"
         >
           <span className="font-mono text-[11px] tracking-[0.14em] uppercase">
-            <AsciiHoverText text="Click screen or scroll down" />
+            <AsciiHoverText text={t.enterCue} />
           </span>
 
           <span className="flex flex-col items-center gap-1">

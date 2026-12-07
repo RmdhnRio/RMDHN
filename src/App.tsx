@@ -1,6 +1,17 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Lenis from 'lenis';
-import { ArrowDownRight, ArrowUpRight, CheckCircle2, Moon, RotateCcw, Sun } from 'lucide-react';
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  Mail,
+  Moon,
+  RotateCcw,
+  Send,
+  Sun,
+} from 'lucide-react';
 import { OnboardingConsole } from './components/OnboardingConsole';
 import { ConsoleViewport3D } from './components/ConsoleViewport3D';
 import { AsciiInteractiveField } from './components/AsciiInteractiveField';
@@ -9,69 +20,76 @@ import { HardwareShowcase } from './components/HardwareShowcase';
 import { AsciiSculptureCard } from './components/AsciiSculptureCard';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
 import { ScrollReveal } from './components/ScrollReveal';
+import { ProjectsPage } from './components/ProjectsPage';
+import { SocialPage } from './components/SocialPage';
+import { NotesPage } from './components/NotesPage';
+import { AboutMePage } from './components/AboutMePage';
+import { ResumePrintMode, ResumePrintSheet } from './components/ResumePrintSheet';
+import { StartProjectModal } from './components/StartProjectModal';
+import { Locale, LOCALE_OPTIONS, PageId, TRANSLATIONS } from './i18n/translations';
+import { buildProjectInquiryEmail, SOCIAL_LINKS } from './data/portfolioData';
 import { playHoverTick, playKeyClick } from './utils/sound';
 
-const NAV_ITEMS = [
-  { id: 'overview', label: 'Overview' },
-  { id: 'console', label: 'Console' },
-  { id: 'playground', label: 'Playground' },
-  { id: 'studio', label: 'Studio' },
-] as const;
+const PAGE_IDS: PageId[] = ['overview', 'projects', 'social', 'notes', 'about'];
 
-const CAPABILITIES = [
-  {
-    num: '01.',
-    accent: 'emerald' as const,
-    title: 'Inertia Smooth Scrolling',
-    detail:
-      'Powered by Lenis with calibrated damping and velocity propagation that links page cadence directly to 3D console rotation and ASCII kinetics.',
-  },
-  {
-    num: '02.',
-    accent: 'amber' as const,
-    title: 'Procedural Three.js Hardware',
-    detail:
-      'Constructed from multi-part beveled PBR geometries with studio environment reflections, live CanvasTexture screens, and raycasted switch interaction.',
-  },
-  {
-    num: '03.',
-    accent: 'emerald' as const,
-    title: 'Playful ASCII Micro-Interactions',
-    detail:
-      'Cursor-reactive glyph fields, deliberate hover character decoding, and real-time 3D ASCII projections of a Möbius strip and high-detail skull.',
-  },
-  {
-    num: '04.',
-    accent: 'amber' as const,
-    title: 'Adaptive Bone & Obsidian Surfaces',
-    detail:
-      'Hover-activated frosted glass panels over warm bone-white or grain-textured emerald-to-amber obsidian lighting with full WCAG contrast.',
-  },
-];
-
-const FOCUS_OPTIONS = ['Interactive Web', '3D Product Stage', 'Design System'] as const;
+function readInitialPageFromHash(): PageId {
+  if (typeof window === 'undefined') return 'overview';
+  const raw = window.location.hash.replace('#', '').trim().toLowerCase();
+  return (PAGE_IDS.includes(raw as PageId) ? raw : 'overview') as PageId;
+}
 
 export default function App() {
   const [isDark, setIsDark] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [locale, setLocale] = useState<Locale>('en');
+  const [activePage, setActivePage] = useState<PageId>(readInitialPageFromHash);
   const [showOnboarding, setShowOnboarding] = useState(true);
   const [onboardingExiting, setOnboardingExiting] = useState(false);
-  const [activeSection, setActiveSection] = useState<string>('overview');
+  const [inquiryModalOpen, setInquiryModalOpen] = useState(false);
+  const [printMode, setPrintMode] = useState<ResumePrintMode>('both');
   const [scrollPct, setScrollPct] = useState(0);
 
-  // Brief form state
-  const [selectedFocus, setSelectedFocus] = useState<(typeof FOCUS_OPTIONS)[number]>('Interactive Web');
+  // Overview inline Studio Brief form state (connected to mailrioramadhan@gmail.com automation)
+  const [selectedFocusIdx, setSelectedFocusIdx] = useState(0);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [brief, setBrief] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [copiedInlineMail, setCopiedInlineMail] = useState(false);
 
   const lenisRef = useRef<Lenis | null>(null);
   const scrollProgressRef = useRef(0);
   const scrollVelocityRef = useRef(0);
 
-  // Sync Tailwind v4 dark class on <html> with better-motion transition suppression (zero color smearing)
+  const t = TRANSLATIONS[locale];
+
+  const navItems: Array<{ id: PageId; label: string }> = [
+    { id: 'overview', label: t.nav.overview },
+    { id: 'projects', label: t.nav.projects },
+    { id: 'social', label: t.nav.social },
+    { id: 'notes', label: t.nav.notes },
+    { id: 'about', label: t.nav.about },
+  ];
+
+  // Sync <html lang> attribute with active locale
+  useEffect(() => {
+    const match = LOCALE_OPTIONS.find((opt) => opt.code === locale);
+    if (match) {
+      document.documentElement.lang = match.htmlLang;
+    }
+  }, [locale]);
+
+  // Sync URL hash back/forward navigation
+  useEffect(() => {
+    const onHashChange = () => {
+      setActivePage(readInitialPageFromHash());
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  // Sync Tailwind v4 dark class on <html> with transition suppression (zero color smearing)
   useEffect(() => {
     const root = document.documentElement;
     root.classList.add('theme-switching');
@@ -80,7 +98,6 @@ export default function App() {
     } else {
       root.classList.remove('dark');
     }
-    // Force style flush then restore transitions on next animation frame
     void window.getComputedStyle(root).opacity;
     const raf = requestAnimationFrame(() => {
       root.classList.remove('theme-switching');
@@ -123,45 +140,41 @@ export default function App() {
     };
   }, []);
 
-  // Pause Lenis while onboarding floating layer is open
+  // Pause Lenis while onboarding or inquiry modal is open
   useEffect(() => {
     const lenis = lenisRef.current;
     if (!lenis) return;
-    if (showOnboarding) {
+    if (showOnboarding || inquiryModalOpen) {
       lenis.stop();
     } else {
       lenis.start();
     }
-  }, [showOnboarding]);
+  }, [showOnboarding, inquiryModalOpen]);
 
-  // Responsive active section observer
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setActiveSection(entry.target.id);
-          }
-        }
-      },
-      { rootMargin: '-32% 0px -48% 0px', threshold: 0.05 }
-    );
+  const navigateToPage = useCallback(
+    (page: PageId) => {
+      playHoverTick(soundEnabled);
+      setActivePage(page);
+      if (window.location.hash !== `#${page}`) {
+        window.history.replaceState(null, '', `#${page}`);
+      }
+      setScrollPct(0);
+      if (lenisRef.current) {
+        lenisRef.current.scrollTo(0, { immediate: true });
+      } else {
+        window.scrollTo({ top: 0 });
+      }
+    },
+    [soundEnabled]
+  );
 
-    NAV_ITEMS.forEach(({ id }) => {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    });
-
-    return () => observer.disconnect();
-  }, []);
-
-  const scrollToSection = useCallback(
+  const scrollToOverviewSection = useCallback(
     (id: string) => {
       playHoverTick(soundEnabled);
       const target = document.getElementById(id);
       if (!target) return;
       if (lenisRef.current) {
-        lenisRef.current.scrollTo(target, { offset: -84, duration: 1.15 });
+        lenisRef.current.scrollTo(target, { offset: -84, duration: 1.1 });
       } else {
         target.scrollIntoView({ behavior: 'smooth' });
       }
@@ -177,6 +190,14 @@ export default function App() {
     setSoundEnabled((prev) => !prev);
   }, []);
 
+  const handleChangeLocale = useCallback(
+    (next: Locale) => {
+      playHoverTick(soundEnabled);
+      setLocale(next);
+    },
+    [soundEnabled]
+  );
+
   const handleReplayOnboarding = useCallback(() => {
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { immediate: true });
@@ -187,21 +208,63 @@ export default function App() {
     setShowOnboarding(true);
   }, []);
 
+  // Export Official JIS A4 PDF via native @media print
+  const handleExportPdf = useCallback((mode: ResumePrintMode) => {
+    setPrintMode(mode);
+    const prevTitle = document.title;
+    const pdfTitle =
+      mode === 'rirekisho'
+        ? '履歴書_リオ・ラマダン_2026'
+        : mode === 'shokumukeirekisho'
+        ? '職務経歴書_リオ・ラマダン_2026'
+        : '履歴書・職務経歴書_リオ・ラマダン_2026';
+
+    document.title = pdfTitle;
+
+    const restore = () => {
+      document.title = prevTitle;
+      window.removeEventListener('afterprint', restore);
+    };
+    window.addEventListener('afterprint', restore);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.print();
+        window.setTimeout(restore, 1500);
+      });
+    });
+  }, []);
+
+  // Formatted email for Overview inline Studio Brief
+  const inlineFocusLabel = t.inquiry.focusOptions[selectedFocusIdx] ?? t.inquiry.focusOptions[0];
+  const inlineEmailPackage = useMemo(
+    () =>
+      buildProjectInquiryEmail({
+        locale,
+        focus: inlineFocusLabel,
+        name,
+        email,
+        timeline: t.inquiry.timelineOptions[0],
+        outline: brief,
+      }),
+    [locale, inlineFocusLabel, name, email, t.inquiry.timelineOptions, brief]
+  );
+
   const handleBriefSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmedEmail = email.trim();
     const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
 
     if (!name.trim()) {
-      setFormError('Enter your name so we know how to address you.');
+      setFormError(t.inquiry.errors.name);
       return;
     }
     if (!emailValid) {
-      setFormError('Enter a valid email address, such as name@company.com.');
+      setFormError(t.inquiry.errors.email);
       return;
     }
     if (brief.trim().length < 10) {
-      setFormError('Add at least 10 characters describing what you want to build.');
+      setFormError(t.inquiry.errors.brief);
       return;
     }
 
@@ -210,148 +273,700 @@ export default function App() {
     setFormSubmitted(true);
   };
 
-  // Underlying index page rests slightly recessed underneath the floating onboarding deck,
-  // then smoothly scales to 1.0 as the floating deck lifts upward!
+  const handleCopyInlineMail = async () => {
+    playKeyClick(soundEnabled);
+    try {
+      await navigator.clipboard.writeText(
+        `To: ${inlineEmailPackage.to}\nSubject: ${inlineEmailPackage.subject}\n\n${inlineEmailPackage.body}`
+      );
+      setCopiedInlineMail(true);
+      window.setTimeout(() => setCopiedInlineMail(false), 2200);
+    } catch {
+      setCopiedInlineMail(false);
+    }
+  };
+
   const isRecessedUnderOnboarding = showOnboarding && !onboardingExiting;
 
   return (
-    <div className="relative min-h-screen bg-[#F4F1EA] text-[#141413] dark:bg-[#08090B] dark:text-[#F4F1EA]">
-      {/* Onboarding Stage: Floating Second Layer Suspended Over the Main Index Page */}
-      {showOnboarding && (
-        <OnboardingConsole
-          isDark={isDark}
-          onToggleTheme={handleToggleTheme}
+    <>
+      {/* Official JIS A4 Printable Resume Document (Hidden on screen, crisp vector in PDF export) */}
+      <ResumePrintSheet mode={printMode} />
+
+      {/* Interactive Web Shell (Hidden during PDF print export) */}
+      <div className="no-print relative min-h-screen bg-[#F4F1EA] text-[#141413] dark:bg-[#08090B] dark:text-[#F4F1EA]">
+        {/* Onboarding Stage: Full-Bleed Vintage CRT Television Zoom Portal */}
+        {showOnboarding && (
+          <OnboardingConsole
+            isDark={isDark}
+            onToggleTheme={handleToggleTheme}
+            soundEnabled={soundEnabled}
+            onToggleSound={handleToggleSound}
+            locale={locale}
+            onChangeLocale={handleChangeLocale}
+            onExitStart={() => setOnboardingExiting(true)}
+            onComplete={() => {
+              setShowOnboarding(false);
+              setOnboardingExiting(false);
+            }}
+          />
+        )}
+
+        {/* Start Project Automated Email Modal (Target: mailrioramadhan@gmail.com) */}
+        <StartProjectModal
+          isOpen={inquiryModalOpen}
+          locale={locale}
           soundEnabled={soundEnabled}
-          onToggleSound={handleToggleSound}
-          onExitStart={() => setOnboardingExiting(true)}
-          onComplete={() => {
-            setShowOnboarding(false);
-            setOnboardingExiting(false);
-          }}
+          onClose={() => setInquiryModalOpen(false)}
         />
-      )}
 
-      {/* Ambient Aurora Studio Lighting (Emerald -> Warm Orange -> Obsidian in Dark Mode) + Film Grain */}
-      <AmbientBackdrop isDark={isDark} scrollPct={scrollPct} />
+        {/* Solid Base Background with Hover-Activated Emerald-to-Amber Glow & Outer Fine Micro-Grain */}
+        <AmbientBackdrop isDark={isDark} />
 
-      {/* Subtle Ambient Interactive ASCII Layer Behind Content */}
-      <div className="pointer-events-none fixed inset-0 z-[1] opacity-75">
-        <AsciiInteractiveField isDark={isDark} density={34} intensity={0.85} />
-      </div>
+        {/* Subtle Ambient Interactive ASCII Layer Behind Content */}
+        <div className="pointer-events-none fixed inset-0 z-[1] opacity-75">
+          <AsciiInteractiveField isDark={isDark} density={34} intensity={0.85} />
+        </div>
 
-      {/* Main Index Page Layer (Emerges smoothly out of the Vintage TV CRT screen portal) */}
-      <div
-        className="relative z-10 origin-center transition-[transform,opacity,filter] duration-[520ms] ease-[cubic-bezier(0.2,0,0,1)]"
-        style={{
-          transform: isRecessedUnderOnboarding ? 'scale(0.95)' : 'scale(1)',
-          opacity: isRecessedUnderOnboarding ? 0 : 1,
-          filter: isRecessedUnderOnboarding ? 'blur(6px)' : 'blur(0px)',
-        }}
-      >
-        <a
-          href="#main-content"
-          className="subtle-neon-ring sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#141413] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#F4F1EA] dark:focus:bg-[#F4F1EA] dark:focus:text-[#08090B]"
+        {/* Main Index Page Layer */}
+        <div
+          className="relative z-10 origin-center transition-[transform,opacity,filter] duration-[520ms] ease-[cubic-bezier(0.2,0,0,1)]"
+          style={{
+            transform: isRecessedUnderOnboarding ? 'scale(0.95)' : 'scale(1)',
+            opacity: isRecessedUnderOnboarding ? 0 : 1,
+            filter: isRecessedUnderOnboarding ? 'blur(6px)' : 'blur(0px)',
+          }}
         >
-          Skip to content
-        </a>
+          <a
+            href="#main-content"
+            className="subtle-neon-ring sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#141413] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#F4F1EA] dark:focus:bg-[#F4F1EA] dark:focus:text-[#08090B]"
+          >
+            {t.nav.skipToContent}
+          </a>
 
-        {/* Strict 3-Zone Frosted Top Navigation Bar */}
-        <header className="sticky top-0 z-40 border-b border-[#141413]/9 bg-[#F4F1EA]/78 backdrop-blur-xl dark:border-white/9 dark:bg-[#08090B]/74">
-          <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-8 px-6 lg:px-10">
-            {/* Zone 1: Single text element wordmark */}
-            <a
-              href="#overview"
-              onClick={(e) => {
-                e.preventDefault();
-                scrollToSection('overview');
-              }}
-              className="font-display text-lg font-extrabold tracking-tight text-[#141413] dark:text-[#F4F1EA] whitespace-nowrap shrink-0"
+          {/* Frosted Sticky Top Navigation Bar with Quick Language Text Switcher */}
+          <header className="sticky top-0 z-40 border-b border-[#141413]/9 bg-[#F4F1EA]/80 backdrop-blur-xl dark:border-white/9 dark:bg-[#08090B]/76">
+            <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-5 lg:px-10">
+              {/* Zone 1: Brand Wordmark */}
+              <a
+                href="#overview"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateToPage('overview');
+                }}
+                className="font-display text-lg font-extrabold tracking-tight text-[#141413] dark:text-[#F4F1EA] whitespace-nowrap shrink-0"
+              >
+                RMDHN
+              </a>
+
+              {/* Zone 2: Clean Desktop Page Navigation */}
+              <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
+                {navItems.map((item) => {
+                  const isActive = activePage === item.id;
+                  return (
+                    <a
+                      key={item.id}
+                      href={`#${item.id}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateToPage(item.id);
+                      }}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'text-[#141413] dark:text-[#F4F1EA]'
+                          : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                      }`}
+                    >
+                      <AsciiHoverText text={item.label} />
+                      <span
+                        aria-hidden="true"
+                        className={`absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-[#008A60] to-[#C9561E] dark:from-[#34F5B5] dark:to-[#F47C3C] transition-transform duration-200 origin-left ${
+                          isActive ? 'scale-x-100' : 'scale-x-0'
+                        }`}
+                      />
+                    </a>
+                  );
+                })}
+              </nav>
+
+              {/* Zone 3: Quick Language Text Buttons (EN / ID / JP) + Start Project Email CTA */}
+              <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+                <div
+                  role="group"
+                  aria-label={t.nav.languageLabel}
+                  className="inline-flex items-center gap-1 font-mono text-[11px]"
+                >
+                  {LOCALE_OPTIONS.map((opt, idx) => (
+                    <span key={opt.code} className="inline-flex items-center gap-1">
+                      {idx > 0 && (
+                        <span aria-hidden="true" className="text-[#141413]/20 dark:text-white/20">
+                          /
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleChangeLocale(opt.code)}
+                        aria-pressed={locale === opt.code}
+                        title={opt.native}
+                        className={`subtle-neon-ring rounded px-1 py-0.5 transition-colors cursor-pointer ${
+                          locale === opt.code
+                            ? 'font-bold text-[#008A60] dark:text-[#34F5B5]'
+                            : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    </span>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playKeyClick(soundEnabled);
+                    setInquiryModalOpen(true);
+                  }}
+                  className="press-scale subtle-neon-ring rounded-xl bg-[#141413] px-3.5 py-2 text-xs font-semibold text-[#F4F1EA] hover:bg-[#252523] dark:bg-[#F4F1EA] dark:text-[#08090B] dark:hover:bg-[#E5E1D8] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {t.nav.startProject}
+                </button>
+              </div>
+            </div>
+
+            {/* Mobile Horizontal Quick Navigation Strip (md:hidden) */}
+            <nav
+              aria-label="Mobile navigation"
+              className="flex items-center gap-1 overflow-x-auto border-t border-[#141413]/8 px-4 py-2 md:hidden dark:border-white/8"
             >
-              RMDHN
-            </a>
-
-            {/* Zone 2: 4 clean single-line navigation links */}
-            <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
-              {NAV_ITEMS.map((item) => {
-                const isActive = activeSection === item.id;
+              {navItems.map((item) => {
+                const isActive = activePage === item.id;
                 return (
-                  <a
+                  <button
                     key={item.id}
-                    href={`#${item.id}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      scrollToSection(item.id);
-                    }}
-                    className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    type="button"
+                    onClick={() => navigateToPage(item.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`press-scale rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
-                        ? 'text-[#141413] dark:text-[#F4F1EA]'
-                        : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                        ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                        : 'text-[#52504A] dark:text-[#9A9891]'
                     }`}
                   >
-                    <AsciiHoverText text={item.label} />
-                    <span
-                      aria-hidden="true"
-                      className={`absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-[#008A60] to-[#C9561E] dark:from-[#34F5B5] dark:to-[#F47C3C] transition-transform duration-200 origin-left ${
-                        isActive ? 'scale-x-100' : 'scale-x-0'
-                      }`}
-                    />
-                  </a>
+                    {item.label}
+                  </button>
                 );
               })}
             </nav>
 
-            {/* Zone 3: Single Primary Action */}
-            <button
-              type="button"
-              onClick={() => scrollToSection('studio')}
-              className="subtle-neon-ring rounded-xl bg-[#141413] px-4 py-2 text-xs font-semibold text-[#F4F1EA] transition-colors hover:bg-[#252523] dark:bg-[#F4F1EA] dark:text-[#08090B] dark:hover:bg-[#E5E1D8] whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Start Project
-            </button>
-          </div>
+            {/* Hairline Lenis Scroll Progress Bar */}
+            <div className="h-[2px] w-full bg-transparent">
+              <div
+                className="h-full bg-gradient-to-r from-[#008A60] via-[#00A876] to-[#C9561E] dark:from-[#34F5B5] dark:via-[#2AD8A5] dark:to-[#F47C3C] transition-[width] duration-75 ease-out"
+                style={{ width: `${scrollPct}%` }}
+              />
+            </div>
+          </header>
 
-          {/* Hairline Lenis Scroll Progress Bar (Harmonized Emerald -> Warm Amber Gradient) */}
-          <div className="h-[2px] w-full bg-transparent">
-            <div
-              className="h-full bg-gradient-to-r from-[#008A60] via-[#00A876] to-[#C9561E] dark:from-[#34F5B5] dark:via-[#2AD8A5] dark:to-[#F47C3C] transition-[width] duration-75 ease-out"
-              style={{ width: `${scrollPct}%` }}
-            />
-          </div>
-        </header>
+          {/* Main Content Router */}
+          <main id="main-content" className="relative mx-auto max-w-[1280px] px-5 pb-24 pt-9 sm:px-6 lg:px-10 lg:pt-14">
+            {activePage === 'overview' && (
+              <>
+                {/* SECTION 1: Hero Architectural Split & Live Three.js 3D Console */}
+                <section
+                  id="overview"
+                  className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10"
+                >
+                  {/* Left Narrative Anchor */}
+                  <div className="frosted-panel frosted-panel-interactive flex flex-col justify-between rounded-[26px] p-7 sm:p-10 lg:col-span-5">
+                    <div>
+                      <p className="text-xs font-medium text-[#52504A] dark:text-[#9A9891]">
+                        {t.overview.eyebrow}
+                      </p>
 
-        {/* Main Content Flow */}
-        <main id="main-content" className="relative mx-auto max-w-[1280px] px-6 pb-24 pt-10 lg:px-10 lg:pt-14">
-          {/* SECTION 1: Hero Architectural Split & Live Three.js 3D Console */}
-          <section
-            id="overview"
-            className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10"
-          >
-            {/* Left Narrative Anchor (Hover-Activated Lifted Frosted Glass) */}
-            <div className="frosted-panel frosted-panel-interactive flex flex-col justify-between rounded-[26px] p-7 sm:p-10 lg:col-span-5">
-              <div>
-                <p className="text-xs font-medium text-[#52504A] dark:text-[#9A9891]">
-                  Lenis Smooth Scroll · Three.js PBR · Dual Theme
-                </p>
+                      <h1 className="mt-5 font-display text-[clamp(2.2rem,3.8vw,3.45rem)] font-extrabold leading-[1.06] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
+                        {t.overview.headline}
+                      </h1>
 
-                <h1 className="mt-5 font-display text-[clamp(2.25rem,3.9vw,3.55rem)] font-extrabold leading-[1.06] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
-                  Tactile hardware craft meets kinetic web space.
-                </h1>
+                      <p className="mt-5 max-w-[52ch] text-[15px] leading-relaxed text-[#52504A] [text-wrap:pretty] dark:text-[#B9B5AA]">
+                        {t.overview.descriptionPrefix}{' '}
+                        <span className="font-mono font-semibold text-[#C9561E] dark:text-[#F47C3C]">^</span>{' '}
+                        {t.overview.descriptionSuffix}
+                      </p>
 
-                <p className="mt-5 max-w-[52ch] text-[15px] leading-relaxed text-[#52504A] [text-wrap:pretty] dark:text-[#B9B5AA]">
-                  RMDHN blends warm bone-white industrial computing with real-time WebGL geometry,
-                  playful ASCII micro-interactions, and fluid inertia scrolling. Orbit the live unit
-                  or tap its physical <span className="font-mono font-semibold text-[#C9561E] dark:text-[#F47C3C]">^</span> switch
-                  to cycle display modes.
-                </p>
+                      <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                        <button
+                          type="button"
+                          onClick={() => navigateToPage('projects')}
+                          className="press-scale subtle-neon-ring inline-flex items-center gap-2.5 rounded-xl bg-[#141413] px-5 py-3 text-sm font-semibold text-[#F4F1EA] hover:bg-[#232321] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#57F9C4] whitespace-nowrap cursor-pointer"
+                        >
+                          <AsciiHoverText text={t.overview.exploreProjects} />
+                          <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
+                        </button>
 
-                <div className="mt-8 flex flex-wrap items-center gap-4">
+                        <button
+                          type="button"
+                          onClick={() => scrollToOverviewSection('console')}
+                          className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-xl border border-[#141413]/14 px-4 py-3 text-sm font-medium text-[#141413] hover:border-[#008A60]/45 dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5]/45 whitespace-nowrap cursor-pointer"
+                        >
+                          <span>{t.overview.exploreHardware}</span>
+                          <ArrowDownRight className="h-4 w-4" strokeWidth={1.75} />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Clean Architectural Specs Strip */}
+                    <div className="mt-10 grid grid-cols-3 gap-4 border-t border-[#141413]/10 pt-6 dark:border-white/10">
+                      <div>
+                        <div className="font-mono text-lg font-semibold text-[#141413] tabular-nums dark:text-[#F4F1EA]">
+                          5+ Yrs
+                        </div>
+                        <div className="mt-0.5 text-xs text-[#76736B] dark:text-[#848179]">
+                          {t.overview.specs.meshParts}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="font-mono text-lg font-semibold text-[#008A60] tabular-nums dark:text-[#34F5B5]">
+                          N3 · 840
+                        </div>
+                        <div className="mt-0.5 text-xs text-[#76736B] dark:text-[#848179]">
+                          {t.overview.specs.inertia}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="font-mono text-lg font-semibold text-[#C9561E] tabular-nums dark:text-[#F47C3C]">
+                          {String(scrollPct).padStart(2, '0')}%
+                        </div>
+                        <div className="mt-0.5 text-xs text-[#76736B] dark:text-[#848179]">
+                          {t.overview.specs.scrollDepth}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right Focal 3D Three.js Console Stage */}
+                  <div className="lg:col-span-7">
+                    <ConsoleViewport3D
+                      isDark={isDark}
+                      onToggleTheme={handleToggleTheme}
+                      soundEnabled={soundEnabled}
+                      onToggleSound={handleToggleSound}
+                      scrollProgressRef={scrollProgressRef}
+                      scrollVelocityRef={scrollVelocityRef}
+                      onReplayOnboarding={handleReplayOnboarding}
+                    />
+                  </div>
+                </section>
+
+                {/* Subtle Downward Scroll Hint */}
+                <div className="mt-10 flex justify-center">
                   <button
                     type="button"
-                    onClick={() => scrollToSection('console')}
-                    className="press-scale subtle-neon-ring inline-flex items-center gap-2.5 rounded-xl bg-[#141413] px-5 py-3 text-sm font-semibold text-[#F4F1EA] hover:bg-[#232321] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#57F9C4] whitespace-nowrap cursor-pointer"
+                    onClick={() => scrollToOverviewSection('console')}
+                    className="subtle-neon-ring group inline-flex items-center gap-3 rounded-xl px-4 py-2 text-xs font-mono text-[#76736B] transition-colors hover:text-[#141413] dark:text-[#848179] dark:hover:text-[#F4F1EA] cursor-pointer"
                   >
-                    <AsciiHoverText text="Explore Hardware" />
-                    <ArrowDownRight className="h-4 w-4" strokeWidth={1.75} />
+                    <span className="h-px w-8 bg-[#141413]/15 transition-colors group-hover:bg-[#008A60] dark:bg-white/15 dark:group-hover:bg-[#34F5B5]" />
+                    <AsciiHoverText text={t.overview.scrollHint} />
+                    <ArrowDownRight className="h-3.5 w-3.5 text-[#C9561E] transition-transform duration-200 group-hover:translate-y-0.5 dark:text-[#F47C3C]" />
+                    <span className="h-px w-8 bg-[#141413]/15 transition-colors group-hover:bg-[#C9561E] dark:bg-white/15 dark:group-hover:bg-[#F47C3C]" />
+                  </button>
+                </div>
+
+                {/* SECTION 2: Hardware & Form Factor Concept Gallery */}
+                <section id="console" className="mt-16 lg:mt-24">
+                  <ScrollReveal className="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+                    <div className="max-w-2xl">
+                      <p className="text-xs font-medium text-[#008A60] dark:text-[#34F5B5]">
+                        {t.overview.hardwareEyebrow}
+                      </p>
+                      <h2 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.6rem)] font-bold leading-tight tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
+                        {t.overview.hardwareTitle}
+                      </h2>
+                    </div>
+
+                    <p className="max-w-sm text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                      {t.overview.hardwareBody}
+                    </p>
+                  </ScrollReveal>
+
+                  <HardwareShowcase soundEnabled={soundEnabled} />
+                </section>
+
+                {/* SECTION 3: Playful ASCII Projection & Spatial Architecture */}
+                <section id="playground" className="mt-24 lg:mt-32">
+                  <ScrollReveal className="mb-10 max-w-2xl">
+                    <p className="text-xs font-medium text-[#C9561E] dark:text-[#F47C3C]">
+                      {t.overview.playgroundEyebrow}
+                    </p>
+                    <h2 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.6rem)] font-bold leading-tight tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
+                      {t.overview.playgroundTitle}
+                    </h2>
+                  </ScrollReveal>
+
+                  <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+                    <ScrollReveal className="lg:col-span-7" delayMs={60}>
+                      <AsciiSculptureCard
+                        isDark={isDark}
+                        soundEnabled={soundEnabled}
+                        scrollVelocityRef={scrollVelocityRef}
+                      />
+                    </ScrollReveal>
+
+                    <ScrollReveal className="lg:col-span-5" delayMs={150}>
+                      <div className="frosted-panel frosted-panel-interactive frosted-amber-hover flex h-full flex-col justify-between rounded-[24px] p-6 sm:p-8">
+                        <div className="divide-y divide-[#141413]/9 dark:divide-white/9">
+                          {t.overview.capabilities.map((cap) => (
+                            <div key={cap.num} className="py-5 first:pt-0 last:pb-0">
+                              <h3 className="font-display text-lg font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+                                <span
+                                  className={`mr-2 font-mono text-xs font-semibold tabular-nums ${
+                                    cap.accent === 'amber'
+                                      ? 'text-[#C9561E] dark:text-[#F47C3C]'
+                                      : 'text-[#008A60] dark:text-[#34F5B5]'
+                                  }`}
+                                >
+                                  {cap.num}
+                                </span>
+                                {cap.title}
+                              </h3>
+                              <p className="mt-2 text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                                {cap.detail}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </ScrollReveal>
+                  </div>
+                </section>
+
+                {/* SECTION 4: Automated Email Studio Brief (Target: mailrioramadhan@gmail.com) */}
+                <section id="studio" className="mt-24 lg:mt-32">
+                  <ScrollReveal>
+                    <div className="frosted-panel frosted-panel-interactive grid grid-cols-1 gap-10 rounded-[28px] p-7 sm:p-10 lg:grid-cols-12 lg:p-12">
+                      <div className="flex flex-col justify-between lg:col-span-5">
+                        <div>
+                          <p className="text-xs font-medium text-[#008A60] dark:text-[#34F5B5]">
+                            {t.overview.studioEyebrow}
+                          </p>
+                          <h2 className="mt-2.5 font-display text-[clamp(1.75rem,3vw,2.5rem)] font-bold leading-tight tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
+                            {t.overview.studioTitle}
+                          </h2>
+                          <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                            {t.overview.studioBody}
+                          </p>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playKeyClick(soundEnabled);
+                              setInquiryModalOpen(true);
+                            }}
+                            className="press-scale subtle-neon-ring mt-6 inline-flex items-center gap-2 rounded-xl border border-[#141413]/14 px-4 py-2.5 text-xs font-semibold text-[#141413] hover:border-[#008A60] dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] cursor-pointer"
+                          >
+                            <Mail className="h-3.5 w-3.5 text-[#008A60] dark:text-[#34F5B5]" strokeWidth={1.75} />
+                            <span>{t.overview.openMailAutomation}</span>
+                          </button>
+                        </div>
+
+                        <div className="mt-8 space-y-2 border-t border-[#141413]/10 pt-6 text-xs text-[#76736B] dark:border-white/10 dark:text-[#848179]">
+                          <div className="font-mono font-semibold text-[#141413] dark:text-[#F4F1EA]">
+                            {SOCIAL_LINKS.email}
+                          </div>
+                          <div>{t.overview.studioMeta}</div>
+                        </div>
+                      </div>
+
+                      <div className="lg:col-span-7">
+                        {formSubmitted ? (
+                          <div className="flex h-full min-h-[290px] flex-col items-start justify-between rounded-[20px] border border-[#008A60]/25 bg-[#008A60]/[0.06] p-6 sm:p-8 dark:border-[#34F5B5]/25 dark:bg-[#34F5B5]/[0.07]">
+                            <div>
+                              <CheckCircle2 className="h-8 w-8 text-[#008A60] dark:text-[#34F5B5]" />
+                              <h3 className="mt-4 font-display text-2xl font-bold text-[#141413] dark:text-[#F4F1EA]">
+                                {t.inquiry.sentTitle} {name}.
+                              </h3>
+                              <p className="mt-2 max-w-[50ch] text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                                {t.inquiry.sentBody}
+                              </p>
+
+                              <pre className="mt-4 max-h-[140px] overflow-y-auto rounded-xl border border-[#141413]/10 bg-[#FAF8F3]/85 p-3 font-mono text-[11px] leading-relaxed text-[#141413] whitespace-pre-wrap dark:border-white/10 dark:bg-[#0B0E12]/90 dark:text-[#D9D5CA]">
+                                {`Subject: ${inlineEmailPackage.subject}\n\n${inlineEmailPackage.body}`}
+                              </pre>
+                            </div>
+
+                            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                              <a
+                                href={inlineEmailPackage.mailtoHref}
+                                onClick={() => playKeyClick(soundEnabled)}
+                                className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-xl bg-[#141413] px-4 py-2.5 text-xs font-semibold text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]"
+                              >
+                                <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                <span>{t.inquiry.launchMailApp}</span>
+                              </a>
+
+                              <a
+                                href={inlineEmailPackage.gmailHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => playKeyClick(soundEnabled)}
+                                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl border border-[#C9561E]/35 bg-[#C9561E]/10 px-4 py-2.5 text-xs font-semibold text-[#C9561E] dark:border-[#F47C3C]/40 dark:text-[#F47C3C]"
+                              >
+                                <span>{t.inquiry.openGmail}</span>
+                                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              </a>
+
+                              <button
+                                type="button"
+                                onClick={handleCopyInlineMail}
+                                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl border border-[#141413]/15 px-3.5 py-2.5 text-xs font-semibold text-[#141413] dark:border-white/15 dark:text-[#F4F1EA] cursor-pointer"
+                              >
+                                {copiedInlineMail ? (
+                                  <Check className="h-3.5 w-3.5 text-[#008A60] dark:text-[#34F5B5]" />
+                                ) : (
+                                  <Copy className="h-3.5 w-3.5" />
+                                )}
+                                <span>{copiedInlineMail ? t.inquiry.copiedLabel : t.inquiry.copyFormatted}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  playKeyClick(soundEnabled);
+                                  setFormSubmitted(false);
+                                }}
+                                className="rounded-xl px-3 py-2 text-xs font-medium text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA] cursor-pointer"
+                              >
+                                {t.inquiry.sendAnother}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <form onSubmit={handleBriefSubmit} noValidate className="space-y-5">
+                            <div>
+                              <label className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]">
+                                {t.inquiry.focusLabel}
+                              </label>
+                              <div className="mt-2 inline-flex flex-wrap gap-1.5 rounded-xl bg-[#E5E0D5] p-1 dark:bg-[#0B0D10]">
+                                {t.inquiry.focusOptions.map((opt, idx) => (
+                                  <button
+                                    key={opt}
+                                    type="button"
+                                    onClick={() => {
+                                      playHoverTick(soundEnabled);
+                                      setSelectedFocusIdx(idx);
+                                    }}
+                                    className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                                      selectedFocusIdx === idx
+                                        ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#F47C3C] dark:text-[#08090B]'
+                                        : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                                    }`}
+                                  >
+                                    {opt}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                              <div>
+                                <label
+                                  htmlFor="brief-name"
+                                  className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]"
+                                >
+                                  {t.inquiry.nameLabel}
+                                </label>
+                                <input
+                                  id="brief-name"
+                                  name="name"
+                                  type="text"
+                                  autoComplete="name"
+                                  value={name}
+                                  onChange={(e) => setName(e.target.value)}
+                                  aria-invalid={Boolean(formError && !name.trim())}
+                                  aria-describedby={formError ? 'brief-form-error' : undefined}
+                                  placeholder={t.inquiry.namePlaceholder}
+                                  className="subtle-neon-ring mt-1.5 w-full rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/80 px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#0E1014]/90 dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+                                />
+                              </div>
+
+                              <div>
+                                <label
+                                  htmlFor="brief-email"
+                                  className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]"
+                                >
+                                  {t.inquiry.emailLabel}
+                                </label>
+                                <input
+                                  id="brief-email"
+                                  name="email"
+                                  type="email"
+                                  inputMode="email"
+                                  autoComplete="email"
+                                  value={email}
+                                  onChange={(e) => setEmail(e.target.value)}
+                                  aria-invalid={Boolean(
+                                    formError && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+                                  )}
+                                  aria-describedby={formError ? 'brief-form-error' : undefined}
+                                  placeholder={t.inquiry.emailPlaceholder}
+                                  className="subtle-neon-ring mt-1.5 w-full rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/80 px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#0E1014]/90 dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label
+                                htmlFor="brief-details"
+                                className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]"
+                              >
+                                {t.inquiry.outlineLabel}
+                              </label>
+                              <textarea
+                                id="brief-details"
+                                name="brief"
+                                rows={3}
+                                value={brief}
+                                onChange={(e) => setBrief(e.target.value)}
+                                aria-invalid={Boolean(formError && brief.trim().length < 10)}
+                                aria-describedby={formError ? 'brief-form-error' : undefined}
+                                placeholder={t.inquiry.outlinePlaceholder}
+                                className="subtle-neon-ring mt-1.5 w-full resize-none rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/80 px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#0E1014]/90 dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+                              />
+                            </div>
+
+                            {formError && (
+                              <p
+                                id="brief-form-error"
+                                role="alert"
+                                className="text-xs font-medium text-[#B91C1C] dark:text-[#F87171]"
+                              >
+                                {formError}
+                              </p>
+                            )}
+
+                            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
+                              <span className="text-xs text-[#76736B] dark:text-[#848179]">
+                                {t.inquiry.noSpamNote}
+                              </span>
+                              <button
+                                type="submit"
+                                className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-xl bg-[#141413] px-5 py-3 text-sm font-semibold text-[#F4F1EA] hover:bg-[#232321] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#57F9C4] whitespace-nowrap cursor-pointer"
+                              >
+                                <AsciiHoverText text={t.inquiry.sendBrief} />
+                                <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
+                              </button>
+                            </div>
+                          </form>
+                        )}
+                      </div>
+                    </div>
+                  </ScrollReveal>
+                </section>
+              </>
+            )}
+
+            {activePage === 'projects' && <ProjectsPage locale={locale} soundEnabled={soundEnabled} />}
+
+            {activePage === 'social' && (
+              <SocialPage
+                locale={locale}
+                soundEnabled={soundEnabled}
+                onOpenInquiry={() => setInquiryModalOpen(true)}
+              />
+            )}
+
+            {activePage === 'notes' && <NotesPage locale={locale} soundEnabled={soundEnabled} />}
+
+            {activePage === 'about' && (
+              <AboutMePage
+                locale={locale}
+                soundEnabled={soundEnabled}
+                onExportPdf={handleExportPdf}
+                onOpenInquiry={() => setInquiryModalOpen(true)}
+              />
+            )}
+          </main>
+
+          {/* Editorial Footer with Quick Page Nav + Quick Language Switcher Text Buttons */}
+          <footer className="relative border-t border-[#141413]/9 bg-[#F4F1EA]/74 backdrop-blur-md dark:border-white/9 dark:bg-[#08090B]/78">
+            <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 py-8 lg:px-10">
+              <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-[#141413] font-mono text-xs font-semibold text-[#F4F1EA] dark:bg-[#F4F1EA] dark:text-[#08090B]">
+                    ^
+                  </span>
+                  <span className="font-display text-sm font-bold tracking-tight">RMDHN</span>
+                  <span className="text-xs text-[#76736B] dark:text-[#848179]">·</span>
+                  <span className="text-xs text-[#76736B] dark:text-[#848179]">
+                    © {new Date().getFullYear()} {t.footer.tagline}
+                  </span>
+                </div>
+
+                {/* Footer Quick Page Links */}
+                <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#52504A] dark:text-[#9A9891]">
+                  {navItems.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigateToPage(item.id)}
+                      className={`transition-colors cursor-pointer ${
+                        activePage === item.id
+                          ? 'font-semibold text-[#008A60] dark:text-[#34F5B5]'
+                          : 'hover:text-[#141413] dark:hover:text-[#F4F1EA]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col items-start justify-between gap-4 border-t border-[#141413]/8 pt-5 sm:flex-row sm:items-center dark:border-white/8">
+                {/* Bottom Footer Quick Language Switcher Text Buttons */}
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#76736B] dark:text-[#848179]">
+                    {t.footer.language}:
+                  </span>
+                  <div className="inline-flex items-center gap-2 font-mono text-xs">
+                    {LOCALE_OPTIONS.map((opt, idx) => (
+                      <span key={opt.code} className="inline-flex items-center gap-2">
+                        {idx > 0 && (
+                          <span aria-hidden="true" className="text-[#141413]/20 dark:text-white/20">
+                            ·
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleChangeLocale(opt.code)}
+                          aria-pressed={locale === opt.code}
+                          className={`subtle-neon-ring rounded px-1 py-0.5 transition-colors cursor-pointer ${
+                            locale === opt.code
+                              ? 'font-bold text-[#008A60] underline underline-offset-4 dark:text-[#34F5B5]'
+                              : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                          }`}
+                        >
+                          {opt.label} ({opt.native})
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-[#52504A] dark:text-[#9A9891]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playKeyClick(soundEnabled);
+                      handleToggleTheme();
+                    }}
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-[#141413] dark:hover:text-[#F4F1EA] whitespace-nowrap cursor-pointer"
+                  >
+                    {isDark ? (
+                      <Sun className="h-3.5 w-3.5 text-[#F47C3C]" />
+                    ) : (
+                      <Moon className="h-3.5 w-3.5 text-[#008A60]" />
+                    )}
+                    <span>{isDark ? t.footer.whiteBoneMode : t.footer.darkObsidianMode}</span>
                   </button>
 
                   <button
@@ -360,339 +975,17 @@ export default function App() {
                       playKeyClick(soundEnabled);
                       handleReplayOnboarding();
                     }}
-                    className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-xl px-3.5 py-3 text-sm font-medium text-[#52504A] hover:text-[#141413] dark:text-[#B9B5AA] dark:hover:text-[#F4F1EA] whitespace-nowrap cursor-pointer"
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-[#141413] dark:hover:text-[#F4F1EA] whitespace-nowrap cursor-pointer"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    <span>Replay Onboarding</span>
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>{t.footer.replayBoot}</span>
                   </button>
                 </div>
               </div>
-
-              {/* Clean Architectural Specs Strip (Unboxed Metadata, Tabular Numerals) */}
-              <div className="mt-10 grid grid-cols-3 gap-4 border-t border-[#141413]/10 pt-6 dark:border-white/10">
-                <div>
-                  <div className="font-mono text-lg font-semibold text-[#141413] tabular-nums dark:text-[#F4F1EA]">
-                    12+
-                  </div>
-                  <div className="mt-0.5 text-xs text-[#76736B] dark:text-[#848179]">
-                    3D Mesh Parts
-                  </div>
-                </div>
-                <div>
-                  <div className="font-mono text-lg font-semibold text-[#008A60] tabular-nums dark:text-[#34F5B5]">
-                    60fps
-                  </div>
-                  <div className="mt-0.5 text-xs text-[#76736B] dark:text-[#848179]">
-                    Lenis Inertia
-                  </div>
-                </div>
-                <div>
-                  <div className="font-mono text-lg font-semibold text-[#C9561E] tabular-nums dark:text-[#F47C3C]">
-                    {String(scrollPct).padStart(2, '0')}%
-                  </div>
-                  <div className="mt-0.5 text-xs text-[#76736B] dark:text-[#848179]">
-                    Scroll Depth
-                  </div>
-                </div>
-              </div>
             </div>
-
-            {/* Right Focal 3D Three.js Console Stage */}
-            <div className="lg:col-span-7">
-              <ConsoleViewport3D
-                isDark={isDark}
-                onToggleTheme={handleToggleTheme}
-                soundEnabled={soundEnabled}
-                onToggleSound={handleToggleSound}
-                scrollProgressRef={scrollProgressRef}
-                scrollVelocityRef={scrollVelocityRef}
-                onReplayOnboarding={handleReplayOnboarding}
-              />
-            </div>
-          </section>
-
-          {/* Subtle Downward Scroll Hint */}
-          <div className="mt-10 flex justify-center">
-            <button
-              type="button"
-              onClick={() => scrollToSection('console')}
-              className="subtle-neon-ring group inline-flex items-center gap-3 rounded-xl px-4 py-2 text-xs font-mono text-[#76736B] transition-colors hover:text-[#141413] dark:text-[#848179] dark:hover:text-[#F4F1EA] cursor-pointer"
-            >
-              <span className="h-px w-8 bg-[#141413]/15 transition-colors group-hover:bg-[#008A60] dark:bg-white/15 dark:group-hover:bg-[#34F5B5]" />
-              <AsciiHoverText text="Scroll down to explore" />
-              <ArrowDownRight className="h-3.5 w-3.5 text-[#C9561E] transition-transform duration-200 group-hover:translate-y-0.5 dark:text-[#F47C3C]" />
-              <span className="h-px w-8 bg-[#141413]/15 transition-colors group-hover:bg-[#C9561E] dark:bg-white/15 dark:group-hover:bg-[#F47C3C]" />
-            </button>
-          </div>
-
-          {/* SECTION 2: Hardware & Form Factor Concept Gallery */}
-          <section id="console" className="mt-16 lg:mt-24">
-            <ScrollReveal className="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-              <div className="max-w-2xl">
-                <p className="text-xs font-medium text-[#008A60] dark:text-[#34F5B5]">
-                  Industrial Studies · White Bone Prototype Archive
-                </p>
-                <h2 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.6rem)] font-bold leading-tight tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
-                  From monochrome desktop silhouette to living 3D artifact.
-                </h2>
-              </div>
-
-              <p className="max-w-sm text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
-                Select any hardware plate below to inspect the surface finish, grid display proportions, and signature caret keycap in detail.
-              </p>
-            </ScrollReveal>
-
-            <HardwareShowcase soundEnabled={soundEnabled} />
-          </section>
-
-          {/* SECTION 3: Playful ASCII Projection & Spatial Architecture */}
-          <section id="playground" className="mt-24 lg:mt-32">
-            <ScrollReveal className="mb-10 max-w-2xl">
-              <p className="text-xs font-medium text-[#C9561E] dark:text-[#F47C3C]">
-                Interactive System · ASCII & Spatial Motion
-              </p>
-              <h2 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.6rem)] font-bold leading-tight tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
-                Engineered for smooth motion and effortless accessibility.
-              </h2>
-            </ScrollReveal>
-
-            <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
-              <ScrollReveal className="lg:col-span-7" delayMs={60}>
-                <AsciiSculptureCard
-                  isDark={isDark}
-                  soundEnabled={soundEnabled}
-                  scrollVelocityRef={scrollVelocityRef}
-                />
-              </ScrollReveal>
-
-              <ScrollReveal className="lg:col-span-5" delayMs={150}>
-                <div className="frosted-panel frosted-panel-interactive frosted-amber-hover flex h-full flex-col justify-between rounded-[24px] p-6 sm:p-8">
-                  <div className="divide-y divide-[#141413]/9 dark:divide-white/9">
-                    {CAPABILITIES.map((cap) => (
-                      <div key={cap.num} className="py-5 first:pt-0 last:pb-0">
-                        <h3 className="font-display text-lg font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
-                          <span
-                            className={`mr-2 font-mono text-xs font-semibold tabular-nums ${
-                              cap.accent === 'amber'
-                                ? 'text-[#C9561E] dark:text-[#F47C3C]'
-                                : 'text-[#008A60] dark:text-[#34F5B5]'
-                            }`}
-                          >
-                            {cap.num}
-                          </span>
-                          {cap.title}
-                        </h3>
-                        <p className="mt-2 text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
-                          {cap.detail}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </ScrollReveal>
-            </div>
-          </section>
-
-          {/* SECTION 4: Interactive Studio Brief & Theme Showcase */}
-          <section id="studio" className="mt-24 lg:mt-32">
-            <ScrollReveal>
-              <div className="frosted-panel frosted-panel-interactive grid grid-cols-1 gap-10 rounded-[28px] p-7 sm:p-10 lg:grid-cols-12 lg:p-12">
-                <div className="flex flex-col justify-between lg:col-span-5">
-                  <div>
-                    <p className="text-xs font-medium text-[#008A60] dark:text-[#34F5B5]">
-                      Collaboration · Custom Interactive Builds
-                    </p>
-                    <h2 className="mt-2.5 font-display text-[clamp(1.75rem,3vw,2.5rem)] font-bold leading-tight tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
-                      Ready to craft your next spatial web experience?
-                    </h2>
-                    <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
-                      Whether you are launching a hardware flagship, an interactive 3D showcase, or a
-                      tactile ASCII design system, send a quick brief and we will map the architecture.
-                    </p>
-                  </div>
-
-                  <div className="mt-8 space-y-2 border-t border-[#141413]/10 pt-6 text-xs text-[#76736B] dark:border-white/10 dark:text-[#848179]">
-                    <div className="font-mono text-[#141413] dark:text-[#F4F1EA]">studio@rmdhn.space</div>
-                    <div>Jakarta · Worldwide Remote · Response within 24h</div>
-                  </div>
-                </div>
-
-                <div className="lg:col-span-7">
-                  {formSubmitted ? (
-                    <div className="flex h-full min-h-[280px] flex-col items-start justify-center rounded-[20px] border border-[#008A60]/25 bg-[#008A60]/[0.06] p-8 dark:border-[#34F5B5]/25 dark:bg-[#34F5B5]/[0.07]">
-                      <CheckCircle2 className="h-8 w-8 text-[#008A60] dark:text-[#34F5B5]" />
-                      <h3 className="mt-4 font-display text-2xl font-bold text-[#141413] dark:text-[#F4F1EA]">
-                        Brief received, {name}.
-                      </h3>
-                      <p className="mt-2 max-w-[48ch] text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
-                        We logged your <span className="font-medium text-[#141413] dark:text-[#F4F1EA]">{selectedFocus}</span> inquiry
-                        and will follow up at <span className="font-mono">{email}</span>.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playKeyClick(soundEnabled);
-                          setFormSubmitted(false);
-                          setName('');
-                          setEmail('');
-                          setBrief('');
-                        }}
-                        className="mt-6 rounded-xl border border-[#141413]/15 px-4 py-2 text-xs font-semibold text-[#141413] transition-colors hover:bg-[#141413]/5 dark:border-white/15 dark:text-[#F4F1EA] dark:hover:bg-white/10 cursor-pointer"
-                      >
-                        Send Another Note
-                      </button>
-                    </div>
-                  ) : (
-                    <form onSubmit={handleBriefSubmit} noValidate className="space-y-5">
-                      <div>
-                        <label className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]">
-                          Project Focus
-                        </label>
-                        <div className="mt-2 inline-flex flex-wrap gap-1.5 rounded-xl bg-[#E5E0D5] p-1 dark:bg-[#0B0D10]">
-                          {FOCUS_OPTIONS.map((opt) => (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => {
-                                playHoverTick(soundEnabled);
-                                setSelectedFocus(opt);
-                              }}
-                              className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                                selectedFocus === opt
-                                  ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#F47C3C] dark:text-[#08090B]'
-                                  : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div>
-                          <label htmlFor="brief-name" className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]">
-                            Your Name
-                          </label>
-                          <input
-                            id="brief-name"
-                            name="name"
-                            type="text"
-                            autoComplete="name"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            aria-invalid={Boolean(formError && !name.trim())}
-                            aria-describedby={formError ? 'brief-form-error' : undefined}
-                            placeholder="Rio Ramadhan"
-                            className="subtle-neon-ring mt-1.5 w-full rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/80 px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#0E1014]/90 dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
-                          />
-                        </div>
-
-                        <div>
-                          <label htmlFor="brief-email" className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]">
-                            Email Address
-                          </label>
-                          <input
-                            id="brief-email"
-                            name="email"
-                            type="email"
-                            inputMode="email"
-                            autoComplete="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            aria-invalid={Boolean(formError && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))}
-                            aria-describedby={formError ? 'brief-form-error' : undefined}
-                            placeholder="name@company.com"
-                            className="subtle-neon-ring mt-1.5 w-full rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/80 px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#0E1014]/90 dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label htmlFor="brief-details" className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]">
-                          Project Outline
-                        </label>
-                        <textarea
-                          id="brief-details"
-                          name="brief"
-                          rows={3}
-                          value={brief}
-                          onChange={(e) => setBrief(e.target.value)}
-                          aria-invalid={Boolean(formError && brief.trim().length < 10)}
-                          aria-describedby={formError ? 'brief-form-error' : undefined}
-                          placeholder="3D product stage launch in Q3, targeting interactive desktop and mobile…"
-                          className="subtle-neon-ring mt-1.5 w-full resize-none rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/80 px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#0E1014]/90 dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
-                        />
-                      </div>
-
-                      {formError && (
-                        <p id="brief-form-error" role="alert" className="text-xs font-medium text-[#B91C1C] dark:text-[#F87171]">
-                          {formError}
-                        </p>
-                      )}
-
-                      <div className="flex items-center justify-between gap-4 pt-1">
-                        <span className="text-xs text-[#76736B] dark:text-[#848179]">
-                          No spam · Direct designer reply
-                        </span>
-                        <button
-                          type="submit"
-                          className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-xl bg-[#141413] px-5 py-3 text-sm font-semibold text-[#F4F1EA] hover:bg-[#232321] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#57F9C4] whitespace-nowrap cursor-pointer"
-                        >
-                          <AsciiHoverText text="Send Project Brief" />
-                          <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
-                        </button>
-                      </div>
-                    </form>
-                  )}
-                </div>
-              </div>
-            </ScrollReveal>
-          </section>
-        </main>
-
-        {/* Quiet Editorial Footer */}
-        <footer className="relative border-t border-[#141413]/9 bg-[#F4F1EA]/70 backdrop-blur-md dark:border-white/9 dark:bg-[#08090B]/74">
-          <div className="mx-auto flex max-w-[1280px] flex-col items-start justify-between gap-6 px-6 py-8 sm:flex-row sm:items-center lg:px-10">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-[#141413] font-mono text-xs font-semibold text-[#F4F1EA] dark:bg-[#F4F1EA] dark:text-[#08090B]">
-                ^
-              </span>
-              <span className="font-display text-sm font-bold tracking-tight">RMDHN</span>
-              <span className="text-xs text-[#76736B] dark:text-[#848179]">·</span>
-              <span className="text-xs text-[#76736B] dark:text-[#848179]">
-                © {new Date().getFullYear()} Spatial Hardware & Web Craft
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-[#52504A] dark:text-[#9A9891]">
-              <button
-                type="button"
-                onClick={() => {
-                  playKeyClick(soundEnabled);
-                  handleToggleTheme();
-                }}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#141413] dark:hover:text-[#F4F1EA] whitespace-nowrap cursor-pointer"
-              >
-                {isDark ? <Sun className="h-3.5 w-3.5 text-[#F47C3C]" /> : <Moon className="h-3.5 w-3.5 text-[#008A60]" />}
-                <span>{isDark ? 'White Bone Mode' : 'Dark Obsidian Mode'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  playKeyClick(soundEnabled);
-                  handleReplayOnboarding();
-                }}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-[#141413] dark:hover:text-[#F4F1EA] whitespace-nowrap cursor-pointer"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>Replay Boot Console</span>
-              </button>
-            </div>
-          </div>
-        </footer>
+          </footer>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

@@ -2,9 +2,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Bricolage Grotesque", "Noto Sans JP", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans JP", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Noto Sans JP", ui-monospace, SFMono-Regular, monospace;
+  --font-jp: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
 }
 
 :root {
@@ -187,12 +188,12 @@ html.lenis body {
 
 /* Subtle CRT scanline texture for TV zoom portal */
 .crt-scanlines {
-  background: repeating-linear-gradient(
+  background-image: repeating-linear-gradient(
     to bottom,
     rgba(255, 255, 255, 0) 0px,
     rgba(255, 255, 255, 0) 2px,
-    rgba(0, 0, 0, 0.08) 3px,
-    rgba(0, 0, 0, 0.08) 4px
+    rgba(0, 0, 0, 0.14) 3px,
+    rgba(0, 0, 0, 0.14) 4px
   );
 }
 
@@ -228,6 +229,92 @@ html.lenis body {
   letter-spacing: 0.008em;
 }
 
+/* Soft, unhurried glitch overlay keyframes for About Me avatar eye band */
+@keyframes eyeGlitchSliceA {
+  0%, 42%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.34;
+  }
+  45% {
+    transform: translate3d(-2.5px, 0, 0);
+    opacity: 0.62;
+  }
+  49% {
+    transform: translate3d(2px, 0, 0);
+    opacity: 0.48;
+  }
+  53% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.34;
+  }
+  84% {
+    transform: translate3d(1.5px, 0, 0);
+    opacity: 0.52;
+  }
+  88% {
+    transform: translate3d(-1.5px, 0, 0);
+    opacity: 0.38;
+  }
+}
+
+@keyframes eyeGlitchSliceB {
+  0%, 28%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.28;
+  }
+  31% {
+    transform: translate3d(2.5px, 0, 0);
+    opacity: 0.55;
+  }
+  36% {
+    transform: translate3d(-2px, 0, 0);
+    opacity: 0.42;
+  }
+  40% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.28;
+  }
+  72% {
+    transform: translate3d(-2px, 0, 0);
+    opacity: 0.48;
+  }
+  77% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.28;
+  }
+}
+
+@keyframes eyeGlitchBarSoft {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  46% {
+    transform: translate3d(0.9px, -0.4px, 0);
+    opacity: 0.96;
+  }
+  50% {
+    transform: translate3d(-0.9px, 0.3px, 0);
+    opacity: 1;
+  }
+  54% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+.eye-glitch-bar {
+  animation: eyeGlitchBarSoft 6.8s ease-in-out infinite;
+}
+
+.eye-glitch-slice-a {
+  animation: eyeGlitchSliceA 6.2s ease-in-out infinite;
+}
+
+.eye-glitch-slice-b {
+  animation: eyeGlitchSliceB 7.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -236,5 +323,75 @@ html.lenis body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Official JIS A4 Print & PDF Export Rules (Rirekisho & Shokumukeirekisho) */
+.print-only {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 10mm 11mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #141413 !important;
+    font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    height: auto !important;
+    overflow: visible !important;
+    letter-spacing: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .jis-page {
+    background: #ffffff !important;
+    color: #141413 !important;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .jis-page-break {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .jis-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .jis-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .jis-table th,
+  .jis-table td {
+    border: 0.75pt solid #141413;
+    padding: 3.5pt 5pt;
+    vertical-align: middle;
+    font-size: 8.5pt;
+    line-height: 1.45;
+  }
+
+  .jis-table th {
+    background-color: #f4f3ef !important;
+    font-weight: 600;
+    text-align: center;
   }
 }
