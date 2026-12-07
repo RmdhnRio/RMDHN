@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, X } from 'lucide-react';
 import { ScrollReveal } from './ScrollReveal';
 import { playHoverTick, playKeyClick } from '../utils/sound';
@@ -53,81 +53,105 @@ const CONCEPTS: ConceptItem[] = [
   },
 ];
 
-function renderGlyphFrame(id: GlyphArtworkId, tick: number, expanded: boolean): string {
+/** Pads or slices a line to exact column width so every ASCII border stays razor-aligned. */
+function fitLine(text: string, width: number): string {
+  if (text.length >= width) return text.slice(0, width);
+  return text + ' '.repeat(width - text.length);
+}
+
+function renderGlyphFrame(id: GlyphArtworkId, tick: number): { lines: string[]; maxCols: number } {
   const pulse = Math.floor(tick / 4);
-  const scanRow = tick % 11;
+  const scanRow = tick % 6;
 
   if (id === 'blueprint') {
-    const heart = pulse % 2 === 0 ? '  ██ ██  ' : '  ▓▓ ▓▓  ';
-    const heartMid = pulse % 2 === 0 ? ' ███████ ' : ' ▓▓▓▓▓▓▓ ';
-    const heartBot = pulse % 2 === 0 ? '   ███   ' : '   ▓▓▓   ';
-    const scanChar = (row: number) => (row === scanRow ? '─' : '·');
-    return [
-      `  FRONT 3/4 VIEW              SIDE PROFILE (11°)          REAR I/O BAY`,
-      `  ┌───────────────────┐          ▄███████████▄            ┌───────────────────┐`,
-      `  │ ╔═══════════════╗ │        ▄█▀           ▀█▄          │ ╭───────────────╮ │`,
-      `  │ ║${scanChar(2)}${heart}${scanChar(2)}    ║ │       █▀  TILT 11°   ▀█         │ │               │ │`,
-      `  │ ║${scanChar(3)}${heartMid}${scanChar(3)}    ║ │      █                 █        │ │   BACK SHELL  │ │`,
-      `  │ ║${scanChar(4)}  █████      ║ │      █                 █        │ │   SOFT DOME   │ │`,
-      `  │ ║${scanChar(5)}${heartBot}${scanChar(5)}    ║ │      █                 █        │ │               │ │`,
-      `  │ ╚═══════════════╝ │      █  ══════════     █        │ │  [⏻]     (◎)  │ │`,
-      `  │ [ ^ ]       ◦ ═══ │      █  ══════════     █        │ ╰──┬─────────┬──╯ │`,
-      `  └──┬─────────────┬──┘       ▀█▄▄▄▄▄▄▄▄▄▄▄▄▄██▀        │ ===│ [█]  (•)│=== │`,
-      `     └─────────────┘             └─────────┘            └───────────────────┘`,
-    ].join('\n');
+    const h1 = pulse % 2 === 0 ? '  ## ##  ' : '  == ==  ';
+    const h2 = pulse % 2 === 0 ? ' ####### ' : ' ======= ';
+    const h3 = pulse % 2 === 0 ? '  #####  ' : '  =====  ';
+    const h4 = pulse % 2 === 0 ? '   ###   ' : '   ===   ';
+    const s = (row: number) => (row === scanRow ? '-' : '.');
+
+    const lines = [
+      'FRONT 3/4 VIEW           SIDE PROFILE (11 DEG)    REAR I/O BAY',
+      '+-------------------+      .---------------.      +-------------------+',
+      '| +---------------+ |     /   TILT 11 DEG   \\     | .---------------. |',
+      `| |${s(0)}  ${h1}  ${s(0)}| |    /                     \\    | |               | |`,
+      `| |${s(1)}  ${h2}  ${s(1)}| |    |   SMOOTH CHASSIS    |    | |   BACK SHELL  | |`,
+      `| |${s(2)}  ${h3}  ${s(2)}| |    |                     |    | |   SOFT DOME   | |`,
+      `| |${s(3)}  ${h4}  ${s(3)}| |    |  =================  |    | |               | |`,
+      '| +---------------+ |    |  =================  |    | |  [PWR]   (O)  | |',
+      '| [^]         o === |    |  =================  |    | +---+-------+---+ |',
+      '+--+-------------+--+     \\___________________/     | === | [#] o | === |',
+      '   +-------------+            +-----------+         +-------------------+',
+    ];
+    return { lines, maxCols: Math.max(...lines.map((l) => l.length)) };
   }
 
   if (id === 'boot-matrix') {
-    const total = expanded ? 28 : 22;
-    const fill = ((tick % (total + 1)) + total) % (total + 1);
-    const bar = '█'.repeat(fill) + '░'.repeat(total - fill);
-    const pct = String(Math.round((fill / total) * 100)).padStart(3, '0');
-    const wave = Array.from({ length: total + 4 }, (_, i) => {
-      const v = Math.sin(i * 0.45 + tick * 0.35);
-      return v > 0.55 ? '^' : v > 0 ? '+' : '·';
+    const innerWidth = 36;
+    const barSlots = 22;
+    const fill = tick % (barSlots + 1);
+    const bar = '#'.repeat(fill) + '.'.repeat(barSlots - fill);
+    const pct = String(Math.round((fill / barSlots) * 100)).padStart(3, '0');
+
+    const waveTop = Array.from({ length: innerWidth - 4 }, (_, i) => {
+      const v = Math.sin(i * 0.42 + tick * 0.35);
+      return v > 0.55 ? '^' : v > 0 ? '+' : '.';
     }).join('');
-    return [
-      `  ┌────────────────────────────────────┐`,
-      `  │  ${wave}  │`,
-      `  │                                    │`,
-      `  │     L O A D I N G . . .  ${pct}%      │`,
-      `  │     [${bar}]     │`,
-      `  │                                    │`,
-      `  │  CRT APERTURE · PORTAL CALIBRATED  │`,
-      `  │  ${wave.split('').reverse().join('')}  │`,
-      `  └────────────────────────────────────┘`,
-    ].join('\n');
+    const waveBot = waveTop.split('').reverse().join('');
+
+    const boxRow = (content: string) => `| ${fitLine(content, innerWidth - 2)} |`;
+    const border = `+${'-'.repeat(innerWidth)}+`;
+
+    const lines = [
+      border,
+      boxRow(` ${waveTop} `),
+      boxRow(''),
+      boxRow(`    L O A D I N G . . .  ${pct}%`),
+      boxRow(`    [${bar}]`),
+      boxRow(''),
+      boxRow(' CRT APERTURE  ::  PORTAL READY'),
+      boxRow(` ${waveBot} `),
+      border,
+    ];
+    return { lines, maxCols: border.length };
   }
 
   if (id === 'identity-lockup') {
-    const caret = pulse % 2 === 0 ? '[^]' : '[▲]';
-    return [
-      `  ┌──────────────────────────┐`,
-      `  │  ███▄ █▄ ▄█ ███▄ █ █ █▄█ │`,
-      `  │  █  █ █ █ █ █  █ ███ █▀█ │`,
-      `  │  ███▀ █   █ █  █ █ █ █ █ │`,
-      `  │  █  █ █   █ ███▀ █ █ █ █ │`,
-      `  │ ──────────────────────── │`,
-      `  │  ${caret}  UNIT 01  ·  ◦ ═══  │`,
-      `  └──────────────────────────┘`,
-    ].join('\n');
+    const caret = pulse % 2 === 0 ? '[^]' : '[A]';
+    const innerWidth = 28;
+    const border = `+${'-'.repeat(innerWidth)}+`;
+    const boxRow = (content: string) => `| ${fitLine(content, innerWidth - 2)} |`;
+
+    const lines = [
+      border,
+      boxRow('###  #   # ###  # # #  #'),
+      boxRow('#  # ## ## #  # # # ## #'),
+      boxRow('###  # # # #  # ### # ##'),
+      boxRow('#  # #   # ###  # # #  #'),
+      boxRow('--------------------------'),
+      boxRow(`${caret}  UNIT 01  ::  o ===`),
+      border,
+    ];
+    return { lines, maxCols: border.length };
   }
 
-  // Expressive Companions Trio
+  // Expressive Companions Trio — pure strict 1-cell ASCII characters
   const blink = tick % 18 === 0;
-  const eyeTop = blink ? ' ───  ─── ' : ' ███  ███ ';
-  const eyeMid = blink ? '          ' : ' ███  ███ ';
-  const smile = pulse % 2 === 0 ? '╰────╯' : '╰════╯';
-  return [
-    `    CUBE COMPANION              CRT EYES UNIT               ISOMETRIC NODE`,
-    `    ╭──────────────╮          ┌─────────────────┐            ╱──────────╲`,
-    `   ╱                ╲         │ ╔═════════════╗ │          ╱  ┌────────┐  ╲`,
-    `  │   ●          ●   │        │ ║  ${eyeTop} ║ │         │   │${eyeTop}│  │`,
-    `  │      ${smile}      │ [^]    │ ║  ${eyeMid} ║ │         │   │${eyeMid}│[^]`,
-    `  │                  │        │ ╚═════════════╝ │         │   └────────┘  │`,
-    `   ╲────────────────╱         │  [^]      ◦ ═══ │          ╲              ╱`,
-    `    ╰──────•••─────╯          └───┬─────────┬───┘            ╲──────────╱`,
-  ].join('\n');
+  const eyeTop = blink ? ' ---  --- ' : ' ###  ### ';
+  const eyeMid = blink ? '          ' : ' ###  ### ';
+  const smile = pulse % 2 === 0 ? '\\____/' : '\\====/';
+
+  const lines = [
+    '  CUBE COMPANION         CRT EYES UNIT           ISOMETRIC NODE',
+    '  .------------.       +---------------+          .----------.',
+    ' /              \\      | +-----------+ |        / +----------+ \\',
+    `|   (o)    (o)   |     | | ${eyeTop}| |       |  |${eyeTop}|  |`,
+    `|     ${smile}     | [^] | | ${eyeMid}| |       |  |${eyeMid}| [^]`,
+    '|                |     | +-----------+ |       |  +----------+  |',
+    ' \\______________/      | [^]     o === |        \\              /',
+    '   +---....---+        +--+---------+--+          +----------+',
+  ];
+  return { lines, maxCols: Math.max(...lines.map((l) => l.length)) };
 }
 
 interface GlyphPlateCanvasProps {
@@ -138,41 +162,65 @@ interface GlyphPlateCanvasProps {
 
 function GlyphPlateCanvas({ id, useAmber, expanded = false }: GlyphPlateCanvasProps) {
   const [tick, setTick] = useState(0);
-  const activeRef = useRef(false);
+  const [containerWidth, setContainerWidth] = useState(0);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let rafId = 0;
+    const updateWidth = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        setContainerWidth(el.clientWidth);
+      });
+    };
+    updateWidth();
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const interval = window.setInterval(() => {
-      setTick((prev) => prev + (activeRef.current || expanded ? 1 : 1));
+      setTick((prev) => prev + 1);
     }, 180);
     return () => window.clearInterval(interval);
-  }, [expanded]);
+  }, []);
 
-  const ascii = renderGlyphFrame(id, tick, expanded);
+  const { lines, maxCols } = useMemo(() => renderGlyphFrame(id, tick), [id, tick]);
+
+  // Compute responsive font size so the full ASCII diagram ALWAYS fits cleanly inside its card
+  const fontSizePx = useMemo(() => {
+    const maxPx = expanded ? 13 : 11.5;
+    const minPx = 5.5;
+    if (containerWidth <= 0) return expanded ? 11 : 9.5;
+    const usable = Math.max(120, containerWidth - 32);
+    const computed = usable / (maxCols * 0.625);
+    return Math.max(minPx, Math.min(maxPx, Number(computed.toFixed(2))));
+  }, [containerWidth, expanded, maxCols]);
 
   return (
     <div
-      onMouseEnter={() => {
-        activeRef.current = true;
-      }}
-      onMouseLeave={() => {
-        activeRef.current = false;
-      }}
-      className={`lcd-grid-bg flex w-full items-center justify-center overflow-hidden rounded-[14px] border border-[#141413]/10 bg-[#E7EAE6] p-5 shadow-[inset_0_2px_12px_rgba(20,20,19,0.08)] dark:border-white/10 dark:bg-[#0B1010] dark:shadow-[inset_0_2px_18px_rgba(0,0,0,0.72)] ${
-        expanded ? 'min-h-[300px] sm:min-h-[340px]' : 'h-60 sm:h-68'
+      ref={containerRef}
+      className={`lcd-grid-bg flex w-full items-center justify-center overflow-hidden rounded-[14px] border border-[#141413]/10 bg-[#E7EAE6] px-4 py-5 shadow-[inset_0_2px_12px_rgba(20,20,19,0.08)] dark:border-white/10 dark:bg-[#0B1010] dark:shadow-[inset_0_2px_18px_rgba(0,0,0,0.72)] ${
+        expanded ? 'min-h-[280px] sm:min-h-[340px]' : 'h-56 sm:h-64'
       }`}
     >
       <pre
         aria-label={`Live procedural ASCII glyph diagram for ${id}`}
-        className={`select-none overflow-x-auto font-mono leading-[1.35] transition-transform duration-300 ease-out group-hover:scale-[1.02] ${
-          expanded ? 'text-[10px] sm:text-[13px]' : 'text-[8.5px] sm:text-[10.5px]'
-        } ${
+        style={{ fontSize: `${fontSizePx}px` }}
+        className={`select-none whitespace-pre font-mono leading-[1.35] transition-transform duration-300 ease-out group-hover:scale-[1.015] ${
           useAmber
             ? 'text-[#9C3F14] dark:text-[#F59E56]'
             : 'text-[#0E5C43] dark:text-[#34F5B5]'
         }`}
       >
-        {ascii}
+        {lines.join('\n')}
       </pre>
     </div>
   );
@@ -217,7 +265,6 @@ export function HardwareShowcase({ soundEnabled }: HardwareShowcaseProps) {
               delayMs={idx * 100}
               className={`flex ${item.spanClass}`}
             >
-              {/* Concentric radii per better-ui: outer 24px = inner 14px + padding ~10–20px */}
               <button
                 type="button"
                 onClick={(e) => {
@@ -269,7 +316,7 @@ export function HardwareShowcase({ soundEnabled }: HardwareShowcaseProps) {
         })}
       </div>
 
-      {/* Inspection Lightbox Modal with overscroll-behavior: contain (better-ui) */}
+      {/* Inspection Lightbox Modal */}
       {selected && (
         <div
           role="dialog"

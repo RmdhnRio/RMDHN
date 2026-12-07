@@ -111,10 +111,31 @@ export function AsciiSculptureCard({
   scrollVelocityRef,
 }: AsciiSculptureCardProps) {
   const [mode, setMode] = useState<SculptureMode>('mobius');
+  const [stageWidth, setStageWidth] = useState(0);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const preRef = useRef<HTMLPreElement | null>(null);
   const pointerRef = useRef({ x: 0, y: 0, inside: false });
   const modeRef = useRef<SculptureMode>(mode);
   modeRef.current = mode;
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    let rafId = 0;
+    const sync = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        setStageWidth(el.clientWidth);
+      });
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -579,8 +600,9 @@ export function AsciiSculptureCard({
         </div>
       </div>
 
-      {/* High-Resolution 96×46 Interactive Monospace ASCII Viewport */}
+      {/* High-Resolution 96×46 Interactive Monospace ASCII Viewport (Auto-fitted so zero clipping occurs) */}
       <div
+        ref={stageRef}
         onPointerMove={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           pointerRef.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -590,12 +612,18 @@ export function AsciiSculptureCard({
         onPointerLeave={() => {
           pointerRef.current.inside = false;
         }}
-        className="lcd-grid-bg mt-6 flex min-h-[380px] items-center justify-center overflow-hidden rounded-[14px] border border-[#141413]/12 bg-[#E8EBE7] p-3 shadow-[inset_0_2px_12px_rgba(20,20,19,0.08)] dark:border-[#34F5B5]/18 dark:bg-[#0B1010] dark:shadow-[inset_0_2px_18px_rgba(0,0,0,0.72)]"
+        className="lcd-grid-bg mt-6 flex min-h-[340px] sm:min-h-[380px] items-center justify-center overflow-hidden rounded-[14px] border border-[#141413]/12 bg-[#E8EBE7] p-3 shadow-[inset_0_2px_12px_rgba(20,20,19,0.08)] dark:border-[#34F5B5]/18 dark:bg-[#0B1010] dark:shadow-[inset_0_2px_18px_rgba(0,0,0,0.72)]"
       >
         <pre
           ref={preRef}
           aria-label={`Interactive 3D ASCII projection of ${mode}`}
-          className={`select-none font-mono text-[5.8px] leading-[1.03] tracking-[0.02em] sm:text-[7.5px] ${
+          style={{
+            fontSize: `${Math.max(
+              3.4,
+              Math.min(7.8, stageWidth > 0 ? (stageWidth - 24) / (96 * 0.625) : 6.4)
+            ).toFixed(2)}px`,
+          }}
+          className={`select-none whitespace-pre font-mono leading-[1.04] ${
             mode === 'skull'
               ? isDark
                 ? 'text-[#F59E56]'

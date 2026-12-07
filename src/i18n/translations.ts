@@ -40,6 +40,7 @@ export interface TranslationPack {
     specs: {
       meshParts: string;
       inertia: string;
+      toeic: string;
       scrollDepth: string;
     };
     scrollHint: string;
@@ -269,7 +270,8 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
       replayOnboarding: 'Replay Onboarding',
       specs: {
         meshParts: 'Years Full-Stack',
-        inertia: 'JLPT Certified',
+        inertia: 'Japanese (JLPT)',
+        toeic: 'English L&R Score',
         scrollDepth: 'Scroll Depth',
       },
       scrollHint: 'Scroll down to explore',
@@ -530,7 +532,8 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
       replayOnboarding: 'Putar Ulang Boot',
       specs: {
         meshParts: 'Tahun Full-Stack',
-        inertia: 'Sertifikasi JLPT',
+        inertia: 'Bahasa Jepang (JLPT)',
+        toeic: 'Skor TOEIC L&R',
         scrollDepth: 'Kedalaman Scroll',
       },
       scrollHint: 'Gulir ke bawah untuk menjelajah',
@@ -791,7 +794,8 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
       replayOnboarding: '起動画面を再生',
       specs: {
         meshParts: 'フルスタック実務',
-        inertia: '日本語能力試験',
+        inertia: '日本語能力 (JLPT)',
+        toeic: '英語 TOEIC L&R',
         scrollDepth: 'スクロール進捗',
       },
       scrollHint: '下にスクロールして探索',

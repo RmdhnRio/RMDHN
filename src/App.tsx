@@ -26,6 +26,7 @@ import { NotesPage } from './components/NotesPage';
 import { AboutMePage } from './components/AboutMePage';
 import { ResumePrintMode, ResumePrintSheet } from './components/ResumePrintSheet';
 import { StartProjectModal } from './components/StartProjectModal';
+import { PixelDuckEasterEgg } from './components/PixelDuckEasterEgg';
 import { Locale, LOCALE_OPTIONS, PageId, TRANSLATIONS } from './i18n/translations';
 import { buildProjectInquiryEmail, SOCIAL_LINKS } from './data/portfolioData';
 import { playHoverTick, playKeyClick } from './utils/sound';
@@ -515,29 +516,37 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Clean Architectural Specs Strip */}
-                    <div className="mt-10 grid grid-cols-3 gap-4 border-t border-[#141413]/10 pt-6 dark:border-white/10">
+                    {/* Clean Architectural Specs Strip (JLPT N3 & TOEIC 840 Clarified Separately) */}
+                    <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-[#141413]/10 pt-6 sm:grid-cols-4 dark:border-white/10">
                       <div>
-                        <div className="font-mono text-lg font-semibold text-[#141413] tabular-nums dark:text-[#F4F1EA]">
+                        <div className="font-mono text-base font-semibold text-[#141413] tabular-nums dark:text-[#F4F1EA]">
                           5+ Yrs
                         </div>
-                        <div className="mt-0.5 text-xs text-[#76736B] dark:text-[#848179]">
+                        <div className="mt-0.5 text-[11px] leading-snug text-[#76736B] dark:text-[#848179]">
                           {t.overview.specs.meshParts}
                         </div>
                       </div>
                       <div>
-                        <div className="font-mono text-lg font-semibold text-[#008A60] tabular-nums dark:text-[#34F5B5]">
-                          N3 · 840
+                        <div className="font-mono text-base font-semibold text-[#008A60] tabular-nums dark:text-[#34F5B5]">
+                          JLPT N3
                         </div>
-                        <div className="mt-0.5 text-xs text-[#76736B] dark:text-[#848179]">
+                        <div className="mt-0.5 text-[11px] leading-snug text-[#76736B] dark:text-[#848179]">
                           {t.overview.specs.inertia}
                         </div>
                       </div>
                       <div>
-                        <div className="font-mono text-lg font-semibold text-[#C9561E] tabular-nums dark:text-[#F47C3C]">
+                        <div className="font-mono text-base font-semibold text-[#008A60] tabular-nums dark:text-[#34F5B5]">
+                          TOEIC 840
+                        </div>
+                        <div className="mt-0.5 text-[11px] leading-snug text-[#76736B] dark:text-[#848179]">
+                          {t.overview.specs.toeic}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="font-mono text-base font-semibold text-[#C9561E] tabular-nums dark:text-[#F47C3C]">
                           {String(scrollPct).padStart(2, '0')}%
                         </div>
-                        <div className="mt-0.5 text-xs text-[#76736B] dark:text-[#848179]">
+                        <div className="mt-0.5 text-[11px] leading-snug text-[#76736B] dark:text-[#848179]">
                           {t.overview.specs.scrollDepth}
                         </div>
                       </div>
@@ -887,8 +896,9 @@ export default function App() {
             )}
           </main>
 
-          {/* Editorial Footer with Quick Page Nav + Quick Language Switcher Text Buttons */}
+          {/* Editorial Footer with Quick Page Nav + Quick Language Switcher + Pixel Duck Easter Egg */}
           <footer className="relative border-t border-[#141413]/9 bg-[#F4F1EA]/74 backdrop-blur-md dark:border-white/9 dark:bg-[#08090B]/78">
+            <PixelDuckEasterEgg locale={locale} soundEnabled={soundEnabled} />
             <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 py-8 lg:px-10">
               <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
                 <div className="flex flex-wrap items-center gap-3">
