@@ -326,22 +326,24 @@ html.lenis body {
   }
 }
 
-/* Official JIS A4 Print & PDF Export Rules (Rirekisho & Shokumukeirekisho) */
+/* Official JIS A4 Print & PDF Export Rules (Rirekisho & Shokumukeirekisho — MS Mincho 10.5pt/11pt) */
 .print-only {
   display: none;
 }
 
 @page {
   size: A4 portrait;
-  margin: 10mm 11mm;
+  margin: 14mm 15mm 14mm 15mm;
 }
 
 @media print {
   html,
   body {
     background: #ffffff !important;
-    color: #141413 !important;
-    font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif !important;
+    color: #000000 !important;
+    font-family: "MS Mincho", "ＭＳ 明朝", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif !important;
+    font-size: 10.5pt !important;
+    line-height: 1.42 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     height: auto !important;
@@ -355,13 +357,19 @@ html.lenis body {
 
   .print-only {
     display: block !important;
+    font-family: "MS Mincho", "ＭＳ 明朝", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif !important;
+    color: #000000 !important;
+    background: #ffffff !important;
   }
 
   .jis-page {
     background: #ffffff !important;
-    color: #141413 !important;
+    color: #000000 !important;
     width: 100%;
     box-sizing: border-box;
+    font-family: "MS Mincho", "ＭＳ 明朝", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif !important;
+    font-size: 10.5pt;
+    line-height: 1.42;
   }
 
   .jis-page-break {
@@ -374,24 +382,125 @@ html.lenis body {
     page-break-inside: avoid;
   }
 
-  .jis-table {
+  /* Pure monochrome white-cell JIS Rirekisho table */
+  .jis-rireki-table {
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
+    border: 0.85pt solid #000000;
+    background: #ffffff !important;
   }
 
-  .jis-table th,
-  .jis-table td {
-    border: 0.75pt solid #141413;
-    padding: 3.5pt 5pt;
+  .jis-rireki-table th,
+  .jis-rireki-table td {
+    border: 0.75pt solid #000000;
+    padding: 3pt 5pt;
     vertical-align: middle;
-    font-size: 8.5pt;
-    line-height: 1.45;
+    font-size: 10.5pt;
+    font-weight: 400;
+    line-height: 1.38;
+    color: #000000 !important;
+    background: #ffffff !important;
   }
 
-  .jis-table th {
-    background-color: #f4f3ef !important;
-    font-weight: 600;
+  .jis-rireki-table th {
     text-align: center;
   }
+
+  .jis-dotted-bottom {
+    border-bottom: 0.75pt dotted #000000 !important;
+  }
+
+  .jis-no-top {
+    border-top: none !important;
+  }
+
+  .jis-circle-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15pt;
+    height: 15pt;
+    border: 0.85pt solid #000000;
+    border-radius: 9999px;
+    line-height: 1;
+  }
+
+  /* Shokumukeirekisho Word-standard styles (MS Mincho 10.5pt / 11pt, neutral gray #BFBFBF headers) */
+  .jis-shokumu-heading {
+    font-size: 11pt;
+    font-weight: 700;
+    color: #000000 !important;
+    border-bottom: 1pt solid #000000;
+    padding-bottom: 1.5pt;
+    margin: 10pt 0 5pt 0;
+  }
+
+  .jis-shokumu-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    border: 1pt solid #000000;
+    margin: 4pt 0 6pt 0;
+    background: #ffffff !important;
+  }
+
+  .jis-shokumu-table th,
+  .jis-shokumu-table td {
+    border: 0.75pt solid #000000;
+    padding: 3.5pt 5pt;
+    vertical-align: top;
+    font-size: 10.5pt;
+    line-height: 1.38;
+    color: #000000 !important;
+  }
+
+  .jis-shokumu-table th {
+    background-color: #bfbfbf !important;
+    font-weight: 400;
+    text-align: center;
+    vertical-align: middle;
+  }
+
+  .jis-shokumu-table td {
+    background-color: #ffffff !important;
+  }
+
+  .jis-shokumu-plain-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    border: 0.85pt solid #000000;
+    margin: 5pt 0 8pt 0;
+    background: #ffffff !important;
+  }
+
+  .jis-shokumu-plain-table td {
+    border: 0.75pt solid #000000;
+    padding: 3.5pt 6pt;
+    vertical-align: middle;
+    font-size: 10.5pt;
+    line-height: 1.4;
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
+
+  .jis-shokumu-hr {
+    border: none;
+    border-top: 0.85pt solid #000000;
+    margin: 8pt 0 9pt 0;
+  }
+
+  .jis-shokumu-list {
+    margin: 2pt 0 4pt 0;
+    padding-left: 16pt;
+    list-style-type: disc;
+    font-size: 10.5pt;
+    line-height: 1.42;
+  }
+
+  .jis-shokumu-list li {
+    margin-bottom: 1.5pt;
+  }
 }
+
