@@ -4,6 +4,7 @@ import { Locale, TRANSLATIONS } from '../i18n/translations';
 import { DESIGN_SHOWCASE, GITHUB_PROJECTS, ProjectItem, SOCIAL_LINKS } from '../data/portfolioData';
 import { AsciiHoverText } from './AsciiHoverText';
 import { ScrollReveal } from './ScrollReveal';
+import { TradeoffErrorViewer } from './TradeoffErrorViewer';
 import { playHoverTick, playKeyClick } from '../utils/sound';
 
 interface ProjectsPageProps {
@@ -191,6 +192,11 @@ export function ProjectsPage({ locale, soundEnabled }: ProjectsPageProps) {
                     <span key={tech}>#{tech}</span>
                   ))}
                 </div>
+              </div>
+
+              {/* Embedded Interactive Architecture Tradeoff & Error-State Simulator */}
+              <div className="lg:col-span-12">
+                <TradeoffErrorViewer locale={locale} soundEnabled={soundEnabled} />
               </div>
             </article>
           </ScrollReveal>

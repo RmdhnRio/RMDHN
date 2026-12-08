@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import {
   ArrowDownRight,
@@ -6,14 +6,14 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  FileText,
   Mail,
+  Monitor,
   Moon,
   RotateCcw,
   Send,
   Sun,
 } from 'lucide-react';
-import { OnboardingConsole } from './components/OnboardingConsole';
-import { ConsoleViewport3D } from './components/ConsoleViewport3D';
 import { AsciiInteractiveField } from './components/AsciiInteractiveField';
 import { AsciiHoverText } from './components/AsciiHoverText';
 import { HardwareShowcase } from './components/HardwareShowcase';
@@ -24,31 +24,91 @@ import { ProjectsPage } from './components/ProjectsPage';
 import { SocialPage } from './components/SocialPage';
 import { NotesPage } from './components/NotesPage';
 import { AboutMePage } from './components/AboutMePage';
+import { DigitalMeishiCard } from './components/DigitalMeishiCard';
+import { BriefModeOverview } from './components/BriefModeOverview';
+import { NotFoundPage } from './components/NotFoundPage';
 import { ResumePrintMode, ResumePrintSheet } from './components/ResumePrintSheet';
 import { StartProjectModal } from './components/StartProjectModal';
 import { PixelDuckEasterEgg } from './components/PixelDuckEasterEgg';
 import { Locale, LOCALE_OPTIONS, PageId, TRANSLATIONS } from './i18n/translations';
 import { buildProjectInquiryEmail, SOCIAL_LINKS } from './data/portfolioData';
+import { SeoRouteId } from './seo/staticRoutes';
+import { usePageMeta } from './seo/usePageMeta';
 import { playHoverTick, playKeyClick } from './utils/sound';
+
+// Lazy-load Three.js WebGL bundles so Brief Mode & mobile devices never download 3D code unnecessarily
+const OnboardingConsole = lazy(() =>
+  import('./components/OnboardingConsole').then((m) => ({ default: m.OnboardingConsole }))
+);
+const ConsoleViewport3D = lazy(() =>
+  import('./components/ConsoleViewport3D').then((m) => ({ default: m.ConsoleViewport3D }))
+);
+
+type ViewMode = 'console' | 'brief';
 
 const PAGE_IDS: PageId[] = ['overview', 'projects', 'social', 'notes', 'about'];
 
-function readInitialPageFromHash(): PageId {
-  if (typeof window === 'undefined') return 'overview';
-  const raw = window.location.hash.replace('#', '').trim().toLowerCase();
-  return (PAGE_IDS.includes(raw as PageId) ? raw : 'overview') as PageId;
+function pageToPath(page: PageId): string {
+  return page === 'overview' ? '/' : `/${page}`;
+}
+
+function resolveRouteFromLocation(): { route: SeoRouteId; rawPath: string } {
+  if (typeof window === 'undefined') {
+    return { route: 'overview', rawPath: '/' };
+  }
+
+  const cleanPath = window.location.pathname
+    .replace(/\.html$/i, '')
+    .replace(/\/+$/, '')
+    .toLowerCase();
+
+  // Support legacy #hash links seamlessly on root path
+  if (cleanPath === '' || cleanPath === '/index') {
+    const hashRaw = window.location.hash.replace('#', '').trim().toLowerCase();
+    if (hashRaw && PAGE_IDS.includes(hashRaw as PageId)) {
+      const upgraded = pageToPath(hashRaw as PageId);
+      window.history.replaceState(null, '', upgraded);
+      return { route: hashRaw as PageId, rawPath: upgraded };
+    }
+    return { route: 'overview', rawPath: '/' };
+  }
+
+  const segment = cleanPath.replace(/^\//, '');
+  if (PAGE_IDS.includes(segment as PageId)) {
+    return { route: segment as PageId, rawPath: `/${segment}` };
+  }
+
+  return { route: 'notFound', rawPath: window.location.pathname };
+}
+
+function getInitialViewMode(): ViewMode {
+  if (typeof window === 'undefined') return 'console';
+  const isMobile = window.innerWidth < 768;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return isMobile || reducedMotion ? 'brief' : 'console';
 }
 
 export default function App() {
+  const initialLocation = useMemo(() => resolveRouteFromLocation(), []);
+  const initialMode = useMemo(() => getInitialViewMode(), []);
+
   const [isDark, setIsDark] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [locale, setLocale] = useState<Locale>('en');
-  const [activePage, setActivePage] = useState<PageId>(readInitialPageFromHash);
-  const [showOnboarding, setShowOnboarding] = useState(true);
+  const [activeRoute, setActiveRoute] = useState<SeoRouteId>(initialLocation.route);
+  const [attemptedPath, setAttemptedPath] = useState<string>(initialLocation.rawPath);
+  const [viewMode, setViewMode] = useState<ViewMode>(initialMode);
+  // Desktop Console Mode opens CRT boot on root Overview; Mobile Brief Mode & deep-linked routes skip boot for 60s scan
+  const [showOnboarding, setShowOnboarding] = useState<boolean>(
+    initialMode === 'console' && initialLocation.route === 'overview'
+  );
   const [onboardingExiting, setOnboardingExiting] = useState(false);
   const [inquiryModalOpen, setInquiryModalOpen] = useState(false);
   const [printMode, setPrintMode] = useState<ResumePrintMode>('both');
   const [scrollPct, setScrollPct] = useState(0);
+
+  // Keep <title>, OpenGraph, Twitter Card, canonical URL, and JSON-LD synced per route & locale
+  usePageMeta(activeRoute, locale);
 
   // Overview inline Studio Brief form state (connected to mailrioramadhan@gmail.com automation)
   const [selectedFocusIdx, setSelectedFocusIdx] = useState(0);
@@ -81,13 +141,19 @@ export default function App() {
     }
   }, [locale]);
 
-  // Sync URL hash back/forward navigation
+  // Sync browser Back/Forward (popstate) and legacy hash changes with clean URL routing
   useEffect(() => {
-    const onHashChange = () => {
-      setActivePage(readInitialPageFromHash());
+    const onRouteChange = () => {
+      const resolved = resolveRouteFromLocation();
+      setActiveRoute(resolved.route);
+      setAttemptedPath(resolved.rawPath);
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('popstate', onRouteChange);
+    window.addEventListener('hashchange', onRouteChange);
+    return () => {
+      window.removeEventListener('popstate', onRouteChange);
+      window.removeEventListener('hashchange', onRouteChange);
+    };
   }, []);
 
   // Sync Tailwind v4 dark class on <html> with transition suppression (zero color smearing)
@@ -109,8 +175,9 @@ export default function App() {
     };
   }, [isDark]);
 
-  // Initialize Lenis Smooth Scroll
+  // Initialize Lenis Smooth Scroll strictly in Console Mode (Brief Mode uses zero-overhead native scroll)
   useEffect(() => {
+    if (viewMode === 'brief') return;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion) return;
 
@@ -139,7 +206,19 @@ export default function App() {
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, []);
+  }, [viewMode]);
+
+  // Native scroll progress readout when in Brief Mode
+  useEffect(() => {
+    if (viewMode !== 'brief') return;
+    const onNativeScroll = () => {
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      setScrollPct(Math.min(100, Math.round((window.scrollY / maxScroll) * 100)));
+    };
+    window.addEventListener('scroll', onNativeScroll, { passive: true });
+    onNativeScroll();
+    return () => window.removeEventListener('scroll', onNativeScroll);
+  }, [viewMode, activeRoute]);
 
   // Pause Lenis while onboarding or inquiry modal is open
   useEffect(() => {
@@ -155,15 +234,29 @@ export default function App() {
   const navigateToPage = useCallback(
     (page: PageId) => {
       playHoverTick(soundEnabled);
-      setActivePage(page);
-      if (window.location.hash !== `#${page}`) {
-        window.history.replaceState(null, '', `#${page}`);
+      const nextPath = pageToPath(page);
+      setActiveRoute(page);
+      setAttemptedPath(nextPath);
+      if (window.location.pathname !== nextPath || window.location.hash) {
+        window.history.pushState(null, '', nextPath);
       }
       setScrollPct(0);
       if (lenisRef.current) {
         lenisRef.current.scrollTo(0, { immediate: true });
       } else {
         window.scrollTo({ top: 0 });
+      }
+    },
+    [soundEnabled]
+  );
+
+  const handleSetViewMode = useCallback(
+    (nextMode: ViewMode) => {
+      playKeyClick(soundEnabled);
+      setViewMode(nextMode);
+      if (nextMode === 'brief') {
+        setShowOnboarding(false);
+        setOnboardingExiting(false);
       }
     },
     [soundEnabled]
@@ -200,6 +293,11 @@ export default function App() {
   );
 
   const handleReplayOnboarding = useCallback(() => {
+    setViewMode('console');
+    setActiveRoute('overview');
+    if (window.location.pathname !== '/') {
+      window.history.pushState(null, '', '/');
+    }
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { immediate: true });
     } else {
@@ -296,21 +394,30 @@ export default function App() {
 
       {/* Interactive Web Shell (Hidden during PDF print export) */}
       <div className="no-print relative min-h-screen bg-[#F4F1EA] text-[#141413] dark:bg-[#08090B] dark:text-[#F4F1EA]">
-        {/* Onboarding Stage: Full-Bleed Vintage CRT Television Zoom Portal */}
-        {showOnboarding && (
-          <OnboardingConsole
-            isDark={isDark}
-            onToggleTheme={handleToggleTheme}
-            soundEnabled={soundEnabled}
-            onToggleSound={handleToggleSound}
-            locale={locale}
-            onChangeLocale={handleChangeLocale}
-            onExitStart={() => setOnboardingExiting(true)}
-            onComplete={() => {
-              setShowOnboarding(false);
-              setOnboardingExiting(false);
-            }}
-          />
+        {/* Onboarding Stage: Lazy-Loaded Full-Bleed Vintage CRT Television Zoom Portal (Console Mode) */}
+        {showOnboarding && viewMode === 'console' && (
+          <Suspense
+            fallback={
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#F4F1EA] font-mono text-xs text-[#52504A] dark:bg-[#08090B] dark:text-[#9A9891]">
+                Initializing RMDHN Console…
+              </div>
+            }
+          >
+            <OnboardingConsole
+              isDark={isDark}
+              onToggleTheme={handleToggleTheme}
+              soundEnabled={soundEnabled}
+              onToggleSound={handleToggleSound}
+              locale={locale}
+              onChangeLocale={handleChangeLocale}
+              onSwitchToBrief={() => handleSetViewMode('brief')}
+              onExitStart={() => setOnboardingExiting(true)}
+              onComplete={() => {
+                setShowOnboarding(false);
+                setOnboardingExiting(false);
+              }}
+            />
+          </Suspense>
         )}
 
         {/* Start Project Automated Email Modal (Target: mailrioramadhan@gmail.com) */}
@@ -321,13 +428,15 @@ export default function App() {
           onClose={() => setInquiryModalOpen(false)}
         />
 
-        {/* Solid Base Background with Hover-Activated Emerald-to-Amber Glow & Outer Fine Micro-Grain */}
-        <AmbientBackdrop isDark={isDark} />
+        {/* Solid Base Background with Hover-Activated Emerald-to-Amber Glow (Console Mode) */}
+        {viewMode === 'console' && <AmbientBackdrop isDark={isDark} />}
 
-        {/* Subtle Ambient Interactive ASCII Layer Behind Content */}
-        <div className="pointer-events-none fixed inset-0 z-[1] opacity-75">
-          <AsciiInteractiveField isDark={isDark} density={34} intensity={0.85} />
-        </div>
+        {/* Subtle Ambient Interactive ASCII Layer Behind Content (Console Mode) */}
+        {viewMode === 'console' && (
+          <div className="pointer-events-none fixed inset-0 z-[1] opacity-75">
+            <AsciiInteractiveField isDark={isDark} density={34} intensity={0.85} />
+          </div>
+        )}
 
         {/* Main Index Page Layer */}
         <div
@@ -350,8 +459,9 @@ export default function App() {
             <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-5 lg:px-10">
               {/* Zone 1: Brand Wordmark */}
               <a
-                href="#overview"
+                href="/"
                 onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                   e.preventDefault();
                   navigateToPage('overview');
                 }}
@@ -363,12 +473,14 @@ export default function App() {
               {/* Zone 2: Clean Desktop Page Navigation */}
               <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
                 {navItems.map((item) => {
-                  const isActive = activePage === item.id;
+                  const isActive = activeRoute === item.id;
+                  const href = pageToPath(item.id);
                   return (
                     <a
                       key={item.id}
-                      href={`#${item.id}`}
+                      href={href}
                       onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                         e.preventDefault();
                         navigateToPage(item.id);
                       }}
@@ -441,7 +553,7 @@ export default function App() {
               className="flex items-center gap-1 overflow-x-auto border-t border-[#141413]/8 px-4 py-2 md:hidden dark:border-white/8"
             >
               {navItems.map((item) => {
-                const isActive = activePage === item.id;
+                const isActive = activeRoute === item.id;
                 return (
                   <button
                     key={item.id}
@@ -460,7 +572,7 @@ export default function App() {
               })}
             </nav>
 
-            {/* Hairline Lenis Scroll Progress Bar */}
+            {/* Hairline Scroll Progress Bar */}
             <div className="h-[2px] w-full bg-transparent">
               <div
                 className="h-full bg-gradient-to-r from-[#008A60] via-[#00A876] to-[#C9561E] dark:from-[#34F5B5] dark:via-[#2AD8A5] dark:to-[#F47C3C] transition-[width] duration-75 ease-out"
@@ -470,8 +582,87 @@ export default function App() {
           </header>
 
           {/* Main Content Router */}
-          <main id="main-content" className="relative mx-auto max-w-[1280px] px-5 pb-24 pt-9 sm:px-6 lg:px-10 lg:pt-14">
-            {activePage === 'overview' && (
+          <main id="main-content" className="relative mx-auto max-w-[1280px] px-5 pb-24 pt-7 sm:px-6 lg:px-10 lg:pt-10">
+            {/* Workspace Dual-Mode Bar (Console Mode <-> Brief Reader Mode + Theme Quick Toggle) */}
+            <div className="mb-7 flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/8 pb-4 dark:border-white/8">
+              <div
+                role="group"
+                aria-label="Display mode switch"
+                className="inline-flex items-center gap-1 rounded-xl bg-[#E5E0D5]/85 p-1 dark:bg-[#101318]"
+              >
+                <button
+                  type="button"
+                  aria-pressed={viewMode === 'console'}
+                  onClick={() => handleSetViewMode('console')}
+                  className={`press-scale inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                    viewMode === 'console'
+                      ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                      : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                  }`}
+                >
+                  <Monitor className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>{locale === 'jp' ? 'Consoleモード (3D)' : 'Console Mode'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  aria-pressed={viewMode === 'brief'}
+                  onClick={() => handleSetViewMode('brief')}
+                  className={`press-scale inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                    viewMode === 'brief'
+                      ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                      : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                  }`}
+                >
+                  <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>{locale === 'jp' ? 'Briefモード (60秒)' : 'Brief Mode'}</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-4 font-mono text-[11px] text-[#76736B] dark:text-[#848179]">
+                <span className="hidden sm:inline">
+                  {viewMode === 'brief'
+                    ? locale === 'jp'
+                      ? '軽量リーダー表示 · WebGLオフ'
+                      : locale === 'id'
+                      ? 'Mode Ringkas · Tanpa WebGL Berat'
+                      : '60s Scannable Reader · Zero WebGL'
+                    : locale === 'jp'
+                    ? '3D空間コンソール有効'
+                    : locale === 'id'
+                    ? 'Konsol 3D Interaktif Aktif'
+                    : 'Interactive 3D Spatial Console'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playHoverTick(soundEnabled);
+                    handleToggleTheme();
+                  }}
+                  className="inline-flex items-center gap-1.5 font-medium text-[#52504A] hover:text-[#141413] dark:text-[#B9B5AA] dark:hover:text-[#F4F1EA] whitespace-nowrap cursor-pointer"
+                >
+                  {isDark ? (
+                    <Sun className="h-3.5 w-3.5 text-[#F47C3C]" />
+                  ) : (
+                    <Moon className="h-3.5 w-3.5 text-[#008A60]" />
+                  )}
+                  <span>{isDark ? t.footer.whiteBoneMode : t.footer.darkObsidianMode}</span>
+                </button>
+              </div>
+            </div>
+
+            {activeRoute === 'overview' && viewMode === 'brief' && (
+              <BriefModeOverview
+                locale={locale}
+                soundEnabled={soundEnabled}
+                onSwitchToConsole={() => handleSetViewMode('console')}
+                onNavigate={navigateToPage}
+                onExportCv={() => handleExportPdf('rirekisho')}
+                onOpenInquiry={() => setInquiryModalOpen(true)}
+              />
+            )}
+
+            {activeRoute === 'overview' && viewMode === 'console' && (
               <>
                 {/* SECTION 1: Hero Architectural Split & Live Three.js 3D Console */}
                 <section
@@ -553,18 +744,38 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Right Focal 3D Three.js Console Stage */}
+                  {/* Right Focal Lazy-Loaded 3D Three.js Console Stage */}
                   <div className="lg:col-span-7">
-                    <ConsoleViewport3D
-                      isDark={isDark}
-                      onToggleTheme={handleToggleTheme}
-                      soundEnabled={soundEnabled}
-                      onToggleSound={handleToggleSound}
-                      scrollProgressRef={scrollProgressRef}
-                      scrollVelocityRef={scrollVelocityRef}
-                      onReplayOnboarding={handleReplayOnboarding}
-                    />
+                    <Suspense
+                      fallback={
+                        <div className="frosted-panel flex h-[480px] items-center justify-center rounded-[26px] font-mono text-xs text-[#76736B] lg:h-[580px] dark:text-[#848179]">
+                          Loading 3D Spatial Console…
+                        </div>
+                      }
+                    >
+                      <ConsoleViewport3D
+                        isDark={isDark}
+                        onToggleTheme={handleToggleTheme}
+                        soundEnabled={soundEnabled}
+                        onToggleSound={handleToggleSound}
+                        scrollProgressRef={scrollProgressRef}
+                        scrollVelocityRef={scrollVelocityRef}
+                        onReplayOnboarding={handleReplayOnboarding}
+                      />
+                    </Suspense>
                   </div>
+                </section>
+
+                {/* Digital Meishi (名刺) Identity Block Directly Below Hero for Instant 60-Second Scannability */}
+                <section className="mt-8">
+                  <DigitalMeishiCard
+                    locale={locale}
+                    soundEnabled={soundEnabled}
+                    compact
+                    onExportCv={() => handleExportPdf('rirekisho')}
+                    onOpenInquiry={() => setInquiryModalOpen(true)}
+                    onOpenAbout={() => navigateToPage('about')}
+                  />
                 </section>
 
                 {/* Subtle Downward Scroll Hint */}
@@ -874,9 +1085,9 @@ export default function App() {
               </>
             )}
 
-            {activePage === 'projects' && <ProjectsPage locale={locale} soundEnabled={soundEnabled} />}
+            {activeRoute === 'projects' && <ProjectsPage locale={locale} soundEnabled={soundEnabled} />}
 
-            {activePage === 'social' && (
+            {activeRoute === 'social' && (
               <SocialPage
                 locale={locale}
                 soundEnabled={soundEnabled}
@@ -884,14 +1095,25 @@ export default function App() {
               />
             )}
 
-            {activePage === 'notes' && <NotesPage locale={locale} soundEnabled={soundEnabled} />}
+            {activeRoute === 'notes' && (
+              <NotesPage locale={locale} isDark={isDark} soundEnabled={soundEnabled} />
+            )}
 
-            {activePage === 'about' && (
+            {activeRoute === 'about' && (
               <AboutMePage
                 locale={locale}
                 soundEnabled={soundEnabled}
                 onExportPdf={handleExportPdf}
                 onOpenInquiry={() => setInquiryModalOpen(true)}
+              />
+            )}
+
+            {activeRoute === 'notFound' && (
+              <NotFoundPage
+                locale={locale}
+                soundEnabled={soundEnabled}
+                attemptedPath={attemptedPath}
+                onNavigate={navigateToPage}
               />
             )}
           </main>
@@ -915,18 +1137,22 @@ export default function App() {
                 {/* Footer Quick Page Links */}
                 <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#52504A] dark:text-[#9A9891]">
                   {navItems.map((item) => (
-                    <button
+                    <a
                       key={item.id}
-                      type="button"
-                      onClick={() => navigateToPage(item.id)}
+                      href={pageToPath(item.id)}
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                        e.preventDefault();
+                        navigateToPage(item.id);
+                      }}
                       className={`transition-colors cursor-pointer ${
-                        activePage === item.id
+                        activeRoute === item.id
                           ? 'font-semibold text-[#008A60] dark:text-[#34F5B5]'
                           : 'hover:text-[#141413] dark:hover:text-[#F4F1EA]'
                       }`}
                     >
                       {item.label}
-                    </button>
+                    </a>
                   ))}
                 </div>
               </div>

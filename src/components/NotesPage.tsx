@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, CheckCircle2, Search, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, BookOpen, CheckCircle2, Network, Search, Table2, X } from 'lucide-react';
 import { Locale, TRANSLATIONS } from '../i18n/translations';
 import { LEARNING_NOTES, LearningNote, STUDY_TRACKERS } from '../data/portfolioData';
+import { ENGINEERING_LOGS } from '../data/optimizationData';
 import { AsciiHoverText } from './AsciiHoverText';
 import { ScrollReveal } from './ScrollReveal';
+import { NeuralKnowledgeGraph } from './NeuralKnowledgeGraph';
 import { playHoverTick, playKeyClick } from '../utils/sound';
 
 interface NotesPageProps {
   locale: Locale;
+  isDark: boolean;
   soundEnabled: boolean;
 }
 
@@ -19,12 +22,61 @@ const TOPICS: Array<'all' | LearningNote['topic']> = [
   'Creative 3D & UI',
 ];
 
-export function NotesPage({ locale, soundEnabled }: NotesPageProps) {
+const EXTRA_COPY: Record<
+  Locale,
+  {
+    graphTab: string;
+    tableTab: string;
+    logsEyebrow: string;
+    logsTitle: string;
+    logsSubtitle: string;
+    openLog: string;
+  }
+> = {
+  en: {
+    graphTab: 'Neural Graph (POC)',
+    tableTab: 'Table View',
+    logsEyebrow: 'Engineering Logs · Technical Changelog',
+    logsTitle: 'Recent Engineering & Study Milestones.',
+    logsSubtitle:
+      'Dated logs documenting architecture migrations, SEO engineering, and Japanese study cadence—open evidence of consistent iteration.',
+    openLog: 'Inspect',
+  },
+  id: {
+    graphTab: 'Neural Graph (POC)',
+    tableTab: 'Tampilan Tabel',
+    logsEyebrow: 'Engineering Logs · Changelog Teknis',
+    logsTitle: 'Catatan Kemajuan Rekayasa & Pembelajaran.',
+    logsSubtitle:
+      'Log bertanggal yang merekam migrasi arsitektur, optimasi SEO, dan disiplin belajar bahasa Jepang sebagai bukti konsistensi.',
+    openLog: 'Lihat',
+  },
+  jp: {
+    graphTab: 'ナレッジグラフ (POC)',
+    tableTab: 'テーブル表示',
+    logsEyebrow: 'エンジニアリングログ · 技術変更履歴',
+    logsTitle: '最近の設計・学習マイルストーン。',
+    logsSubtitle:
+      'アーキテクチャ刷新、SEOプリレンダー実装、日本語学習の記録を時系列で公開しています。',
+    openLog: '詳細',
+  },
+};
+
+export function NotesPage({ locale, isDark, soundEnabled }: NotesPageProps) {
   const t = TRANSLATIONS[locale].notes;
+  const extra = EXTRA_COPY[locale];
+  const [viewType, setViewType] = useState<'graph' | 'table'>('graph');
   const [selectedTopic, setSelectedTopic] = useState<'all' | LearningNote['topic']>('all');
   const [query, setQuery] = useState('');
   const [activeNote, setActiveNote] = useState<LearningNote | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const openNoteById = useCallback((noteId: string) => {
+    const match = LEARNING_NOTES.find((n) => n.id === noteId);
+    if (match) {
+      setActiveNote(match);
+    }
+  }, []);
 
   const filteredNotes = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -132,27 +184,75 @@ export function NotesPage({ locale, soundEnabled }: NotesPageProps) {
         </div>
       </section>
 
-      {/* Notion-Style Filterable Knowledge Base Table */}
+      {/* Neural Knowledge Graph (POC) + Filterable Knowledge Base Table */}
       <section className="space-y-6">
         <ScrollReveal>
           <div className="frosted-panel rounded-[26px] p-5 sm:p-7">
-            {/* Search + Topic Filter Bar */}
-            <div className="flex flex-col justify-between gap-4 border-b border-[#141413]/10 pb-5 lg:flex-row lg:items-center dark:border-white/10">
-              <div className="relative w-full lg:max-w-sm">
-                <Search
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#76736B] dark:text-[#848179]"
-                  strokeWidth={1.75}
-                />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t.searchPlaceholder}
-                  aria-label={t.searchPlaceholder}
-                  className="subtle-neon-ring w-full rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/85 py-2.5 pl-10 pr-4 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#0D1015]/90 dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
-                />
+            {/* Top Bar: Graph/Table Toggle + Search + Topic Filters */}
+            <div className="flex flex-col gap-4 border-b border-[#141413]/10 pb-5 dark:border-white/10">
+              <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                {/* Segmented View Mode Control */}
+                <div
+                  role="tablist"
+                  aria-label="Notes visualization mode"
+                  className="inline-flex self-start gap-1 rounded-xl bg-[#E5E0D5]/85 p-1 dark:bg-[#0D1015]"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewType === 'graph'}
+                    onClick={() => {
+                      playHoverTick(soundEnabled);
+                      setViewType('graph');
+                    }}
+                    className={`press-scale inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                      viewType === 'graph'
+                        ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                        : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                    }`}
+                  >
+                    <Network className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>{extra.graphTab}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={viewType === 'table'}
+                    onClick={() => {
+                      playHoverTick(soundEnabled);
+                      setViewType('table');
+                    }}
+                    className={`press-scale inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                      viewType === 'table'
+                        ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                        : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                    }`}
+                  >
+                    <Table2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>{extra.tableTab}</span>
+                  </button>
+                </div>
+
+                {viewType === 'table' && (
+                  <div className="relative w-full lg:max-w-sm">
+                    <Search
+                      className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#76736B] dark:text-[#848179]"
+                      strokeWidth={1.75}
+                    />
+                    <input
+                      type="search"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder={t.searchPlaceholder}
+                      aria-label={t.searchPlaceholder}
+                      className="subtle-neon-ring w-full rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/85 py-2.5 pl-10 pr-4 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#0D1015]/90 dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+                    />
+                  </div>
+                )}
               </div>
 
+              {/* Topic Filters (shared by both Neural Graph POC and Table View) */}
               <div className="flex flex-wrap gap-1.5">
                 {TOPICS.map((topic) => {
                   const active = selectedTopic === topic;
@@ -177,8 +277,18 @@ export function NotesPage({ locale, soundEnabled }: NotesPageProps) {
               </div>
             </div>
 
-            {/* Clean Database Rows */}
-            {filteredNotes.length === 0 ? (
+            {/* Active Knowledge View */}
+            {viewType === 'graph' ? (
+              <div className="mt-5">
+                <NeuralKnowledgeGraph
+                  locale={locale}
+                  isDark={isDark}
+                  soundEnabled={soundEnabled}
+                  selectedTopic={selectedTopic}
+                  onOpenNoteById={openNoteById}
+                />
+              </div>
+            ) : filteredNotes.length === 0 ? (
               <div className="py-12 text-center text-sm text-[#76736B] dark:text-[#848179]">
                 {t.emptySearch}
               </div>
@@ -222,7 +332,7 @@ export function NotesPage({ locale, soundEnabled }: NotesPageProps) {
 
                         <td className="py-4 px-3 align-top whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center gap-1.5 font-mono text-xs font-medium ${
+                            className={`font-mono text-xs font-medium ${
                               note.status === 'published'
                                 ? 'text-[#008A60] dark:text-[#34F5B5]'
                                 : note.status === 'inProgress'
@@ -230,8 +340,7 @@ export function NotesPage({ locale, soundEnabled }: NotesPageProps) {
                                 : 'text-[#52504A] dark:text-[#B9B5AA]'
                             }`}
                           >
-                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                            <span>{t.statusLabels[note.status]}</span>
+                            {t.statusLabels[note.status]}
                           </span>
                         </td>
 
@@ -261,6 +370,78 @@ export function NotesPage({ locale, soundEnabled }: NotesPageProps) {
             )}
           </div>
         </ScrollReveal>
+      </section>
+
+      {/* Engineering Logs / Technical Changelog Panel */}
+      <section className="space-y-6">
+        <ScrollReveal>
+          <p className="font-mono text-xs font-medium text-[#008A60] dark:text-[#34F5B5]">
+            {extra.logsEyebrow}
+          </p>
+          <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+            {extra.logsTitle}
+          </h2>
+          <p className="mt-2 max-w-[58ch] text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+            {extra.logsSubtitle}
+          </p>
+        </ScrollReveal>
+
+        <div className="frosted-panel rounded-[26px] p-5 sm:p-7">
+          <ol className="divide-y divide-[#141413]/10 dark:divide-white/10">
+            {ENGINEERING_LOGS.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex flex-col justify-between gap-4 py-5 first:pt-1 last:pb-1 sm:flex-row sm:items-start"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs text-[#76736B] dark:text-[#848179]">
+                    <time dateTime={entry.date} className="tabular-nums font-medium text-[#141413] dark:text-[#E5E1D8]">
+                      {entry.date}
+                    </time>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#008A60] dark:text-[#34F5B5]">{entry.category}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{entry.platform}</span>
+                  </div>
+                  <h3 className="font-display text-base font-bold text-[#141413] dark:text-[#F4F1EA]">
+                    {entry.title[locale]}
+                  </h3>
+                  <p className="max-w-[62ch] text-xs leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                    {entry.summary[locale]}
+                  </p>
+                </div>
+
+                <div className="shrink-0">
+                  {entry.noteId ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        playKeyClick(soundEnabled);
+                        triggerRef.current = e.currentTarget;
+                        openNoteById(entry.noteId!);
+                      }}
+                      className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-lg border border-[#141413]/14 px-3 py-1.5 font-mono text-xs font-semibold text-[#141413] hover:border-[#008A60] hover:text-[#008A60] dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] dark:hover:text-[#34F5B5] whitespace-nowrap cursor-pointer"
+                    >
+                      <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} />
+                      <span>{extra.openLog}</span>
+                    </button>
+                  ) : entry.url ? (
+                    <a
+                      href={entry.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => playHoverTick(soundEnabled)}
+                      className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-lg border border-[#141413]/14 px-3 py-1.5 font-mono text-xs font-semibold text-[#141413] hover:border-[#C9561E] hover:text-[#C9561E] dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#F47C3C] dark:hover:text-[#F47C3C] whitespace-nowrap"
+                    >
+                      <span>{entry.platform}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </a>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
 
       {/* Escape-Dismissible Note Reader Modal */}
@@ -324,7 +505,10 @@ export function NotesPage({ locale, soundEnabled }: NotesPageProps) {
                 </h4>
                 <ul className="mt-3 space-y-2.5">
                   {activeNote.takeaways[locale].map((point) => (
-                    <li key={point} className="flex items-start gap-2.5 text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                    <li
+                      key={point}
+                      className="flex items-start gap-2.5 text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]"
+                    >
                       <CheckCircle2
                         className="mt-0.5 h-4 w-4 shrink-0 text-[#008A60] dark:text-[#34F5B5]"
                         strokeWidth={1.75}

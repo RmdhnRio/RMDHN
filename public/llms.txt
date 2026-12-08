@@ -1,0 +1,41 @@
+# Rio Ramadhan (RMDHN) — Full-Stack Engineer & Spatial Console Portfolio
+
+> Personal engineering and interactive UI portfolio maintained by Rio Ramadhan (リオ・ラマダン), based in Bogor / Jakarta, Indonesia. Focused on enterprise full-stack architecture (.NET 8, Go, SQL Server, Android, Flutter) and spatial web interfaces (React, TypeScript, Three.js).
+
+## Identity & Verified Credentials
+
+- Name: Rio Ramadhan (リオ・ラマダン)
+- Role: Full-Stack Software Engineer & Interactive UI Craft
+- Experience: ~5 years at PT. Indomobil Sukses Internasional (Feb 2022 – Present)
+- Education: State University of Jakarta (UNJ, 2021) · SMKN 1 Sumedang Software Engineering (2017)
+- Languages: Indonesian (Native), English (TOEIC L&R 840, Apr 2026), Japanese (JLPT N3, Jan 2026; preparing for N2)
+- Relocation Preference: Long-term engineering roles in Japan (Tokyo, Osaka, or Fukuoka)
+- Contact Email: mailrioramadhan@gmail.com
+
+## Core Pages
+
+- [Overview](https://rmdhn.vercel.app/): Digital Meishi (名刺), Console Mode (3D WebGL/ASCII) & 60-second Brief Mode switcher, career summary.
+- [Projects](https://rmdhn.vercel.app/projects): 8 curated GitHub repositories, Architecture & UI Tradeoff + Error-State Simulator, Dribbble & Figma design showcase.
+- [Notes](https://rmdhn.vercel.app/notes): Interactive 2D Neural Knowledge Graph (POC Preview), searchable study notes, and dated Engineering Logs.
+- [Social](https://rmdhn.vercel.app/social): Verified channels (GitHub, LinkedIn, Dribbble, Figma, Threads, Instagram) and structured email automation.
+- [About Me / Resume](https://rmdhn.vercel.app/about): Official Japanese JIS-standard Rirekisho (履歴書) and Shokumukeirekisho (職務経歴書) with 1-click A4 PDF export.
+
+## Selected Public GitHub Repositories
+
+- [RmdhnRio/RMDHN](https://github.com/RmdhnRio/RMDHN): Interactive 3D spatial portfolio console (React 19, Three.js, TypeScript, Lenis, Tailwind v4).
+- [RmdhnRio/mozza](https://github.com/RmdhnRio/mozza): Digital product & catalog web application.
+- [RmdhnRio/Buruan-Manglayang](https://github.com/RmdhnRio/Buruan-Manglayang): Local community & destination web platform.
+- [RmdhnRio/Gym-Pro](https://github.com/RmdhnRio/Gym-Pro): Fitness & workout companion application.
+- [RmdhnRio/Kejarin](https://github.com/RmdhnRio/Kejarin): Goal tracking & productivity application.
+- [RmdhnRio/Piring-Makanku-Android](https://github.com/RmdhnRio/Piring-Makanku-Android): Native Android balanced meal guide application.
+- [RmdhnRio/Skinyeobo](https://github.com/RmdhnRio/Skinyeobo): Skincare catalog & routine web platform.
+- [RmdhnRio/JJLC](https://github.com/RmdhnRio/JJLC): Japanese Language & Learning Center project.
+
+## External Profiles
+
+- GitHub: https://github.com/RmdhnRio
+- LinkedIn: https://www.linkedin.com/in/rmdhn-rio/
+- Dribbble: https://dribbble.com/RamadhanRio
+- Figma: https://www.figma.com/@rioramadhan
+- Threads: https://www.threads.com/@ramadhanrio__
+- Instagram: https://www.instagram.com/ramadhanrio__/

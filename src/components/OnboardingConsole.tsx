@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { ChevronDown, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
+import { ChevronDown, FileText, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
 import { AsciiInteractiveField } from './AsciiInteractiveField';
 import { AsciiHoverText } from './AsciiHoverText';
 import { AmbientBackdrop } from './AmbientBackdrop';
@@ -18,6 +18,7 @@ interface OnboardingConsoleProps {
   onToggleSound: () => void;
   locale: Locale;
   onChangeLocale: (next: Locale) => void;
+  onSwitchToBrief?: () => void;
   onExitStart?: () => void;
   onComplete: () => void;
 }
@@ -50,6 +51,7 @@ export function OnboardingConsole({
   onToggleSound,
   locale,
   onChangeLocale,
+  onSwitchToBrief,
   onExitStart,
   onComplete,
 }: OnboardingConsoleProps) {
@@ -656,6 +658,20 @@ export function OnboardingConsole({
               <VolumeX className="h-4 w-4" strokeWidth={1.75} />
             )}
           </button>
+
+          {onSwitchToBrief && (
+            <button
+              type="button"
+              onClick={() => {
+                playKeyClick(soundEnabled);
+                onSwitchToBrief();
+              }}
+              className="press-scale subtle-neon-ring inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#008A60]/35 bg-[#008A60]/[0.08] px-3 text-xs font-semibold text-[#008A60] hover:bg-[#008A60]/[0.14] dark:border-[#34F5B5]/35 dark:bg-[#34F5B5]/[0.1] dark:text-[#34F5B5] whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>{locale === 'jp' ? 'Brief表示' : 'Brief Mode'}</span>
+            </button>
+          )}
 
           <button
             type="button"
