@@ -300,7 +300,7 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
           accent: 'emerald',
           title: 'Playful ASCII Micro-Interactions',
           detail:
-            'Cursor-reactive glyph fields, deliberate hover character decoding, and real-time 3D ASCII projections of a Möbius strip and high-detail skull.',
+            'Cursor-reactive glyph fields, deliberate hover character decoding, and real-time 3D ASCII projections of a Möbius strip and detailed rigged 3D duck mesh.',
         },
         {
           num: '04.',
@@ -561,7 +561,7 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
           accent: 'emerald',
           title: 'Mikro-Interaksi ASCII Playful',
           detail:
-            'Bidang glyph reaktif kursor, animasi decoding karakter saat hover, serta proyeksi 3D ASCII real-time pita Möbius dan tengkorak detail.',
+            'Bidang glyph reaktif kursor, animasi decoding karakter saat hover, serta proyeksi 3D ASCII real-time pita Möbius dan mesh 3D bebek detail.',
         },
         {
           num: '04.',
@@ -822,7 +822,7 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
           accent: 'emerald',
           title: '遊び心あるASCIIマイクロインタラクション',
           detail:
-            'カーソル反応型グリフフィールド、ホバー時の文字デコード演出、メビウスの輪と精密スカルの3D ASCII投影を搭載。',
+            'カーソル反応型グリフフィールド、ホバー時の文字デコード演出、メビウスの輪と精密なリグ付き3DダックメッシュのASCII投影を搭載。',
         },
         {
           num: '04.',

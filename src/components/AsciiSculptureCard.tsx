@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { playKeyClick } from '../utils/sound';
+import { createDetailedDuckMesh, DuckPart, updateDuckRig } from '../utils/duckMesh3D';
 
-type SculptureMode = 'mobius' | 'skull' | 'torus' | 'cube';
+type SculptureMode = 'mobius' | 'duck' | 'torus' | 'cube';
 
 interface AsciiSculptureCardProps {
   isDark: boolean;
@@ -11,99 +12,13 @@ interface AsciiSculptureCardProps {
 
 const MODES: Array<{ id: SculptureMode; label: string }> = [
   { id: 'mobius', label: 'Möbius Strip' },
-  { id: 'skull', label: '3D Skull' },
+  { id: 'duck', label: '3D Duck' },
   { id: 'torus', label: 'Torus' },
   { id: 'cube', label: 'Cube' },
 ];
 
-// Extended 16-level luminance ramp for fine anatomical bone shading & ribbon gradients
+// Extended 16-level luminance ramp for fine sculpted mesh shading & ribbon gradients
 const LUM_CHARS = ' .`,-~:;=+*#%&$@';
-
-// Pure deterministic cranial surface evaluator for exact finite-difference 3D bone normals
-function sampleCraniumPoint(phi: number, theta: number, out: [number, number, number]): boolean {
-  const cp = Math.cos(phi);
-  const sp = Math.sin(phi);
-  const ct = Math.cos(theta); // +1 anterior face, -1 occiput back
-  const st = Math.sin(theta); // left/right symmetry
-
-  // Base neurocranium vault (slightly taller in back, narrower at temples)
-  let x = 0.98 * cp * st;
-  let y = 1.04 * sp + 0.34;
-  let z = 1.14 * cp * ct;
-
-  // Parietal bosses (subtle upper-side widening of human cranium)
-  const parietal =
-    Math.exp(-Math.pow((y - 0.68) * 2.8, 2)) *
-    Math.exp(-Math.pow((z + 0.22) * 2.1, 2)) *
-    Math.pow(Math.abs(st), 1.6);
-  x *= 1 + parietal * 0.08;
-
-  // Occipital vault curve in rear
-  if (z < -0.1 && y > 0.1) {
-    z -= Math.exp(-Math.pow((y - 0.38) * 2.3, 2)) * 0.14;
-  }
-
-  // Deep recessed temporal fossae above the cheekbones on both flanks
-  const templeFossa =
-    Math.exp(-Math.pow((y - 0.34) * 4.2, 2)) *
-    Math.exp(-Math.pow((z - 0.16) * 2.9, 2)) *
-    Math.pow(Math.abs(st), 2.0);
-  x *= 1 - templeFossa * 0.18;
-
-  // Narrow lower viscerocranium below the zygomatic arch
-  if (y < 0.2) {
-    const t = Math.min(1, (0.2 - y) / 0.85);
-    x *= 1 - t * 0.31;
-    if (z < 0.05) {
-      z *= 1 - t * 0.62;
-    }
-  }
-
-  // Anterior facial bone sculpting
-  if (z > 0.12) {
-    // Double-arched supraorbital brow ridge + subtle glabella dip between brows
-    const browArchL =
-      Math.exp(-Math.pow((y - 0.43 - 0.03 * Math.cos((x + 0.33) * 5)) * 8.2, 2)) *
-      Math.exp(-Math.pow((x + 0.33) * 3.1, 2));
-    const browArchR =
-      Math.exp(-Math.pow((y - 0.43 - 0.03 * Math.cos((x - 0.33) * 5)) * 8.2, 2)) *
-      Math.exp(-Math.pow((x - 0.33) * 3.1, 2));
-    const glabella =
-      Math.exp(-Math.pow((y - 0.39) * 8.0, 2)) * Math.exp(-Math.pow(x * 7.0, 2)) * 0.07;
-
-    // Prominent flaring zygomatic cheekbones
-    const zygoma =
-      Math.exp(-Math.pow((y - 0.01) * 6.8, 2)) *
-      Math.exp(-Math.pow((Math.abs(x) - 0.56) * 4.6, 2)) *
-      0.24;
-
-    // Deep sub-zygomatic buccal hollows underneath cheekbones
-    const buccalHollow =
-      Math.exp(-Math.pow((y + 0.26) * 5.6, 2)) *
-      Math.exp(-Math.pow((Math.abs(x) - 0.52) * 4.8, 2)) *
-      0.2;
-
-    // Sharp projecting nasal bridge between eye sockets
-    const nasalBridge =
-      Math.exp(-Math.pow((y - 0.23) * 6.6, 2)) *
-      Math.exp(-Math.pow(x * 10.5, 2)) *
-      0.16;
-
-    // Subtle frontal eminence (forehead contour)
-    const forehead =
-      Math.exp(-Math.pow((y - 0.72) * 3.4, 2)) *
-      Math.exp(-Math.pow(x * 1.9, 2)) *
-      0.06;
-
-    z += (browArchL + browArchR) * 0.17 + glabella + zygoma - buccalHollow + nasalBridge + forehead;
-  }
-
-  out[0] = x;
-  out[1] = y;
-  out[2] = z;
-
-  return y >= -0.44;
-}
 
 export function AsciiSculptureCard({
   isDark,
@@ -139,19 +54,24 @@ export function AsciiSculptureCard({
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // High-resolution monospace grid for crisp 3D Möbius twist and fine anatomical Skull
+    // High-resolution monospace grid for crisp 3D Möbius twist and detailed rigged 3D Duck mesh
     const cols = 96;
     const rows = 46;
     const output = new Array<string>(cols * rows);
     const zBuffer = new Float32Array(cols * rows);
 
-    // Pre-allocated scratch buffers outside render loop (zero GC)
-    const p0: [number, number, number] = [0, 0, 0];
-    const pPhi: [number, number, number] = [0, 0, 0];
-    const pTheta: [number, number, number] = [0, 0, 0];
+    // Precompute high-detail rigged 3D duck mesh & zero-GC scratch arrays once
+    const duckMesh = createDetailedDuckMesh();
+    const animPos = new Float32Array(duckMesh.vertexCount * 3);
+    const animNorm = new Float32Array(duckMesh.vertexCount * 3);
+    const projX = new Float32Array(duckMesh.vertexCount);
+    const projY = new Float32Array(duckMesh.vertexCount);
+    const projInvZ = new Float32Array(duckMesh.vertexCount);
+    const vertLum = new Float32Array(duckMesh.vertexCount);
+    const vertRim = new Float32Array(duckMesh.vertexCount);
 
-    let a = 0.2;
-    let b = -0.32;
+    let a = 0.16;
+    let b = -0.82;
     let rafId = 0;
     let lastDraw = 0;
 
@@ -197,7 +117,9 @@ export function AsciiSculptureCard({
           // Two-light studio model: upper-right key light + subtle back-left rim light
           const keyDot = nx1 * 0.44 + ny2 * 0.56 + nz2 * 0.7;
           const rimDot = Math.max(0, -nx1 * 0.6 + ny2 * 0.35 - nz2 * 0.45);
-          const diffuse = doubleSided ? Math.abs(keyDot) * 0.9 + 0.08 : Math.max(0, (keyDot + 0.28) / 1.28);
+          const diffuse = doubleSided
+            ? Math.abs(keyDot) * 0.9 + 0.08
+            : Math.max(0, (keyDot + 0.28) / 1.28);
           const lum = Math.min(1, diffuse * 0.88 + rimDot * 0.26);
           const charIdx = Math.max(
             1,
@@ -265,211 +187,161 @@ export function AsciiSculptureCard({
       }
     };
 
-    const renderHighDetail3DSkull = (cosA: number, sinA: number, cosB: number, sinB: number) => {
-      const eps = 0.015;
+    const renderDetailed3DDuck = (
+      cosA: number,
+      sinA: number,
+      cosB: number,
+      sinB: number,
+      timeSec: number
+    ) => {
+      // 1. Evaluate procedural hierarchical duck rig (breathing, S-neck bob, head look, periodic quack, tail wag, subtle step)
+      updateDuckRig(duckMesh, timeSec, !reducedMotion, animPos, animNorm);
 
-      // 1. High-resolution Sculpted Cranium with true finite-difference bone normals
-      for (let phi = -Math.PI * 0.47; phi <= Math.PI * 0.5; phi += 0.032) {
-        for (let theta = 0; theta < Math.PI * 2; theta += 0.032) {
-          if (!sampleCraniumPoint(phi, theta, p0)) continue;
-          const x = p0[0];
-          const y = p0[1];
-          const z = p0[2];
+      const { vertexCount, triangleCount, indices, shadeBias, meshLine, partId } = duckMesh;
+      const scale = 1.44;
+      const halfCols = cols * 0.5;
+      const halfRows = rows * 0.5;
+      const camDist = 3.95;
+      const projScaleX = 86;
+      const projScaleY = 43.5;
 
-          // Finite-difference surface tangent vectors for crisp ridge & cavity shading
-          sampleCraniumPoint(phi + eps, theta, pPhi);
-          sampleCraniumPoint(phi, theta + eps, pTheta);
+      // 2. Transform & light all mesh vertices in a single linear pass
+      //    Right-handed camera at (0, 0, +camDist) looking toward -Z so +z2 is closer & +nz2 faces camera
+      for (let i = 0; i < vertexCount; i++) {
+        const i3 = i * 3;
+        const x = animPos[i3] * scale;
+        const y = (animPos[i3 + 1] - 0.04) * scale;
+        const z = animPos[i3 + 2] * scale;
 
-          const t1x = pPhi[0] - x;
-          const t1y = pPhi[1] - y;
-          const t1z = pPhi[2] - z;
-          const t2x = pTheta[0] - x;
-          const t2y = pTheta[1] - y;
-          const t2z = pTheta[2] - z;
+        const x1 = x * cosB + z * sinB;
+        const z1 = -x * sinB + z * cosB;
+        const y2 = y * cosA - z1 * sinA;
+        const z2 = y * sinA + z1 * cosA;
 
-          // Outward cross product (t2 × t1)
-          let nx = t2y * t1z - t2z * t1y;
-          let ny = t2z * t1x - t2x * t1z;
-          let nz = t2x * t1y - t2y * t1x;
-          const nLen = Math.hypot(nx, ny, nz) || 1;
-          nx /= nLen;
-          ny /= nLen;
-          nz /= nLen;
-
-          // Ensure outward orientation on poles
-          if (nx * x + ny * (y - 0.34) + nz * z < 0) {
-            nx = -nx;
-            ny = -ny;
-            nz = -nz;
-          }
-
-          let px = x;
-          let py = y;
-          let pz = z;
-          let overrideCh: string | undefined;
-
-          if (z > 0.16) {
-            // Angled anatomical human eye sockets (slightly canted squarish-oval orbits)
-            const tilt = 0.14;
-            const lx = x + 0.35;
-            const ly = y - 0.21;
-            const lrx = lx * Math.cos(tilt) - ly * Math.sin(tilt);
-            const lry = lx * Math.sin(tilt) + ly * Math.cos(tilt);
-            const eyeL = Math.pow(Math.abs(lrx) / 0.24, 2.35) + Math.pow(Math.abs(lry) / 0.185, 2.35);
-
-            const rx = x - 0.35;
-            const ry = y - 0.21;
-            const rrx = rx * Math.cos(-tilt) - ry * Math.sin(-tilt);
-            const rry = rx * Math.sin(-tilt) + ry * Math.cos(-tilt);
-            const eyeR = Math.pow(Math.abs(rrx) / 0.24, 2.35) + Math.pow(Math.abs(rry) / 0.185, 2.35);
-
-            const minEye = Math.min(eyeL, eyeR);
-
-            if (minEye < 0.62) {
-              // Deep pitch-dark optic cavity inside the eye orbit
-              plotPoint(px, py, pz - 0.38, 0, 0, -0.8, cosA, sinA, cosB, sinB, ' ');
-              continue;
-            } else if (minEye < 0.92) {
-              // Recessed conical inner orbital bone wall (dark ambient occlusion gradient)
-              const wallDepth = (0.92 - minEye) / 0.3;
-              pz -= wallDepth * 0.26;
-              overrideCh = wallDepth > 0.55 ? '.' : ':';
-            } else if (minEye < 1.14) {
-              // Sharp beveled supraorbital & infraorbital bone rim catching specular light
-              pz += 0.045;
-              nx *= 0.8;
-              ny += y > 0.21 ? -0.35 : 0.35;
-              nz += 0.35;
-              const rl = Math.hypot(nx, ny, nz) || 1;
-              nx /= rl;
-              ny /= rl;
-              nz /= rl;
-            }
-
-            // Inverted-heart piriform nasal aperture with central vomer/nasal septum
-            const inNoseY = y > -0.25 && y < 0.12;
-            const noseT = (0.12 - y) / 0.37;
-            // Slightly heart-notched bottom of nasal aperture
-            const bottomNotch = y < -0.17 ? Math.max(0, (-0.17 - y) / 0.08) * 0.045 : 0;
-            const noseHalfW = 0.025 + Math.pow(Math.max(0, noseT), 0.72) * 0.15 - bottomNotch;
-
-            if (inNoseY && Math.abs(x) < noseHalfW) {
-              if (Math.abs(x) < 0.022 && y < 0.05) {
-                // Crisp vertical nasal septum bone (vomer)
-                plotPoint(px, py, pz - 0.06, 0, 0.1, 0.98, cosA, sinA, cosB, sinB, '|');
-              } else if (Math.abs(x) > noseHalfW - 0.024) {
-                // Shadowed lateral piriform rim
-                plotPoint(px, py, pz - 0.14, -Math.sign(x) * 0.7, 0, 0.4, cosA, sinA, cosB, sinB, ':');
-              } else {
-                // Deep dark nasal cavity
-                plotPoint(px, py, pz - 0.34, 0, 0, -0.6, cosA, sinA, cosB, sinB, ' ');
-              }
-              continue;
-            }
-
-            // Coronal suture seam across upper frontal/parietal bone
-            const sutureWave = Math.sin(x * 26) * 0.015;
-            if (Math.abs(y - (0.82 + sutureWave)) < 0.018 && Math.abs(x) < 0.62) {
-              overrideCh = '-';
-            }
-          }
-
-          // Subtle sagittal suture along the top crown
-          if (y > 0.86 && Math.abs(x + Math.sin(z * 22) * 0.014) < 0.016) {
-            overrideCh = ':';
-          }
-
-          plotPoint(px, py, pz, nx, ny, nz, cosA, sinA, cosB, sinB, overrideCh);
+        const depth = camDist - z2;
+        if (depth <= 0.45) {
+          projInvZ[i] = 0;
+          continue;
         }
+        const invZ = 1 / depth;
+        projInvZ[i] = invZ;
+        projX[i] = halfCols + x1 * invZ * projScaleX;
+        projY[i] = halfRows - y2 * invZ * projScaleY;
+
+        const nx = animNorm[i3];
+        const ny = animNorm[i3 + 1];
+        const nz = animNorm[i3 + 2];
+
+        const nx1 = nx * cosB + nz * sinB;
+        const nz1 = -nx * sinB + nz * cosB;
+        const ny2 = ny * cosA - nz1 * sinA;
+        const nz2 = ny * sinA + nz1 * cosA;
+
+        // Studio 3-point lighting: upper-front-right key + soft left fill + Blinn-Phong specular + crisp Fresnel rim
+        const keyDot = nx1 * 0.42 + ny2 * 0.54 + nz2 * 0.72;
+        const fillDot = Math.max(0, -nx1 * 0.5 + ny2 * 0.22 + nz2 * 0.35);
+        const rimDot = Math.max(0, -nx1 * 0.58 + ny2 * 0.48 - nz2 * 0.25);
+        const specHalf = nx1 * 0.24 + ny2 * 0.31 + nz2 * 0.92;
+        const spec = Math.pow(Math.max(0, specHalf), 9) * 0.26;
+        const fresnel = Math.pow(1 - Math.min(1, Math.abs(nz2)), 2.4);
+
+        const diffuse = Math.max(0, (keyDot + 0.18) / 1.18);
+        let lum = diffuse * 0.72 + fillDot * 0.14 + rimDot * 0.18 + spec + fresnel * 0.14 + shadeBias[i];
+        lum = Math.max(0.02, Math.min(1, lum));
+
+        vertLum[i] = lum;
+        vertRim[i] = fresnel;
       }
 
-      // 2. Sculpted Detached Zygomatic Arch Bridges (open cheekbone arches sweeping to temples)
-      for (const side of [-1, 1]) {
-        for (let t = 0; t <= 1; t += 0.032) {
-          const archZ = 0.66 - t * 0.88;
-          const bow = Math.sin(t * Math.PI);
-          const archX = side * (0.62 + bow * 0.21);
-          const archY = -0.02 + bow * 0.06;
-          for (let h = -0.065; h <= 0.045; h += 0.036) {
-            const ny = h > 0 ? 0.45 : h < -0.03 ? -0.45 : 0.08;
-            plotPoint(archX, archY + h, archZ, side * 0.82, ny, 0.35, cosA, sinA, cosB, sinB);
-          }
-        }
-      }
+      // 3. Z-buffered barycentric triangle rasterization with detailed-mesh topology emphasis
+      for (let t = 0; t < triangleCount; t++) {
+        const t3 = t * 3;
+        const i0 = indices[t3];
+        const i1 = indices[t3 + 1];
+        const i2 = indices[t3 + 2];
 
-      // 3. Detailed Maxilla (Alveolar Root Ridges), Individually Carved Upper/Lower Teeth & Articulated Mandible
-      for (let angle = -Math.PI * 0.56; angle <= Math.PI * 0.56; angle += 0.028) {
-        const sa = Math.sin(angle);
-        const ca = Math.cos(angle);
-        const absA = Math.abs(angle);
-        const isDentalArch = absA < 0.88;
+        const iz0 = projInvZ[i0];
+        const iz1 = projInvZ[i1];
+        const iz2 = projInvZ[i2];
+        if (iz0 <= 0 || iz1 <= 0 || iz2 <= 0) continue;
 
-        for (let y = -1.06; y <= -0.24; y += 0.034) {
-          const isRamus = absA >= 0.88;
+        const x0 = projX[i0];
+        const y0 = projY[i0];
+        const x1 = projX[i1];
+        const y1 = projY[i1];
+        const x2 = projX[i2];
+        const y2 = projY[i2];
 
-          // Ascending mandibular ramus connects jaw corner up toward zygomatic arch
-          if (isRamus) {
-            const ramusMinY = -0.84 + (absA - 0.88) * 0.38;
-            if (y < ramusMinY) continue;
-            const rx = Math.sign(angle) * (0.63 + (absA - 0.88) * 0.14);
-            const rz = 0.22 - (absA - 0.88) * 0.62;
-            plotPoint(rx, y, rz, Math.sign(angle) * 0.9, -0.1, 0.25, cosA, sinA, cosB, sinB);
-            continue;
-          }
+        const area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
+        if (Math.abs(area) < 0.0008) continue;
 
-          // Parabolic U-shaped dental arch & sculpted chin profile
-          const chinT = y < -0.78 ? Math.max(0, (-0.78 - y) / 0.28) : 0;
-          // Slight squared mental protuberance at chin
-          const chinFlare = chinT * Math.exp(-Math.pow(angle * 2.2, 2)) * 0.13;
-          // Recessed mental fossa just below lower teeth
-          const mentalDip =
-            Math.exp(-Math.pow((y + 0.8) * 14, 2)) *
-            Math.exp(-Math.pow(angle * 2.4, 2)) *
-            0.055;
+        const minX = Math.max(0, Math.floor(Math.min(x0, x1, x2)));
+        const maxX = Math.min(cols - 1, Math.ceil(Math.max(x0, x1, x2)));
+        const minY = Math.max(0, Math.floor(Math.min(y0, y1, y2)));
+        const maxY = Math.min(rows - 1, Math.ceil(Math.max(y0, y1, y2)));
+        if (minX > maxX || minY > maxY) continue;
 
-          const width = 0.56 * (1 - chinT * 0.18);
-          const depth = 0.76 + chinFlare - mentalDip;
+        const invArea = 1 / area;
+        const l0 = vertLum[i0];
+        const l1 = vertLum[i1];
+        const l2 = vertLum[i2];
+        const r0 = vertRim[i0];
+        const r1 = vertRim[i1];
+        const r2 = vertRim[i2];
 
-          let x = sa * width;
-          let z = ca * depth + 0.14;
-          let overrideCh: string | undefined;
+        const part = partId[i0];
+        const isEye = part === DuckPart.Eye;
+        const isEyeRim = part === DuckPart.EyeRim;
+        const hasMeshLine = meshLine[i0] === 1 && (meshLine[i1] === 1 || meshLine[i2] === 1);
 
-          // Alveolar bone root ridges above upper teeth
-          if (y >= -0.44 && y <= -0.28 && absA < 0.78) {
-            const rootWave = Math.cos(angle * 15) * 0.024;
-            z += rootWave;
-          }
+        for (let py = minY; py <= maxY; py++) {
+          const sy = py + 0.5;
+          const rowOffset = py * cols;
+          for (let px = minX; px <= maxX; px++) {
+            const sx = px + 0.5;
+            const w0 = ((x1 - sx) * (y2 - sy) - (y1 - sy) * (x2 - sx)) * invArea;
+            const w1 = ((x2 - sx) * (y0 - sy) - (y2 - sy) * (x0 - sx)) * invArea;
+            const w2 = 1 - w0 - w1;
 
-          // Individually carved Upper & Lower Teeth (10 visible teeth across front arch)
-          if (isDentalArch && y > -0.76 && y < -0.38) {
-            const toothPhase = Math.sin(angle * 15.0);
-            const biteGap = Math.abs(y + 0.57) < 0.025;
-            const upperGum = y > -0.42;
-            const lowerGum = y < -0.72;
+            if (w0 < -0.02 || w1 < -0.02 || w2 < -0.02) continue;
 
-            if (biteGap) {
-              // Dark horizontal occlusal bite separation between upper and lower teeth
-              plotPoint(x, y, z - 0.08, 0, 0, -0.5, cosA, sinA, cosB, sinB, ' ');
+            const invZ = w0 * iz0 + w1 * iz1 + w2 * iz2;
+            const idx = rowOffset + px;
+            if (invZ <= zBuffer[idx]) continue;
+
+            zBuffer[idx] = invZ;
+
+            if (isEye) {
+              const eyeLum = w0 * l0 + w1 * l1 + w2 * l2;
+              output[idx] = eyeLum > 0.7 ? '@' : ' ';
               continue;
-            } else if (upperGum || lowerGum) {
-              // Alveolar gum margin bone line
-              overrideCh = '=';
-            } else if (Math.abs(toothPhase) < 0.2) {
-              // Vertical interdental gap between individual teeth
-              plotPoint(x, y, z - 0.05, sa, 0, ca * 0.4, cosA, sinA, cosB, sinB, ':');
-              continue;
-            } else {
-              // Convex ivory tooth enamel crown catching crisp specular highlight
-              z += 0.032 * Math.abs(toothPhase);
-              overrideCh = Math.abs(toothPhase) > 0.76 && ca > 0.55 ? '@' : '#';
             }
-          }
 
-          // Gonial jaw angle highlight at lower side corners of mandible
-          const nx = sa * 0.86;
-          const ny = y < -0.88 ? -0.45 : -0.08;
-          const nz = ca * 0.88;
-          plotPoint(x, y, z, nx, ny, nz, cosA, sinA, cosB, sinB, overrideCh);
+            if (isEyeRim) {
+              output[idx] = '#';
+              continue;
+            }
+
+            let lum = w0 * l0 + w1 * l1 + w2 * l2;
+            const rim = w0 * r0 + w1 * r1 + w2 * r2;
+
+            // Subtle topological mesh contour modulation for detailed 3D mesh look
+            const minBary = Math.min(w0, w1, w2);
+            if (hasMeshLine && minBary < 0.16 && lum > 0.18) {
+              lum = Math.max(0.08, lum - 0.14);
+            }
+
+            // Crisp Fresnel rim highlight tracing the 3D waterfowl silhouette
+            if (rim > 0.72 && lum > 0.22) {
+              lum = Math.min(1, lum + 0.18);
+            }
+
+            const charIdx = Math.max(
+              1,
+              Math.min(LUM_CHARS.length - 1, Math.floor(lum * LUM_CHARS.length))
+            );
+            output[idx] = LUM_CHARS[charIdx];
+          }
         }
       }
     };
@@ -478,14 +350,14 @@ export function AsciiSculptureCard({
       if (now - lastDraw >= 36) {
         lastDraw = now;
         const velBoost = Math.min(Math.abs(scrollVelocityRef.current) * 0.004, 0.085);
-        const speed = reducedMotion ? 0 : 0.016 + velBoost;
+        const speed = reducedMotion ? 0 : 0.015 + velBoost;
 
         if (pointerRef.current.inside) {
           a += (pointerRef.current.y * 0.72 - a) * 0.08;
-          b += (pointerRef.current.x * 1.45 - b) * 0.08 + speed * 0.22;
+          b += (pointerRef.current.x * 1.65 - b) * 0.08 + speed * 0.2;
         } else {
-          a += (0.18 * Math.sin(now * 0.00055) - a) * 0.04;
-          b += speed * 0.98;
+          a += (0.15 * Math.sin(now * 0.00055) - a) * 0.04;
+          b += speed * 0.94;
         }
 
         output.fill(' ');
@@ -499,8 +371,8 @@ export function AsciiSculptureCard({
 
         if (activeMode === 'mobius') {
           renderMobiusStrip(cosA, sinA, cosB, sinB);
-        } else if (activeMode === 'skull') {
-          renderHighDetail3DSkull(cosA, sinA, cosB, sinB);
+        } else if (activeMode === 'duck') {
+          renderDetailed3DDuck(cosA, sinA, cosB, sinB, now * 0.001);
         } else if (activeMode === 'torus') {
           const R1 = 0.5;
           const R2 = 1.12;
@@ -588,7 +460,7 @@ export function AsciiSculptureCard({
               }}
               className={`press-scale subtle-neon-ring rounded-lg px-3 py-1.5 font-mono text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                 mode === m.id
-                  ? m.id === 'skull'
+                  ? m.id === 'duck'
                     ? 'bg-[#C9561E] text-[#F4F1EA] dark:bg-[#F47C3C] dark:text-[#08090B]'
                     : 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
                   : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
@@ -624,7 +496,7 @@ export function AsciiSculptureCard({
             ).toFixed(2)}px`,
           }}
           className={`select-none whitespace-pre font-mono leading-[1.04] ${
-            mode === 'skull'
+            mode === 'duck'
               ? isDark
                 ? 'text-[#F59E56]'
                 : 'text-[#9C3F14]'
@@ -636,7 +508,7 @@ export function AsciiSculptureCard({
       </div>
 
       <p className="mt-4 text-xs leading-relaxed text-[#52504A] [text-wrap:pretty] dark:text-[#B9B5AA]">
-        Move your pointer across the glyph stage to rotate the non-orientable 3D Möbius strip, high-resolution anatomical 3D skull, or geometric forms.
+        Move your pointer across the glyph stage to rotate the non-orientable 3D Möbius strip, detailed rigged 3D duck mesh, or geometric forms.
       </p>
     </div>
   );
