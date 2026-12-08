@@ -366,7 +366,7 @@ export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
       {/* ================================================================= */}
       {showRirekisho && (
         <>
-          <section className="jis-page">
+          <section className="jis-page jis-page-single">
             {/* Top Header & Identity Grid + Official Portrait Photo */}
             <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8pt', marginBottom: 0 }}>
               {/* Left 77%: Title/Date + Furigana/Name/DOB/Gender */}
@@ -605,7 +605,6 @@ export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
                         borderBottom: '0.75pt dashed #000000',
                         padding: '3pt 0',
                         fontSize: '9.5pt',
-                        textDecoration: 'line-through',
                       }}
                     >
                       最寄り駅　　　　　線　　　　　駅
@@ -656,7 +655,7 @@ export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
           {/* ================================================================= */}
           {/* DOCUMENT 1: JIS 履歴書 (RIREKISHO) — PAGE 2                       */}
           {/* ================================================================= */}
-          <section className="jis-page jis-page-break">
+          <section className="jis-page jis-page-single jis-page-break">
             {/* 志望動機 Box */}
             <div
               style={{
@@ -710,7 +709,21 @@ export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
       {/* ================================================================= */}
       {showShokumu && (
         <section className={`jis-page ${showRirekisho ? 'jis-page-break' : ''}`}>
-          {/* Top-right date & candidate name */}
+          <table className="jis-shokumu-frame">
+            <thead>
+              <tr>
+                <td />
+              </tr>
+            </thead>
+            <tfoot>
+              <tr>
+                <td />
+              </tr>
+            </tfoot>
+            <tbody>
+              <tr>
+                <td>
+                  {/* Top-right date & candidate name */}
           <div style={{ textAlign: 'right', fontSize: '10.5pt', lineHeight: 1.4, marginBottom: '2pt' }}>
             <div>2026年 12月 2日</div>
             <div>氏名：{RIREKISHO_DATA.furigana}</div>
@@ -898,6 +911,10 @@ export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
             </ul>
             <div style={{ textAlign: 'right', fontSize: '10.5pt', marginTop: '24pt' }}>以上</div>
           </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </section>
       )}
     </div>

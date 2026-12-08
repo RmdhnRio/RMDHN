@@ -333,7 +333,7 @@ html.lenis body {
 
 @page {
   size: A4 portrait;
-  margin: 14mm 15mm 14mm 15mm;
+  margin: 0;
 }
 
 @media print {
@@ -349,6 +349,8 @@ html.lenis body {
     height: auto !important;
     overflow: visible !important;
     letter-spacing: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
   .no-print {
@@ -370,6 +372,43 @@ html.lenis body {
     font-family: "MS Mincho", "ＭＳ 明朝", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif !important;
     font-size: 10.5pt;
     line-height: 1.42;
+  }
+
+  .jis-page-single {
+    padding: 14mm 15mm;
+  }
+
+  /* Invisible repeating top/bottom/side margin wrapper for multi-page Shokumukeirekisho */
+  .jis-shokumu-frame {
+    width: 100%;
+    border-collapse: collapse;
+    border: none !important;
+    margin: 0;
+    padding: 0;
+    background: #ffffff !important;
+  }
+
+  .jis-shokumu-frame > thead {
+    display: table-header-group;
+  }
+
+  .jis-shokumu-frame > tfoot {
+    display: table-footer-group;
+  }
+
+  .jis-shokumu-frame > thead > tr > td,
+  .jis-shokumu-frame > tfoot > tr > td {
+    border: none !important;
+    padding: 0 !important;
+    height: 14mm;
+    background: transparent !important;
+  }
+
+  .jis-shokumu-frame > tbody > tr > td {
+    border: none !important;
+    padding: 0 15mm !important;
+    vertical-align: top;
+    background: #ffffff !important;
   }
 
   .jis-page-break {
