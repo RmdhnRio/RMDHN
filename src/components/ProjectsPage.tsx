@@ -19,10 +19,9 @@ export function ProjectsPage({ locale, soundEnabled }: ProjectsPageProps) {
 
   const categories: Array<{ id: CategoryFilter; label: string }> = [
     { id: 'all', label: t.categories.all },
-    { id: 'backend', label: t.categories.backend },
+    { id: 'web', label: t.categories.web },
     { id: 'mobile', label: t.categories.mobile },
-    { id: 'spatial', label: t.categories.spatial },
-    { id: 'devops', label: t.categories.devops },
+    { id: 'apps', label: t.categories.apps },
   ];
 
   const featuredProject = GITHUB_PROJECTS.find((p) => p.featured) ?? GITHUB_PROJECTS[0];

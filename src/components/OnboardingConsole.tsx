@@ -260,7 +260,7 @@ export function OnboardingConsole({
     renderer.toneMappingExposure = 1.1;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.setClearColor(0x000000, 0);
 
     const width = Math.max(1, container.clientWidth);
@@ -394,7 +394,7 @@ export function OnboardingConsole({
     let smoothZoom = 0;
     let diveStartZoom = 0;
     let diveCaptured = false;
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
 
     function afterDraw(cb: () => void) {
       if (disposed) return;
@@ -419,8 +419,9 @@ export function OnboardingConsole({
 
     function tick() {
       if (disposed) return;
-      const delta = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.getElapsedTime();
+      timer.update();
+      const delta = Math.min(timer.getDelta(), 0.05);
+      const elapsed = timer.getElapsed();
       const st = liveRef.current;
 
       // Smooth White Bone <-> Obsidian material colors

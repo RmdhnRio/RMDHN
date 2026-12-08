@@ -74,10 +74,9 @@ export interface TranslationPack {
     viewAllGithub: string;
     categories: {
       all: string;
-      backend: string;
+      web: string;
       mobile: string;
-      spatial: string;
-      devops: string;
+      apps: string;
     };
     designEyebrow: string;
     designTitle: string;
@@ -322,20 +321,19 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
       eyebrow: 'Engineering Archive · GitHub & Design Systems',
       title: 'Selected Repositories & Visual Craft.',
       subtitle:
-        'Production backend migrations, Android & Flutter retail platforms, CI/CD automation, and interactive WebGL/UI studies—direct shortcuts to GitHub, Dribbble, and Figma.',
+        'Curated public GitHub repositories by Rio Ramadhan—web platforms, Android & mobile apps, and product builds—paired with direct Dribbble and Figma shortcuts.',
       githubShortcut: 'GitHub @RmdhnRio',
       githubProfileCta: 'Open GitHub Profile',
-      repoSectionLabel: '01 / Code & Architecture',
+      repoSectionLabel: '01 / Code & Repositories',
       repoSectionTitle: 'GitHub Repository Focus',
-      featuredTag: 'Flagship Build',
+      featuredTag: 'Flagship Repo',
       openRepo: 'Open on GitHub',
       viewAllGithub: 'Browse all repositories on GitHub',
       categories: {
-        all: 'All Builds',
-        backend: '.NET & Go Backend',
-        mobile: 'Mobile Apps',
-        spatial: '3D & Web UI',
-        devops: 'CI/CD & Ops',
+        all: 'All Repos (8)',
+        web: 'Web & UI',
+        mobile: 'Mobile & Fitness',
+        apps: 'Apps & Learning',
       },
       designEyebrow: '02 / Dribbble & Figma Showcase',
       designTitle: 'Interface Studies & Design Systems.',
@@ -584,20 +582,19 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
       eyebrow: 'Arsip Rekayasa · GitHub & Sistem Desain',
       title: 'Proyek Pilihan & Eksplorasi Desain.',
       subtitle:
-        'Migrasi microservice produksi, platform retail Android & Flutter, otomasi CI/CD, hingga studi antarmuka WebGL/UI—lengkap dengan pintasan langsung ke GitHub, Dribbble, dan Figma.',
+        'Koleksi 8 repositori GitHub pilihan milik Rio Ramadhan—mulai dari web interaktif, aplikasi Android & mobile, hingga platform produk—dengan pintasan langsung ke Dribbble dan Figma.',
       githubShortcut: 'GitHub @RmdhnRio',
       githubProfileCta: 'Buka Profil GitHub',
-      repoSectionLabel: '01 / Kode & Arsitektur',
+      repoSectionLabel: '01 / Kode & Repositori',
       repoSectionTitle: 'Fokus Repositori GitHub',
-      featuredTag: 'Karya Utama',
+      featuredTag: 'Repo Utama',
       openRepo: 'Buka di GitHub',
       viewAllGithub: 'Lihat semua repositori di GitHub',
       categories: {
-        all: 'Semua Karya',
-        backend: 'Backend .NET & Go',
-        mobile: 'Aplikasi Mobile',
-        spatial: '3D & Web UI',
-        devops: 'CI/CD & Ops',
+        all: 'Semua Repo (8)',
+        web: 'Web & UI',
+        mobile: 'Mobile & Fitness',
+        apps: 'Aplikasi & Edukasi',
       },
       designEyebrow: '02 / Pameran Dribbble & Figma',
       designTitle: 'Studi Antarmuka & Sistem Desain.',
@@ -846,20 +843,19 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
       eyebrow: 'エンジニアリング実績 · GitHub & デザインシステム',
       title: '主要リポジトリ・デザインショーケース。',
       subtitle:
-        'レガシー刷新マイクロサービス、Android・Flutter業務アプリ、CI/CD自動化、WebGL/UI実験まで。GitHub・Dribbble・Figmaへ直接アクセスできます。',
+        '厳選した8つのGitHub公開リポジトリ（Web・Android・モバイル・学習系アプリ）を中心に、Dribbble・Figmaのデザイン成果物へ直接アクセスできます。',
       githubShortcut: 'GitHub @RmdhnRio',
       githubProfileCta: 'GitHubプロフィールを開く',
-      repoSectionLabel: '01 / コード & アーキテクチャ',
-      repoSectionTitle: 'GitHub リポジトリ・開発実績',
-      featuredTag: '代表プロジェクト',
+      repoSectionLabel: '01 / コード & リポジトリ',
+      repoSectionTitle: 'GitHub リポジトリ一覧',
+      featuredTag: '代表リポジトリ',
       openRepo: 'GitHubで見る',
       viewAllGithub: 'GitHubで全リポジトリを見る',
       categories: {
-        all: 'すべて',
-        backend: '.NET / Go 開発',
-        mobile: 'モバイルアプリ',
-        spatial: '3D / Web UI',
-        devops: 'CI/CD・運用',
+        all: 'すべて (8)',
+        web: 'Web・UI',
+        mobile: 'モバイル・健康',
+        apps: 'アプリ・学習',
       },
       designEyebrow: '02 / Dribbble & Figma ショーケース',
       designTitle: 'インターフェース研究 & デザインシステム。',

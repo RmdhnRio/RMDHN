@@ -113,7 +113,7 @@ export function ConsoleViewport3D({
     renderer.toneMappingExposure = 1.08;
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
@@ -287,7 +287,7 @@ export function ConsoleViewport3D({
     let disposed = false;
     let explodeAmount = 0;
     let lastScreenDrawMs = 0;
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
 
     function afterDraw(cb: () => void) {
       if (disposed) return;
@@ -313,8 +313,9 @@ export function ConsoleViewport3D({
     function tick() {
       if (disposed) return;
 
-      const delta = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.getElapsedTime();
+      timer.update();
+      const delta = Math.min(timer.getDelta(), 0.05);
+      const elapsed = timer.getElapsed();
       const st = stateRef.current;
 
       // 1. Smoothly damp Light (White Bone) <-> Dark (Obsidian) palette

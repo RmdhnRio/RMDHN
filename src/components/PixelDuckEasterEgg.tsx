@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Locale } from '../i18n/translations';
-import { playHoverTick, playKeyClick } from '../utils/sound';
+import { playDuckFlee, playDuckQuack, playHoverTick } from '../utils/sound';
 
 interface PixelDuckEasterEggProps {
   locale: Locale;
   soundEnabled: boolean;
 }
+
+type DuckStatus = 'normal' | 'startled' | 'fleeing' | 'gone' | 'returning';
+
+// Duck stays offscreen for ~2 minutes after being poked repeatedly
+const DUCK_RETURN_DELAY_MS = 120_000;
+const CLICKS_TO_FLEE = 4;
 
 /**
  * 100% factual snippets pulled strictly from Rio Ramadhan's real About Me
@@ -45,37 +51,70 @@ const ABOUT_ME_FACTS: Record<Locale, string[]> = {
 };
 
 const STARTLED_PREFIX: Record<Locale, string> = {
-  en: 'QUACK!! ',
-  id: 'KWEK!! ',
-  jp: 'グワッ!! ',
+  en: 'QUACK!!',
+  id: 'KWEK!!',
+  jp: 'グワッ!!',
+};
+
+const FLEE_MESSAGE: Record<Locale, string> = {
+  en: "QUACK!! Too many pokes — I'm flying off the page! Back in a couple minutes!",
+  id: 'KWEK!! Kebanyakan diklik — kabur keluar web dulu ah! Balik beberapa menit lagi!',
+  jp: 'グワッ!! つつきすぎ！画面の外へ逃げるガー！また数分後に戻ってくるよ！',
+};
+
+const RETURN_MESSAGE: Record<Locale, string> = {
+  en: 'Okay... coast looks clear. Back on patrol!',
+  id: 'Oke... sepertinya sudah aman. Balik patroli lagi!',
+  jp: 'よし…もう安全そう。パトロール再開ガー！',
 };
 
 export function PixelDuckEasterEgg({ locale, soundEnabled }: PixelDuckEasterEggProps) {
-  // Horizontal position as percentage (8% .. 88%) along the top ledge of the footer
+  // Horizontal position as percentage of the full viewport width (6% .. 94% normally; -12% / 112% offscreen)
   const [posPct, setPosPct] = useState(14);
   const [facingRight, setFacingRight] = useState(true);
   const [walkStep, setWalkStep] = useState<0 | 1 | 2>(0); // 0 = idle, 1 = left foot, 2 = right foot
+  const [propFrame, setPropFrame] = useState<0 | 1 | 2 | 3>(0);
   const [isHovered, setIsHovered] = useState(false);
-  const [isStartled, setIsStartled] = useState(false);
+  const [status, setStatus] = useState<DuckStatus>('normal');
   const [factIdx, setFactIdx] = useState(0);
+  const [pokeStreak, setPokeStreak] = useState(0);
 
   const dirRef = useRef(1);
   const pauseTicksRef = useRef(0);
   const hoveredRef = useRef(false);
-  const startledRef = useRef(false);
+  const statusRef = useRef<DuckStatus>('normal');
+  const pokeStreakRef = useRef(0);
+  const escapeSideRef = useRef<-1 | 1>(1);
+
   const startleTimerRef = useRef<number>(0);
+  const streakResetTimerRef = useRef<number>(0);
+  const returnTimerRef = useRef<number>(0);
+  const returnBannerTimerRef = useRef<number>(0);
 
   hoveredRef.current = isHovered;
-  startledRef.current = isStartled;
+  statusRef.current = status;
 
-  // Lightweight gentle waddle loop perched right on top of the footer border
+  // Spinning propeller rotor animation (smooth continuous spin, turbo when startled/fleeing)
+  useEffect(() => {
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion || status === 'gone') return;
+
+    const intervalMs = status === 'fleeing' ? 45 : status === 'startled' ? 65 : 135;
+    const rotorTimer = window.setInterval(() => {
+      setPropFrame((prev) => ((prev + 1) % 4) as 0 | 1 | 2 | 3);
+    }, intervalMs);
+
+    return () => window.clearInterval(rotorTimer);
+  }, [status]);
+
+  // Normal gentle waddle loop perched directly on top of the footer ledge
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion) return;
 
     const timer = window.setInterval(() => {
-      if (hoveredRef.current || startledRef.current) {
-        setWalkStep(0);
+      if (hoveredRef.current || statusRef.current !== 'normal') {
+        if (statusRef.current === 'normal') setWalkStep(0);
         return;
       }
 
@@ -94,9 +133,9 @@ export function PixelDuckEasterEgg({ locale, soundEnabled }: PixelDuckEasterEggP
 
       setWalkStep((prev) => (prev === 1 ? 2 : 1));
       setPosPct((prev) => {
-        let next = prev + dirRef.current * 0.9;
-        if (next >= 88) {
-          next = 88;
+        let next = prev + dirRef.current * 0.8;
+        if (next >= 90) {
+          next = 90;
           dirRef.current = -1;
           setFacingRight(false);
         } else if (next <= 8) {
@@ -110,14 +149,110 @@ export function PixelDuckEasterEgg({ locale, soundEnabled }: PixelDuckEasterEggP
 
     return () => {
       window.clearInterval(timer);
-      window.clearTimeout(startleTimerRef.current);
     };
   }, []);
 
+  // High-speed sprint offscreen when fleeing after repeated pokes
+  useEffect(() => {
+    if (status !== 'fleeing') return;
+
+    const escapeDir = escapeSideRef.current;
+    dirRef.current = escapeDir;
+    setFacingRight(escapeDir > 0);
+
+    const sprintTimer = window.setInterval(() => {
+      setWalkStep((prev) => (prev === 1 ? 2 : 1));
+      setPosPct((prev) => {
+        const next = prev + escapeDir * 3.2;
+        if (escapeDir > 0 && next >= 112) {
+          window.clearInterval(sprintTimer);
+          setStatus('gone');
+          setIsHovered(false);
+          // Schedule comeback after ~2 minutes
+          window.clearTimeout(returnTimerRef.current);
+          returnTimerRef.current = window.setTimeout(() => {
+            const enterDir = escapeSideRef.current === 1 ? -1 : 1;
+            dirRef.current = enterDir;
+            setFacingRight(enterDir > 0);
+            setPosPct(escapeSideRef.current === 1 ? 108 : -8);
+            pokeStreakRef.current = 0;
+            setPokeStreak(0);
+            setStatus('returning');
+          }, DUCK_RETURN_DELAY_MS);
+          return 112;
+        }
+        if (escapeDir < 0 && next <= -12) {
+          window.clearInterval(sprintTimer);
+          setStatus('gone');
+          setIsHovered(false);
+          window.clearTimeout(returnTimerRef.current);
+          returnTimerRef.current = window.setTimeout(() => {
+            const enterDir = escapeSideRef.current === 1 ? -1 : 1;
+            dirRef.current = enterDir;
+            setFacingRight(enterDir > 0);
+            setPosPct(escapeSideRef.current === 1 ? 108 : -8);
+            pokeStreakRef.current = 0;
+            setPokeStreak(0);
+            setStatus('returning');
+          }, DUCK_RETURN_DELAY_MS);
+          return -12;
+        }
+        return Number(next.toFixed(2));
+      });
+    }, 55);
+
+    return () => window.clearInterval(sprintTimer);
+  }, [status]);
+
+  // Smooth walk back onto the footer ledge after ~2 minutes away
+  useEffect(() => {
+    if (status !== 'returning') return;
+
+    const enterDir = escapeSideRef.current === 1 ? -1 : 1;
+    const targetPct = escapeSideRef.current === 1 ? 82 : 16;
+
+    const walkInTimer = window.setInterval(() => {
+      setWalkStep((prev) => (prev === 1 ? 2 : 1));
+      setPosPct((prev) => {
+        const next = prev + enterDir * 1.4;
+        const arrived = enterDir < 0 ? next <= targetPct : next >= targetPct;
+        if (arrived) {
+          window.clearInterval(walkInTimer);
+          window.clearTimeout(returnBannerTimerRef.current);
+          returnBannerTimerRef.current = window.setTimeout(() => {
+            setStatus('normal');
+          }, 2200);
+          return targetPct;
+        }
+        return Number(next.toFixed(2));
+      });
+    }, 120);
+
+    return () => window.clearInterval(walkInTimer);
+  }, [status]);
+
+  // Cleanup all timeouts on unmount
+  useEffect(() => {
+    return () => {
+      window.clearTimeout(startleTimerRef.current);
+      window.clearTimeout(streakResetTimerRef.current);
+      window.clearTimeout(returnTimerRef.current);
+      window.clearTimeout(returnBannerTimerRef.current);
+    };
+  }, []);
+
+  if (status === 'gone') {
+    return null;
+  }
+
   const facts = ABOUT_ME_FACTS[locale];
   const currentFact = facts[factIdx % facts.length];
+  const isStartled = status === 'startled';
+  const isFleeing = status === 'fleeing';
+  const isReturning = status === 'returning';
 
   const handleMouseEnter = () => {
+    if (isFleeing) return;
     playHoverTick(soundEnabled);
     setIsHovered(true);
     setFactIdx((prev) => (prev + 1) % facts.length);
@@ -128,45 +263,84 @@ export function PixelDuckEasterEgg({ locale, soundEnabled }: PixelDuckEasterEggP
   };
 
   const handleClick = () => {
-    playKeyClick(soundEnabled);
+    if (isFleeing) return;
+
     window.clearTimeout(startleTimerRef.current);
-    setIsStartled(true);
+    window.clearTimeout(streakResetTimerRef.current);
+
+    const nextStreak = pokeStreakRef.current + 1;
+    pokeStreakRef.current = nextStreak;
+    setPokeStreak(nextStreak);
+
+    // Reset irritation streak if left alone for 5 seconds
+    streakResetTimerRef.current = window.setTimeout(() => {
+      pokeStreakRef.current = 0;
+      setPokeStreak(0);
+    }, 5000);
+
+    // Repeated pokes -> duck panics and bolts completely offscreen!
+    if (nextStreak >= CLICKS_TO_FLEE) {
+      playDuckFlee(soundEnabled);
+      escapeSideRef.current = posPct >= 50 ? 1 : -1;
+      setStatus('fleeing');
+      return;
+    }
+
+    // Distinct procedural duck quack (pitch climbs slightly as irritation builds)
+    playDuckQuack(soundEnabled, nextStreak - 1);
+    setStatus('startled');
     setFactIdx((prev) => (prev + 1) % facts.length);
 
-    // Startled hop + dodge shift horizontally away from current spot
+    // Startled hop + sideways dodge
     setPosPct((prev) => {
       const jumpDir = prev > 52 ? -1 : 1;
       dirRef.current = jumpDir;
       setFacingRight(jumpDir > 0);
-      const shifted = prev + jumpDir * (12 + Math.round(Math.random() * 6));
-      return Math.max(8, Math.min(88, shifted));
+      const shifted = prev + jumpDir * (11 + Math.round(Math.random() * 6));
+      return Math.max(8, Math.min(90, shifted));
     });
 
     startleTimerRef.current = window.setTimeout(() => {
-      setIsStartled(false);
-    }, 1100);
+      setStatus((curr) => (curr === 'startled' ? 'normal' : curr));
+    }, 1050);
   };
 
-  // Keep speech bubble safely inside viewport near left/right edges
+  // Keep speech bubble safely aligned within viewport near edges
   const bubbleAlignClass =
-    posPct < 24
+    posPct < 22
       ? 'left-0 translate-x-0'
-      : posPct > 74
+      : posPct > 76
       ? 'right-0 translate-x-0'
       : 'left-1/2 -translate-x-1/2';
 
-  const showBubble = isHovered || isStartled;
+  const showBubble = isHovered || isStartled || isFleeing || isReturning;
+
+  const bubbleHeader = isFleeing
+    ? `${STARTLED_PREFIX[locale]} // ESCAPING`
+    : isReturning
+    ? 'DUCK // BACK ONLINE'
+    : isStartled
+    ? pokeStreak >= CLICKS_TO_FLEE - 1
+      ? `${STARTLED_PREFIX[locale]} (!)`
+      : STARTLED_PREFIX[locale]
+    : 'DUCK // ABOUT RIO';
+
+  const bubbleBody = isFleeing
+    ? FLEE_MESSAGE[locale]
+    : isReturning
+    ? RETURN_MESSAGE[locale]
+    : currentFact;
 
   return (
     <div
       aria-label="Interactive pixel duck easter egg"
-      className="pointer-events-none absolute inset-x-0 bottom-full z-30 mx-auto h-0 max-w-[1280px]"
+      className="pointer-events-none absolute inset-x-0 bottom-full z-30 h-44 overflow-x-clip"
     >
       <div
         className="pointer-events-auto absolute bottom-0 select-none transition-[left] ease-out"
         style={{
           left: `${posPct}%`,
-          transitionDuration: isStartled ? '340ms' : '250ms',
+          transitionDuration: isFleeing ? '55ms' : isStartled ? '300ms' : isReturning ? '120ms' : '250ms',
           transform: 'translateX(-50%)',
         }}
       >
@@ -179,14 +353,14 @@ export function PixelDuckEasterEgg({ locale, soundEnabled }: PixelDuckEasterEggP
           }`}
         >
           <div className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-[#008A60] dark:text-[#34F5B5]">
-            {isStartled ? STARTLED_PREFIX[locale] : 'DUCK // ABOUT RIO'}
+            {bubbleHeader}
           </div>
           <p className="mt-0.5 text-[11px] leading-snug text-[#141413] dark:text-[#E5E1D8]">
-            {currentFact}
+            {bubbleBody}
           </p>
         </div>
 
-        {/* Crisp 16x16 Pixel-Art Duck Sprite Button Standing Directly on Top of the Footer */}
+        {/* Crisp 18x20 Pixel-Art Duck with Google-Intern Style Propeller Beanie */}
         <button
           type="button"
           onMouseEnter={handleMouseEnter}
@@ -194,111 +368,162 @@ export function PixelDuckEasterEgg({ locale, soundEnabled }: PixelDuckEasterEggP
           onFocus={handleMouseEnter}
           onBlur={handleMouseLeave}
           onClick={handleClick}
-          aria-label="Pixelated duck companion — hover for real facts about Rio, click to startle"
+          aria-label="Pixelated propeller-hat duck — hover for real facts about Rio, click to startle"
           className="subtle-neon-ring group relative block cursor-pointer rounded-md p-0.5 focus-visible:outline-none"
           style={{
-            transform: isStartled
+            transform: isFleeing
+              ? walkStep === 1
+                ? 'translateY(-7px) rotate(-6deg) scale(1.06)'
+                : 'translateY(-2px) rotate(5deg) scale(1.06)'
+              : isStartled
               ? 'translateY(-13px) scale(1.08)'
               : walkStep === 1
               ? 'translateY(-1px)'
               : 'translateY(0)',
-            transition: 'transform 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2)',
+            transition: 'transform 130ms cubic-bezier(0.2, 0.9, 0.3, 1.2)',
           }}
         >
-          {/* Startled Pixel '!' Alert Mark */}
-          {isStartled && (
+          {/* Startled / Panic '!' Alert Mark */}
+          {(isStartled || isFleeing) && (
             <span
               aria-hidden="true"
               className="absolute -top-4 left-1/2 -translate-x-1/2 font-mono text-xs font-extrabold text-[#C9561E] dark:text-[#F47C3C]"
             >
-              !
+              {isFleeing ? '!!' : '!'}
             </span>
           )}
 
           <svg
-            width="32"
-            height="32"
-            viewBox="0 0 16 16"
+            width="36"
+            height="40"
+            viewBox="0 0 18 20"
             shapeRendering="crispEdges"
             className="block drop-shadow-[0_2px_4px_rgba(0,0,0,0.22)]"
             style={{
               transform: facingRight ? 'scaleX(1)' : 'scaleX(-1)',
             }}
           >
-            {/* Dark Pixel Outline & Head Silhouette */}
-            <rect x="6" y="2" width="4" height="1" fill="#141413" />
-            <rect x="5" y="3" width="1" height="1" fill="#141413" />
-            <rect x="10" y="3" width="1" height="2" fill="#141413" />
-            <rect x="5" y="4" width="1" height="3" fill="#141413" />
-            <rect x="6" y="3" width="4" height="4" fill="#F8D24C" />
-            <rect x="7" y="2" width="2" height="1" fill="#FFE680" />
-
-            {/* Eye (Wide startled white-ring eye vs calm black pixel eye) */}
-            {isStartled ? (
+            {/* === SPINNING PROPELLER ROTOR (Google-Intern Beanie Top) === */}
+            {propFrame === 0 && (
               <>
-                <rect x="8" y="3" width="2" height="2" fill="#FFFFFF" />
-                <rect x="9" y="4" width="1" height="1" fill="#141413" />
+                <rect x="6" y="1" width="3" height="1" fill="#4B5563" />
+                <rect x="10" y="0" width="3" height="1" fill="#374151" />
+                <rect x="9" y="1" width="1" height="2" fill="#374151" />
               </>
-            ) : (
-              <rect x="9" y="4" width="1" height="1" fill="#141413" />
             )}
-
-            {/* Orange-Amber Beak */}
-            <rect x="11" y="4" width="3" height="1" fill="#E86A2C" />
-            <rect x="11" y="5" width="2" height="1" fill="#C9561E" />
-
-            {/* Subtle Emerald Scarf Accent (RMDHN palette nod) */}
-            <rect x="6" y="7" width="4" height="1" fill="#008A60" />
-            <rect x="5" y="7" width="1" height="1" fill="#34F5B5" />
-
-            {/* Duck Body */}
-            <rect x="2" y="7" width="2" height="1" fill="#141413" />
-            <rect x="2" y="8" width="9" height="4" fill="#F8D24C" />
-            <rect x="1" y="8" width="1" height="3" fill="#141413" />
-            <rect x="11" y="8" width="1" height="3" fill="#141413" />
-            <rect x="3" y="12" width="7" height="1" fill="#141413" />
-            {/* Belly highlight */}
-            <rect x="4" y="11" width="6" height="1" fill="#E5B62C" />
-
-            {/* Wing (Flared up when startled, neatly folded otherwise) */}
-            {isStartled ? (
+            {propFrame === 1 && (
               <>
-                <rect x="2" y="5" width="3" height="2" fill="#FFE680" />
-                <rect x="2" y="4" width="2" height="1" fill="#141413" />
+                <rect x="8" y="0" width="3" height="1" fill="#4B5563" />
+                <rect x="9" y="1" width="1" height="2" fill="#374151" />
               </>
-            ) : (
+            )}
+            {propFrame === 2 && (
               <>
-                <rect x="4" y="9" width="4" height="2" fill="#E5B62C" />
-                <rect x="5" y="9" width="3" height="1" fill="#FFE680" />
+                <rect x="6" y="0" width="3" height="1" fill="#374151" />
+                <rect x="10" y="1" width="3" height="1" fill="#4B5563" />
+                <rect x="9" y="1" width="1" height="2" fill="#374151" />
+              </>
+            )}
+            {propFrame === 3 && (
+              <>
+                <rect x="7" y="1" width="5" height="1" fill="#6B7280" />
+                <rect x="9" y="1" width="1" height="2" fill="#374151" />
               </>
             )}
 
-            {/* Animated Webbed Feet Perched Right on Top of Footer Border (y=13..15) */}
+            {/* === MULTI-COLOR PROPELLER BEANIE (Yellow / Blue / Red panels like reference) === */}
+            {/* Beanie top outline */}
+            <rect x="7" y="2" width="5" height="1" fill="#141413" />
+            <rect x="6" y="3" width="1" height="1" fill="#141413" />
+            <rect x="12" y="3" width="1" height="1" fill="#141413" />
+            <rect x="5" y="4" width="1" height="2" fill="#141413" />
+            <rect x="13" y="4" width="1" height="2" fill="#141413" />
+            {/* Beanie panels (Yellow back, Blue center, Red front — mirrored cleanly when facing left) */}
+            <rect x="7" y="3" width="2" height="1" fill="#FDE047" />
+            <rect x="9" y="3" width="1" height="1" fill="#3B82F6" />
+            <rect x="10" y="3" width="2" height="1" fill="#EF4444" />
+            <rect x="6" y="4" width="2" height="2" fill="#FDE047" />
+            <rect x="8" y="4" width="3" height="2" fill="#3B82F6" />
+            <rect x="11" y="4" width="2" height="2" fill="#EF4444" />
+            {/* Dark beanie brim */}
+            <rect x="5" y="6" width="9" height="1" fill="#141413" />
+
+            {/* === DUCK HEAD === */}
+            <rect x="6" y="7" width="1" height="4" fill="#141413" />
+            <rect x="12" y="7" width="1" height="2" fill="#141413" />
+            <rect x="7" y="7" width="5" height="4" fill="#FACC15" />
+
+            {/* Eye (Wide panicked eye when startled/fleeing vs calm pixel dot) */}
+            {isStartled || isFleeing ? (
+              <>
+                <rect x="9" y="7" width="2" height="2" fill="#FFFFFF" />
+                <rect x="10" y="8" width="1" height="1" fill="#141413" />
+              </>
+            ) : (
+              <>
+                <rect x="8" y="8" width="1" height="1" fill="#141413" />
+                <rect x="10" y="8" width="1" height="1" fill="#141413" />
+              </>
+            )}
+
+            {/* Rounded Orange Beak with Crisp Outline */}
+            <rect x="13" y="8" width="3" height="1" fill="#141413" />
+            <rect x="12" y="9" width="4" height="2" fill="#F59E0B" />
+            <rect x="16" y="9" width="1" height="2" fill="#141413" />
+            <rect x="12" y="11" width="4" height="1" fill="#141413" />
+            <rect x="13" y="10" width="3" height="1" fill="#D97706" />
+
+            {/* === DUCK BODY === */}
+            {/* Tail tip & back outline */}
+            <rect x="2" y="10" width="1" height="1" fill="#141413" />
+            <rect x="3" y="11" width="4" height="1" fill="#141413" />
+            <rect x="2" y="11" width="1" height="4" fill="#141413" />
+            <rect x="3" y="12" width="10" height="4" fill="#FACC15" />
+            <rect x="13" y="12" width="1" height="3" fill="#141413" />
+            <rect x="3" y="15" width="1" height="1" fill="#141413" />
+            <rect x="12" y="15" width="1" height="1" fill="#141413" />
+            <rect x="4" y="16" width="8" height="1" fill="#141413" />
+
+            {/* Warm Amber Wing Patch (Flapped up when startled/fleeing!) */}
+            {isStartled || isFleeing ? (
+              <>
+                <rect x="3" y="8" width="3" height="1" fill="#141413" />
+                <rect x="3" y="9" width="3" height="2" fill="#F59E0B" />
+                <rect x="4" y="10" width="2" height="1" fill="#FDE047" />
+              </>
+            ) : (
+              <>
+                <rect x="5" y="13" width="5" height="2" fill="#D97706" />
+                <rect x="6" y="13" width="4" height="1" fill="#F59E0B" />
+              </>
+            )}
+
+            {/* === ANIMATED WEBBED FEET PERCHED ON TOP OF FOOTER BORDER (y=17..19) === */}
             {isStartled ? (
               <>
-                <rect x="4" y="13" width="1" height="2" fill="#E86A2C" />
-                <rect x="9" y="13" width="1" height="2" fill="#E86A2C" />
+                <rect x="6" y="17" width="1" height="2" fill="#EA580C" />
+                <rect x="10" y="17" width="1" height="2" fill="#EA580C" />
               </>
             ) : walkStep === 1 ? (
               <>
-                <rect x="4" y="13" width="1" height="2" fill="#E86A2C" />
-                <rect x="4" y="15" width="2" height="1" fill="#C9561E" />
-                <rect x="8" y="13" width="1" height="1" fill="#E86A2C" />
-                <rect x="9" y="14" width="2" height="1" fill="#C9561E" />
+                <rect x="5" y="17" width="1" height="2" fill="#EA580C" />
+                <rect x="5" y="19" width="2" height="1" fill="#C2410C" />
+                <rect x="10" y="17" width="1" height="1" fill="#EA580C" />
+                <rect x="11" y="18" width="2" height="1" fill="#C2410C" />
               </>
             ) : walkStep === 2 ? (
               <>
-                <rect x="5" y="13" width="1" height="1" fill="#E86A2C" />
-                <rect x="4" y="14" width="2" height="1" fill="#C9561E" />
-                <rect x="8" y="13" width="1" height="2" fill="#E86A2C" />
-                <rect x="8" y="15" width="2" height="1" fill="#C9561E" />
+                <rect x="6" y="17" width="1" height="1" fill="#EA580C" />
+                <rect x="5" y="18" width="2" height="1" fill="#C2410C" />
+                <rect x="10" y="17" width="1" height="2" fill="#EA580C" />
+                <rect x="10" y="19" width="2" height="1" fill="#C2410C" />
               </>
             ) : (
               <>
-                <rect x="5" y="13" width="1" height="2" fill="#E86A2C" />
-                <rect x="5" y="15" width="2" height="1" fill="#C9561E" />
-                <rect x="8" y="13" width="1" height="2" fill="#E86A2C" />
-                <rect x="8" y="15" width="2" height="1" fill="#C9561E" />
+                <rect x="6" y="17" width="1" height="2" fill="#EA580C" />
+                <rect x="6" y="19" width="2" height="1" fill="#C2410C" />
+                <rect x="10" y="17" width="1" height="2" fill="#EA580C" />
+                <rect x="10" y="19" width="2" height="1" fill="#C2410C" />
               </>
             )}
           </svg>
