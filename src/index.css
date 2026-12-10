@@ -396,12 +396,24 @@ html.lenis body {
     display: table-footer-group;
   }
 
-  .jis-shokumu-frame > thead > tr > td,
+  .jis-shokumu-frame > thead > tr > td {
+    border: none !important;
+    padding: 11mm 15mm 2mm 15mm !important;
+    background: transparent !important;
+  }
+
   .jis-shokumu-frame > tfoot > tr > td {
     border: none !important;
     padding: 0 !important;
     height: 14mm;
     background: transparent !important;
+  }
+
+  .jis-shokumu-running-header {
+    text-align: right;
+    font-size: 10.5pt;
+    line-height: 1.38;
+    color: #595959 !important;
   }
 
   .jis-shokumu-frame > tbody > tr > td {

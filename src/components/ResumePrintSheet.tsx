@@ -567,6 +567,11 @@ export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
                   <td />
                   <td style={{ textAlign: 'right', paddingRight: '10pt' }}>以上</td>
                 </tr>
+                <tr>
+                  <td style={{ height: '14pt' }} />
+                  <td />
+                  <td />
+                </tr>
               </tbody>
             </table>
 
@@ -587,6 +592,11 @@ export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
                     <td style={{ paddingLeft: '6pt' }}>{lic.jp}</td>
                   </tr>
                 ))}
+                <tr>
+                  <td style={{ height: '14pt' }} />
+                  <td />
+                  <td />
+                </tr>
               </tbody>
             </table>
 
@@ -712,7 +722,12 @@ export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
           <table className="jis-shokumu-frame">
             <thead>
               <tr>
-                <td />
+                <td>
+                  <div className="jis-shokumu-running-header">
+                    <div>2026年 12月 2日</div>
+                    <div>氏名：{RIREKISHO_DATA.furigana}</div>
+                  </div>
+                </td>
               </tr>
             </thead>
             <tfoot>
@@ -723,12 +738,6 @@ export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
             <tbody>
               <tr>
                 <td>
-                  {/* Top-right date & candidate name */}
-          <div style={{ textAlign: 'right', fontSize: '10.5pt', lineHeight: 1.4, marginBottom: '2pt' }}>
-            <div>2026年 12月 2日</div>
-            <div>氏名：{RIREKISHO_DATA.furigana}</div>
-          </div>
-
           {/* Centered Title */}
           <h1
             style={{
