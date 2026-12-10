@@ -6,6 +6,7 @@ import { ENGINEERING_LOGS } from '../data/optimizationData';
 import { AsciiHoverText } from './AsciiHoverText';
 import { ScrollReveal } from './ScrollReveal';
 import { NeuralKnowledgeGraph } from './NeuralKnowledgeGraph';
+import { AudioNotePlayerCard } from './AudioNotePlayerCard';
 import { playHoverTick, playKeyClick } from '../utils/sound';
 
 interface NotesPageProps {
@@ -25,6 +26,8 @@ const TOPICS: Array<'all' | LearningNote['topic']> = [
 const EXTRA_COPY: Record<
   Locale,
   {
+    audioEyebrow: string;
+    audioTitle: string;
     graphTab: string;
     tableTab: string;
     logsEyebrow: string;
@@ -34,6 +37,8 @@ const EXTRA_COPY: Record<
   }
 > = {
   en: {
+    audioEyebrow: 'Audio Notes · Synchronized Mensetsu Drill',
+    audioTitle: 'Listen & Read Along — Interview Prep.',
     graphTab: 'Neural Graph (POC)',
     tableTab: 'Table View',
     logsEyebrow: 'Engineering Logs · Technical Changelog',
@@ -43,6 +48,8 @@ const EXTRA_COPY: Record<
     openLog: 'Inspect',
   },
   id: {
+    audioEyebrow: 'Catatan Audio · Latihan Mensetsu Sinkron',
+    audioTitle: 'Dengar & Ikuti Transkrip — Persiapan Mensetsu.',
     graphTab: 'Neural Graph (POC)',
     tableTab: 'Tampilan Tabel',
     logsEyebrow: 'Engineering Logs · Changelog Teknis',
@@ -52,6 +59,8 @@ const EXTRA_COPY: Record<
     openLog: 'Lihat',
   },
   jp: {
+    audioEyebrow: '音声ノート · 面接リスニング＆リード・アロング',
+    audioTitle: '音声と字幕で学ぶ — 模擬面接ノート。',
     graphTab: 'ナレッジグラフ (POC)',
     tableTab: 'テーブル表示',
     logsEyebrow: 'エンジニアリングログ · 技術変更履歴',
@@ -182,6 +191,26 @@ export function NotesPage({ locale, isDark, soundEnabled }: NotesPageProps) {
             );
           })}
         </div>
+      </section>
+
+      {/* Dedicated Audio Study Notes Card (Mensetsu Prep + Synchronized Read-Along Transcript) */}
+      <section className="space-y-6">
+        <ScrollReveal>
+          <p className="font-mono text-xs font-medium text-[#008A60] dark:text-[#34F5B5]">
+            {extra.audioEyebrow}
+          </p>
+          <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+            {extra.audioTitle}
+          </h2>
+        </ScrollReveal>
+
+        <ScrollReveal delayMs={60}>
+          <AudioNotePlayerCard
+            locale={locale}
+            isDark={isDark}
+            soundEnabled={soundEnabled}
+          />
+        </ScrollReveal>
       </section>
 
       {/* Neural Knowledge Graph (POC) + Filterable Knowledge Base Table */}
