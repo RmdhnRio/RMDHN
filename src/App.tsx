@@ -105,6 +105,7 @@ export default function App() {
   const [onboardingExiting, setOnboardingExiting] = useState(false);
   const [inquiryModalOpen, setInquiryModalOpen] = useState(false);
   const [printMode, setPrintMode] = useState<ResumePrintMode>('both');
+  const [printDate, setPrintDate] = useState<Date>(() => new Date());
   const [scrollPct, setScrollPct] = useState(0);
 
   // Keep <title>, OpenGraph, Twitter Card, canonical URL, and JSON-LD synced per route & locale
@@ -309,14 +310,17 @@ export default function App() {
 
   // Export Official JIS A4 PDF via native @media print
   const handleExportPdf = useCallback((mode: ResumePrintMode) => {
+    const now = new Date();
+    const year = now.getFullYear();
+    setPrintDate(now);
     setPrintMode(mode);
     const prevTitle = document.title;
     const pdfTitle =
       mode === 'rirekisho'
-        ? '履歴書_リオ・ラマダン_2026'
+        ? `履歴書_リオ・ラマダン_${year}`
         : mode === 'shokumukeirekisho'
-        ? '職務経歴書_リオ・ラマダン_2026'
-        : '履歴書・職務経歴書_リオ・ラマダン_2026';
+        ? `職務経歴書_リオ・ラマダン_${year}`
+        : `履歴書・職務経歴書_リオ・ラマダン_${year}`;
 
     document.title = pdfTitle;
 
@@ -390,7 +394,7 @@ export default function App() {
   return (
     <>
       {/* Official JIS A4 Printable Resume Document (Hidden on screen, crisp vector in PDF export) */}
-      <ResumePrintSheet mode={printMode} />
+      <ResumePrintSheet mode={printMode} asOfDate={printDate} />
 
       {/* Interactive Web Shell (Hidden during PDF print export) */}
       <div className="no-print relative min-h-screen bg-[#F4F1EA] text-[#141413] dark:bg-[#08090B] dark:text-[#F4F1EA]">

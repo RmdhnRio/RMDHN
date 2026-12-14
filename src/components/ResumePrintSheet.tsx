@@ -1,9 +1,10 @@
-import { RIREKISHO_DATA } from '../data/portfolioData';
+import { getDynamicResumeDates, RIREKISHO_DATA } from '../data/portfolioData';
 
 export type ResumePrintMode = 'rirekisho' | 'shokumukeirekisho' | 'both';
 
 interface ResumePrintSheetProps {
   mode: ResumePrintMode;
+  asOfDate?: Date;
 }
 
 interface ShokumuPrintTableRow {
@@ -34,7 +35,7 @@ interface ShokumuPrintProject {
 }
 
 const RIREKISHO_MOTIVATION_PARAGRAPHS = [
-  'これまで5年間、フルスタックエンジニアとして、Web・業務系システムおよびモバイルアプリケーションの開発に携わってまいりました。特に、エンタープライズ向けシステムの開発において、C#/.NETを用いたWebアプリケーション開発、SQL Serverを利用したデータベース設計・開発、REST APIによるシステム連携など、幅広い経験を積んできました。',
+  'これまで4年半、フルスタックエンジニアとして、Web・業務系システムおよびモバイルアプリケーションの開発に携わってまいりました。特に、エンタープライズ向けシステムの開発において、C#/.NETを用いたWebアプリケーション開発、SQL Serverを利用したデータベース設計・開発、REST APIによるシステム連携など、幅広い経験を積んできました。',
   'また、既存システムの保守・改修だけでなく、新規システムの開発や技術的な改善にも携わり、関係者と連携しながら、要件整理から設計・開発・テスト・導入後の保守や改善まで一貫して取り組んできました。特に、業務上の課題や利用者のニーズを理解し、システムの品質や保守性、使いやすさを意識した開発を大切にしています。',
   '貴社のWeb・業務系システム開発において、これまで培ってきた業務アプリケーションの開発経験やデータベース・APIに関する知識を活かし、設計・開発・テスト・運用保守など、幅広い工程で貢献したいと考えております。また、これまでの経験に加えて、新しい技術や開発環境についても積極的に学び、チームメンバーやお客様と連携しながら、業務課題を解決できるエンジニアを目指しています。',
   'さらに、フルタイムで働きながら独学でJLPT N3とTOEIC 840点を取得した経験から、目標に向けて継続的に学習し、新しい環境にも柔軟に適応できることが私の強みです。今後も技術力と業務理解力を高めながら、長期的に貴社のプロジェクトに貢献していきたいと考え、志望いたしました。',
@@ -48,7 +49,7 @@ const RIREKISHO_PREFERENCE_PARAGRAPHS = [
 ];
 
 const SHOKUMU_SUMMARY_VERBATIM =
-  'エンタープライズ向けシステムのフルスタックエンジニアとして約5年（2021年11月～）、Android／Flutterアプリ、.NETによるWeb、SQL Server、Firebase通知基盤、CI/CDまでを開発。2026年は、.NET 8によるCMS（Indomobil MCA）を開発して10月に本番リリースしたほか、レガシーDMSのマイクロサービス移行プロジェクトにBA兼バックエンド開発者として参加し、業務分析・DB設計・Go API開発を担当。業務要件の整理から実装まで一貫して対応できる点が強み。';
+  'エンタープライズ向けシステムのフルスタックエンジニアとして約4年半（2022年2月～）、Android／Flutterアプリ、.NETによるWeb、SQL Server、Firebase通知基盤、CI/CDまでを開発。2026年は、.NET 8によるCMS（Indomobil MCA）を開発して10月に本番リリースしたほか、レガシーDMSのマイクロサービス移行プロジェクトにBA兼バックエンド開発者として参加し、業務分析・DB設計・Go API開発を担当。業務要件の整理から実装まで一貫して対応できる点が強み。';
 
 const SHOKUMU_PRINT_PROJECTS: ShokumuPrintProject[] = [
   {
@@ -355,9 +356,10 @@ function stripLeadingZero(month: string): string {
  * Official minimalist monochrome A4 Japanese Rirekisho (履歴書) and Shokumukeirekisho (職務経歴書)
  * print document in MS Mincho (11pt / 10.5pt). Hidden on screen (.print-only) and exported to PDF via window.print().
  */
-export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
+export function ResumePrintSheet({ mode, asOfDate }: ResumePrintSheetProps) {
   const showRirekisho = mode === 'rirekisho' || mode === 'both';
   const showShokumu = mode === 'shokumukeirekisho' || mode === 'both';
+  const { rirekishoHeaderJp, shokumuHeaderJp } = getDynamicResumeDates(asOfDate);
 
   return (
     <div id="rmdhn-print-root" className="print-only" aria-hidden="true">
@@ -390,7 +392,7 @@ export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
                   >
                     履歴書
                   </h1>
-                  <span style={{ fontSize: '10.5pt' }}>2026年 12月 2日現在</span>
+                  <span style={{ fontSize: '10.5pt' }}>{rirekishoHeaderJp}</span>
                 </div>
 
                 <table className="jis-rireki-table" style={{ borderBottom: 'none' }}>
@@ -624,7 +626,7 @@ export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
                     <div>扶養家族数</div>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span>（配偶者を除く）</span>
-                      <span>1人</span>
+                      <span>{RIREKISHO_DATA.personal.dependentsJp}</span>
                     </div>
                   </td>
                   <td style={{ width: '16%', verticalAlign: 'top', padding: '4pt 6pt' }}>
@@ -724,7 +726,7 @@ export function ResumePrintSheet({ mode }: ResumePrintSheetProps) {
               <tr>
                 <td>
                   <div className="jis-shokumu-running-header">
-                    <div>2026年 12月 2日</div>
+                    <div>{shokumuHeaderJp}</div>
                     <div>氏名：{RIREKISHO_DATA.furigana}</div>
                   </div>
                 </td>

@@ -753,8 +753,38 @@ export const LEARNING_NOTES: LearningNote[] = [
 // OFFICIAL RESUME DATA (Exact factual content from attached Rirekisho & Shokumukeirekisho)
 // ============================================================================
 
+export function getDynamicResumeDates(date: Date = new Date()) {
+  const year = date.getFullYear();
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+
+  const enFormatted = new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date);
+
+  const idFormatted = new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+
+  const rirekishoCompactJp = `${year}年${month}月${day}日現在`;
+
+  return {
+    rirekishoHeaderJp: `${year}年 ${month}月 ${day}日現在`,
+    rirekishoCompactJp,
+    shokumuHeaderJp: `${year}年 ${month}月 ${day}日`,
+    localizedAsOf: {
+      en: `As of ${enFormatted}`,
+      id: `Per ${idFormatted}`,
+      jp: rirekishoCompactJp,
+    } as LocalizedText,
+  };
+}
+
 export const RIREKISHO_DATA = {
-  asOfJp: '2026年12月2日現在',
   photoUrl: '/assets/rirekisho-photo.png',
   placeholderPhotoUrl:
     '/assets/aistudio/vecteezy_man-empty-avatar-vector-photo-placeholder-for-social_36594092_8b0af15d.jpg',
@@ -777,8 +807,8 @@ export const RIREKISHO_DATA = {
   phone: '(+62) 822-6089-7037',
   email: 'mailrioramadhan@gmail.com',
   personal: {
-    dependentsJp: '1人',
-    dependentsLocalized: { en: '1 person', id: '1 orang', jp: '1人' },
+    dependentsJp: '0人',
+    dependentsLocalized: { en: '0 persons', id: '0 orang', jp: '0人' },
     spouseJp: '有',
     spouseLocalized: { en: 'Yes (Married)', id: 'Ada (Menikah)', jp: '有' },
     spouseSupportJp: '有',
@@ -857,9 +887,9 @@ export const RIREKISHO_DATA = {
     },
   ],
   motivation: {
-    jp: '私はこれまで約5年間、フルスタックエンジニアとしてWeb業務システムおよびモバイルアプリの開発に携わってまいりました。C#/.NETやSQL Serverを用いたバックエンド開発、REST API設計、さらに要件定義から実装・運用保守まで一貫して担当した経験が強みです。また、フルタイムで勤務しながら独学でJLPT N3やTOEIC 840点を取得するなど、継続的な学習力とやり抜く力を培ってきました。品質と改善を重視する日本の開発環境で、これまでの実務経験と技術力を活かし、長期的に価値あるシステム開発に貢献したいと考えております。',
-    en: 'Over the past ~5 years as a full-stack engineer, I have built enterprise web systems and mobile applications using C#/.NET, SQL Server, and REST API architecture—owning delivery end-to-end from requirements definition through implementation and operations. While working full-time, I earned JLPT N3 and a TOEIC score of 840 through disciplined self-study. I aim to contribute long-term value inside Japan’s quality-driven engineering culture.',
-    id: 'Selama sekitar 5 tahun sebagai full-stack engineer, saya mengembangkan sistem web enterprise dan aplikasi mobile menggunakan C#/.NET, SQL Server, serta arsitektur REST API—terlibat penuh dari analisis kebutuhan hingga implementasi dan operasional. Sambil bekerja penuh waktu, saya meraih JLPT N3 dan skor TOEIC 840 secara konsisten. Saya ingin berkontribusi jangka panjang pada budaya rekayasa Jepang yang menjunjung kualitas dan perbaikan berkelanjutan.',
+    jp: '私はこれまで約4年半、フルスタックエンジニアとしてWeb業務システムおよびモバイルアプリの開発に携わってまいりました。C#/.NETやSQL Serverを用いたバックエンド開発、REST API設計、さらに要件定義から実装・運用保守まで一貫して担当した経験が強みです。また、フルタイムで勤務しながら独学でJLPT N3やTOEIC 840点を取得するなど、継続的な学習力とやり抜く力を培ってきました。品質と改善を重視する日本の開発環境で、これまでの実務経験と技術力を活かし、長期的に価値あるシステム開発に貢献したいと考えております。',
+    en: 'Over the past ~4.5 years as a full-stack engineer, I have built enterprise web systems and mobile applications using C#/.NET, SQL Server, and REST API architecture—owning delivery end-to-end from requirements definition through implementation and operations. While working full-time, I earned JLPT N3 and a TOEIC score of 840 through disciplined self-study. I aim to contribute long-term value inside Japan’s quality-driven engineering culture.',
+    id: 'Selama sekitar 4,5 tahun sebagai full-stack engineer, saya mengembangkan sistem web enterprise dan aplikasi mobile menggunakan C#/.NET, SQL Server, serta arsitektur REST API—terlibat penuh dari analisis kebutuhan hingga implementasi dan operasional. Sambil bekerja penuh waktu, saya meraih JLPT N3 dan skor TOEIC 840 secara konsisten. Saya ingin berkontribusi jangka panjang pada budaya rekayasa Jepang yang menjunjung kualitas dan perbaikan berkelanjutan.',
   },
   preferences: {
     jp: '日本で長期的なエンジニアキャリアを築くことを希望しております。勤務地は東京・大阪・福岡エリアを希望いたします。移住後は配偶者（妻）との同居を希望しており、社宅制度や家族帯同ビザ手続き等についてご相談できれば幸いです。給与条件につきましては、5年間の実務経験および貴社規定に基づき決定いただければと存じます。',
@@ -900,9 +930,9 @@ export const SHOKUMU_DATA = {
   employmentTypeJp: '正社員',
   employmentTypeLocalized: { en: 'Full-Time (正社員)', id: 'Karyawan Tetap (正社員)', jp: '正社員' },
   summary: {
-    jp: '2021年11月より約5年間、フルスタックエンジニアとして企業向けWebシステムおよびモバイルアプリケーションの設計・開発・運用保守に一貫して携わってまいりました。PT. Indomobil Sukses Internasionalでは、3〜5名規模の開発チームにおいて開発主担当を務め、C#/.NET・SQL Serverを中心とした業務システム開発、Android（Java/Kotlin）およびFlutterを用いたモバイル開発、Jenkins・GitHub EnterpriseによるCI/CD構築まで幅広く対応しています。直近では.NET 8によるClean Architecture採用の業務CMSをリリースし、現在はレガシー.NET Framework 3.5システムからGo（GORM・ヘキサゴナルアーキテクチャ／DDD）へのマイクロサービス移行において、要件分析（BA）からAPI設計・実装まで主導しております。',
-    en: 'Approximately 5 years of full-stack engineering experience (since Nov 2021) spanning design, development, and production operations for enterprise web and mobile applications. At PT. Indomobil Sukses Internasional, served as Lead Developer in 3–5 member teams across C#/.NET + SQL Server business platforms, Android (Java/Kotlin) & Flutter mobile apps, and Jenkins + GitHub Enterprise CI/CD automation. Recently shipped a .NET 8 Clean Architecture patrol CMS (Oct 2026) and currently lead requirements analysis (BA), architecture design, and Go/GORM Hexagonal/DDD backend implementation for a legacy .NET 3.5 microservice migration.',
-    id: 'Berpengalaman sekitar 5 tahun (sejak Nov 2021) sebagai full-stack engineer yang menangani desain, pengembangan, hingga operasional aplikasi web enterprise dan mobile. Di PT. Indomobil Sukses Internasional, berperan sebagai Lead Developer dalam tim 3–5 orang untuk sistem bisnis C#/.NET & SQL Server, aplikasi mobile Android (Java/Kotlin) & Flutter, serta otomasi CI/CD Jenkins & GitHub Enterprise. Baru-baru ini merilis CMS patroli .NET 8 Clean Architecture (Okt 2026) dan saat ini memimpin analisis kebutuhan (BA), desain arsitektur, dan implementasi backend Go/GORM Hexagonal/DDD untuk migrasi microservice dari sistem legacy .NET 3.5.',
+    jp: '2022年2月より約4年半、フルスタックエンジニアとして企業向けWebシステムおよびモバイルアプリケーションの設計・開発・運用保守に一貫して携わってまいりました。PT. Indomobil Sukses Internasionalでは、3〜5名規模の開発チームにおいて開発主担当を務め、C#/.NET・SQL Serverを中心とした業務システム開発、Android（Java/Kotlin）およびFlutterを用いたモバイル開発、Jenkins・GitHub EnterpriseによるCI/CD構築まで幅広く対応しています。直近では.NET 8によるClean Architecture採用の業務CMSをリリースし、現在はレガシー.NET Framework 3.5システムからGo（GORM・ヘキサゴナルアーキテクチャ／DDD）へのマイクロサービス移行において、要件分析（BA）からAPI設計・実装まで主導しております。',
+    en: 'Approximately 4.5 years of full-stack engineering experience (since Feb 2022) spanning design, development, and production operations for enterprise web and mobile applications. At PT. Indomobil Sukses Internasional, served as Lead Developer in 3–5 member teams across C#/.NET + SQL Server business platforms, Android (Java/Kotlin) & Flutter mobile apps, and Jenkins + GitHub Enterprise CI/CD automation. Recently shipped a .NET 8 Clean Architecture patrol CMS (Oct 2026) and currently lead requirements analysis (BA), architecture design, and Go/GORM Hexagonal/DDD backend implementation for a legacy .NET 3.5 microservice migration.',
+    id: 'Berpengalaman sekitar 4,5 tahun (sejak Feb 2022) sebagai full-stack engineer yang menangani desain, pengembangan, hingga operasional aplikasi web enterprise dan mobile. Di PT. Indomobil Sukses Internasional, berperan sebagai Lead Developer dalam tim 3–5 orang untuk sistem bisnis C#/.NET & SQL Server, aplikasi mobile Android (Java/Kotlin) & Flutter, serta otomasi CI/CD Jenkins & GitHub Enterprise. Baru-baru ini merilis CMS patroli .NET 8 Clean Architecture (Okt 2026) dan saat ini memimpin analisis kebutuhan (BA), desain arsitektur, dan implementasi backend Go/GORM Hexagonal/DDD untuk migrasi microservice dari sistem legacy .NET 3.5.',
   },
   capabilities: {
     jp: [

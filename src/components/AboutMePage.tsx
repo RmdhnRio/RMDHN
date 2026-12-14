@@ -14,7 +14,7 @@ import {
   User,
 } from 'lucide-react';
 import { Locale, TRANSLATIONS } from '../i18n/translations';
-import { RIREKISHO_DATA, SHOKUMU_DATA } from '../data/portfolioData';
+import { getDynamicResumeDates, RIREKISHO_DATA, SHOKUMU_DATA } from '../data/portfolioData';
 import { ResumePrintMode } from './ResumePrintSheet';
 import { AsciiHoverText } from './AsciiHoverText';
 import { ScrollReveal } from './ScrollReveal';
@@ -123,6 +123,7 @@ export function AboutMePage({ locale, soundEnabled, onExportPdf, onOpenInquiry }
   const t = TRANSLATIONS[locale].about;
   const [glitchFrame, setGlitchFrame] = useState(0);
   const edgeGrainUrl = useMemo(() => getPortraitEdgeGrainUrl(), []);
+  const resumeDates = getDynamicResumeDates();
 
   useEffect(() => {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -277,7 +278,9 @@ export function AboutMePage({ locale, soundEnabled, onExportPdf, onOpenInquiry }
             </h2>
           </div>
           <span className="font-mono text-xs text-[#76736B] tabular-nums dark:text-[#848179]">
-            {t.asOfDate} ({RIREKISHO_DATA.asOfJp})
+            {locale === 'jp'
+              ? resumeDates.rirekishoCompactJp
+              : `${resumeDates.localizedAsOf[locale]} (${resumeDates.rirekishoCompactJp})`}
           </span>
         </ScrollReveal>
 
@@ -566,8 +569,11 @@ export function AboutMePage({ locale, soundEnabled, onExportPdf, onOpenInquiry }
             </h2>
           </div>
 
-          <div className="font-mono text-xs text-[#76736B] dark:text-[#848179]">
-            {SHOKUMU_DATA.companyName} · {SHOKUMU_DATA.periodLocalized[locale]}
+          <div className="text-right font-mono text-xs text-[#76736B] tabular-nums dark:text-[#848179]">
+            <div>
+              {SHOKUMU_DATA.companyName} · {SHOKUMU_DATA.periodLocalized[locale]}
+            </div>
+            <div className="mt-0.5 text-[11px]">{resumeDates.shokumuHeaderJp}</div>
           </div>
         </ScrollReveal>
 
