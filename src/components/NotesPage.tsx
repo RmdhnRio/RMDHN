@@ -39,7 +39,7 @@ const EXTRA_COPY: Record<
   en: {
     audioEyebrow: 'Audio Notes · Synchronized Mensetsu Drill',
     audioTitle: 'Listen & Read Along — Interview Prep.',
-    graphTab: 'Neural Graph (POC)',
+    graphTab: 'Neural Graph · Notion',
     tableTab: 'Table View',
     logsEyebrow: 'Engineering Logs · Technical Changelog',
     logsTitle: 'Recent Engineering & Study Milestones.',
@@ -50,7 +50,7 @@ const EXTRA_COPY: Record<
   id: {
     audioEyebrow: 'Catatan Audio · Latihan Mensetsu Sinkron',
     audioTitle: 'Dengar & Ikuti Transkrip — Persiapan Mensetsu.',
-    graphTab: 'Neural Graph (POC)',
+    graphTab: 'Neural Graph · Notion',
     tableTab: 'Tampilan Tabel',
     logsEyebrow: 'Engineering Logs · Changelog Teknis',
     logsTitle: 'Catatan Kemajuan Rekayasa & Pembelajaran.',
@@ -61,7 +61,7 @@ const EXTRA_COPY: Record<
   jp: {
     audioEyebrow: '音声ノート · 面接リスニング＆リード・アロング',
     audioTitle: '音声と字幕で学ぶ — 模擬面接ノート。',
-    graphTab: 'ナレッジグラフ (POC)',
+    graphTab: 'ナレッジグラフ · Notion',
     tableTab: 'テーブル表示',
     logsEyebrow: 'エンジニアリングログ · 技術変更履歴',
     logsTitle: '最近の設計・学習マイルストーン。',
@@ -281,29 +281,31 @@ export function NotesPage({ locale, isDark, soundEnabled }: NotesPageProps) {
                 )}
               </div>
 
-              {/* Topic Filters (shared by both Neural Graph POC and Table View) */}
-              <div className="flex flex-wrap gap-1.5">
-                {TOPICS.map((topic) => {
-                  const active = selectedTopic === topic;
-                  return (
-                    <button
-                      key={topic}
-                      type="button"
-                      onClick={() => {
-                        playHoverTick(soundEnabled);
-                        setSelectedTopic(topic);
-                      }}
-                      className={`press-scale rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer ${
-                        active
-                          ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                          : 'border border-[#141413]/12 text-[#52504A] hover:text-[#141413] dark:border-white/12 dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
-                      }`}
-                    >
-                      {topic === 'all' ? t.allTopics : topic}
-                    </button>
-                  );
-                })}
-              </div>
+              {/* Topic Filters for Table View (Graph handles its own Context / Topic filters) */}
+              {viewType === 'table' && (
+                <div className="flex flex-wrap gap-1.5">
+                  {TOPICS.map((topic) => {
+                    const active = selectedTopic === topic;
+                    return (
+                      <button
+                        key={topic}
+                        type="button"
+                        onClick={() => {
+                          playHoverTick(soundEnabled);
+                          setSelectedTopic(topic);
+                        }}
+                        className={`press-scale rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer ${
+                          active
+                            ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                            : 'border border-[#141413]/12 text-[#52504A] hover:text-[#141413] dark:border-white/12 dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                        }`}
+                      >
+                        {topic === 'all' ? t.allTopics : topic}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Active Knowledge View */}
@@ -314,6 +316,9 @@ export function NotesPage({ locale, isDark, soundEnabled }: NotesPageProps) {
                   isDark={isDark}
                   soundEnabled={soundEnabled}
                   selectedTopic={selectedTopic}
+                  onSelectTopic={(topic) =>
+                    setSelectedTopic(topic as 'all' | LearningNote['topic'])
+                  }
                   onOpenNoteById={openNoteById}
                 />
               </div>

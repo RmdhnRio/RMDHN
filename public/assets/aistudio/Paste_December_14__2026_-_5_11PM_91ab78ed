@@ -1,0 +1,2028 @@
+Listed plugin accounts
+Analyzed notion-fetch.json:L1
+Analyzed notion-search.json:L1
+Analyzed package.json:L1-39
+Ran list workspace files
+Used MCP tool: notion_notion/notion-fetch
+Used MCP tool: notion_notion/notion-search
+Used MCP tool: notion_notion/notion-search
+Analyzed NeuralKnowledgeGraph.tsx:L1-572
+Analyzed NotesPage.tsx:L1-556
+Analyzed vercel.json:L1-15
+Analyzed vite.config.ts:L1-111
+Analyzed .env.example:L1-9
+Analyzed notion-query-data-sources.json:L1
+Used MCP tool: notion_notion/notion-fetch
+Used MCP tool: notion_notion/notion-fetch
+Used MCP tool: notion_notion/notion-query-data-sources
+Used MCP tool: notion_notion/notion-query-data-sources
+Analyzed optimizationData.ts:L1-585
+Analyzed App.tsx:L1-800
+Analyzed index.css:L1-557
+Used MCP tool: notion_notion/notion-fetch
+Analyzed staticRoutes.ts:L1-325
+Analyzed SKILL.md:L1-67
+Analyzed SKILL.md:L1-120
+Ran check root directory files
+
+# WALKTHROUGH.MD — Rencana Persiapan, Setup Autentikasi & POC Neural Graph (Notion `~日記毎日 Hub` → `rmdhn.vercel.app/notes`)
+
+Saya telah melakukan inspeksi **read-only** langsung ke halaman Notion `~日記毎日 Hub` melalui Notion MCP dan memeriksa arsitektur kode di [NotesPage.tsx](file:///c:/Users/rio.ramadhan/source/repos/RMDHN/src/components/NotesPage.tsx), [NeuralKnowledgeGraph.tsx](file:///c:/Users/rio.ramadhan/source/repos/RMDHN/src/components/NeuralKnowledgeGraph.tsx), [App.tsx](file:///c:/Users/rio.ramadhan/source/repos/RMDHN/src/App.tsx), dan [vercel.json](file:///c:/Users/rio.ramadhan/source/repos/RMDHN/vercel.json).
+
+Dokumen ini berisi:
+1. **Checklist Persiapan & Setup Sebelum Eksekusi** (Notion Integration, Autentikasi 2-Layer, Environment Variables, dan Temuan Data Aktual).
+2. **Peta Topologi POC Nyata** dari data live `🔑 Kotoba & Context DB` ↔ `📖 Nikki Mainichi DB` di workspace kamu.
+3. **Walkthrough Implementasi Penuh (Langkah 1–6)** lengkap dengan kode siap pakai yang selaras dengan design system RMDHN (*White Bone / Dark Obsidian*, Emerald `#008A60`/`#34F5B5`, Amber `#C9561E`/`#F47C3C`, `.frosted-panel`, `.lcd-grid-bg`, `.press-scale`, `.subtle-neon-ring`).
+
+---
+
+## Bagian A — Apa Saja yang Harus Kamu Siapkan Sebelum Eksekusi
+
+### 1. Hasil Verifikasi ID & Skema Notion Workspace Kamu (Live)
+Semua ID berikut sudah diambil langsung dari halaman Hub kamu:
+
+| Entitas Notion | Database / Page ID (REST API `2022-06-28`) | Data Source ID (`2025-09-03`) | Status Relasi |
+| :--- | :--- | :--- | :--- |
+| **📝 `~日記毎日 Hub`** (Parent Page) | `436d06b0-4092-8189-8db2-fd9489475f01` | — | Parent dari semua DB |
+| **📖 `Nikki Mainichi DB`** | `436d06b0-4092-8173-9d24-d286919ef947` | `436d06b0-4092-81d3-a83d-000b2e8e62e5` | Relasi `Kotoba Kunci` → Kotoba DB |
+| **🔑 `Kotoba & Context DB`** | `436d06b0-4092-81ab-ac54-ce64e92da7e3` | `436d06b0-4092-8176-9b7c-000bc49dd4d8` | Relasi `Dipakai di Nikki` → Nikki DB |
+| **🧩 `Bunpou Quick Guide DB`** *(opsional fase 2)* | `436d06b0-4092-814a-85f1-ed8dd67f563a` | `436d06b0-4092-8170-9a72-000beb529cfb` | Relasi `Bunpou Dipakai` ← Nikki DB |
+
+### 2. Setup Autentikasi Notion (Sisi Server — Wajib)
+Karena Notion REST API memblokir CORS dari browser dan token tidak boleh bocor ke bundle Vite (`VITE_*`), autentikasi **wajib berjalan di Vercel Serverless Function (`/api/notion-graph`)**:
+
+1. Buka **[notion.so/profile/integrations](https://www.notion.so/profile/integrations)** → klik **New integration**.
+2. Beri nama: `RMDHN Neural Graph Sync`, pilih workspace `rmdhn-learnings`, tipe **Internal**.
+3. Atur **Capabilities** (*least privilege*):
+   - ✅ **Read content**
+   - ❌ Update content / Insert content (matikan)
+   - ❌ User information: pilih **No user information**
+4. Simpan dan salin **Internal Integration Secret** (`ntn_...`).
+5. **Hubungkan Integration ke Halaman Hub** (`https://app.notion.com/p/rmdhn-learnings/Hub-436d06b0409281898db2fd9489475f01`):
+   - Klik menu **`•••`** di pojok kanan atas halaman `~日記毎日 Hub` → **Connections** → **Connect to** → pilih **`RMDHN Neural Graph Sync`**.
+   - Karena `📖 Nikki Mainichi DB` dan `🔑 Kotoba & Context DB` berada di dalam halaman Hub (termasuk di dalam toggle `🗄️ Source Databases`), izin baca otomatis diturunkan ke kedua database tersebut. Pastikan ikon koneksi juga muncul saat kamu membuka kedua database.
+
+### 3. Setup Autentikasi 2-Layer (Publik vs. Private Embed di Notion)
+Agar kamu aman mempublikasikan graf di `https://rmdhn.vercel.app/notes` sekaligus melihat seluruh draft pribadi saat disematkan di Notion Hub:
+
+| Mode Akses | URL | Autentikasi | Data yang Ditampilkan |
+| :--- | :--- | :--- | :--- |
+| **Public Web** | `https://rmdhn.vercel.app/notes` | Tanpa token klien (`NOTION_TOKEN` hanya di server) | Hanya entri Nikki dengan checkbox **`Publish to Web` = ✅** + Kotoba yang terhubung dengannya. |
+| **Private Notion Embed** | `https://rmdhn.vercel.app/notes?embed=notion&theme=dark&token=<GRAPH_EMBED_TOKEN>` | Validasi `GRAPH_EMBED_TOKEN` di server (`crypto.timingSafeEqual`) | **Semua entri** (termasuk `Draft` yang belum `Publish to Web`) + UI bersih tanpa navbar/CRT/footer. |
+
+### 4. Environment Variables yang Harus Disiapkan di Vercel & Lokal (`.env.local`)
+Tambahkan variabel berikut di **Vercel Project Settings → Environment Variables** (Production & Preview) serta file lokal `.env.local` (jangan di-commit):
+
+- `NOTION_TOKEN` = `ntn_xxxxxxxxxxxxxxxxxxxxxxxx` *(dari langkah 2)*
+- `NOTION_NIKKI_DB_ID` = `436d06b0-4092-8173-9d24-d286919ef947`
+- `NOTION_KOTOBA_DB_ID` = `436d06b0-4092-81ab-ac54-ce64e92da7e3`
+- `GRAPH_EMBED_TOKEN` = `<string-acak-32-karakter>` *(buat via `openssl rand -hex 24` atau password generator untuk membuka mode full/draft khusus iframe di Notion Hub)*
+
+### 5. Temuan Penting pada Data Live Notion Kamu (Perlu Diperhatikan)
+1. **Checkbox `Publish to Web`**: Saat ini di `📖 Nikki Mainichi DB`, baru **1 dari 3 entri** yang dicentang `Publish to Web = true` (`昨日の金曜日の面接として`). Dua entri lainnya (`今日よくメールチェックした` dan `電車は全く嫌いです`) masih `false`. Jika kamu ingin ketiganya tampil di halaman publik `/notes`, centang `Publish to Web` di Notion.
+2. **Inline Date Mention di `Judul Entri`**: Format judulmu saat ini seperti `@December 14, 2026 2:00 PM (GMT+7) 昨日の金曜日の面接として`. API handler pada langkah di bawah sudah dirancang otomatis memisahkan `mention` tanggal dari teks judul Jepang agar label di Canvas tetap bersih.
+3. **Header Iframe di `vercel.json`**: Agar Notion bisa menampilkan `rmdhn.vercel.app/notes` di dalam blok `/embed`, kita harus menambahkan header `Content-Security-Policy: frame-ancestors 'self' https://www.notion.so https://notion.so https://app.notion.com https://*.notion.site;`.
+4. **Testing Lokal Serverless API**: Project ini memakai Vite murni (`package.json`). Untuk mengetes `/api/notion-graph` secara lokal, jalankan `npx vercel dev` (bukan hanya `npm run dev`), atau gunakan fallback **POC Snapshot** yang sudah saya sertakan di Langkah 3 saat offline/dev murni.
+
+---
+
+## Bagian B — Visualisasi POC Nyata (`Kotoba & Context DB` ↔ `Nikki Mainichi DB`)
+
+Dari data live workspace kamu saat ini, sudah terbentuk **1 bridge node nyata** yaitu **`面接` (`mensetsu`, N3)** yang menjembatani 2 jurnal berbeda (`昨日の金曜日の面接として` dan `今日よくメールチェックした`):
+
+```mermaid
+flowchart LR
+  HUB["~日記毎日 Hub"]
+
+  N1["Nikki · 昨日の金曜日の面接として<br/>(Past / Memory · Publish: YES)"]
+  N2["Nikki · 今日よくメールチェックした<br/>(Head Thoughts · Draft)"]
+  N3["Nikki · 電車は全く嫌いです<br/>(Slice of Life · Draft)"]
+
+  K_MENSETSU["★ 面接 (mensetsu · N3)<br/>Bridge Node · 2 Nikki"]
+  K_KINOU["昨日 (kinou · N5)"]
+  K_KINYOUBI["金曜日 (kinyoubi · N5)"]
+  K_YOI["良い (yoi/ii · N5)"]
+
+  K_MAIL["メールチェック (Tech/Katakana)"]
+  K_KEKKA["結果 (kekka · N3)"]
+  K_TANOSHIMI["楽しみ (tanoshimi · N4)"]
+  K_KOKORO["心 (kokoro · N4)"]
+  K_FUAN["不安 (fuan · N3)"]
+  K_KININARU["気になる (ki ni naru · N3)"]
+  K_MAZERU["混ぜる (mazeru · N3)"]
+
+  K_DENSHA["電車 (densha · N5)"]
+
+  HUB --> N1
+  HUB --> N2
+  HUB --> N3
+
+  N1 <--> K_MENSETSU
+  N1 <--> K_KINOU
+  N1 <--> K_KINYOUBI
+  N1 <--> K_YOI
+
+  N2 <--> K_MENSETSU
+  N2 <--> K_MAIL
+  N2 <--> K_KEKKA
+  N2 <--> K_TANOSHIMI
+  N2 <--> K_KOKORO
+  N2 <--> K_FUAN
+  N2 <--> K_KININARU
+  N2 <--> K_MAZERU
+
+  N3 <--> K_DENSHA
+```
+
+---
+
+## Bagian C — Rencana Implementasi Penuh (Langkah 1–6)
+
+---
+
+### Langkah 1: Konfigurasi Environment Example & Header Iframe Notion
+
+- **File Terdampak:** [.env.example](file:///c:/Users/rio.ramadhan/source/repos/RMDHN/.env.example) dan [vercel.json](file:///c:/Users/rio.ramadhan/source/repos/RMDHN/vercel.json)
+- **Aksi:** Dokumentasikan variabel environment Notion di `.env.example`, lalu tambahkan header `Content-Security-Policy` (`frame-ancestors`) pada `vercel.json` agar halaman `/notes` dapat disematkan dengan aman di dalam Notion Hub tanpa diblokir browser.
+- **Perubahan Kode Penuh:**
+
+#### 1.1 Update `.env.example`
+```env
+# GEMINI_API_KEY: Required for Gemini AI API calls.
+# AI Studio automatically injects this at runtime from user secrets.
+GEMINI_API_KEY="MY_GEMINI_API_KEY"
+
+# APP_URL: The URL where this applet is hosted.
+APP_URL="MY_APP_URL"
+
+# Notion Headless CMS & Neural Knowledge Graph (Server-side only — NEVER prefix with VITE_)
+NOTION_TOKEN="ntn_replace_with_your_internal_integration_secret"
+NOTION_NIKKI_DB_ID="436d06b0-4092-8173-9d24-d286919ef947"
+NOTION_KOTOBA_DB_ID="436d06b0-4092-81ab-ac54-ce64e92da7e3"
+
+# Optional private token for Notion /embed iframe to unlock Draft entries
+GRAPH_EMBED_TOKEN="replace_with_random_32_char_secret"
+```
+
+#### 1.2 Update `vercel.json`
+```json
+{
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/llms.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/markdown; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/notes",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'self' https://www.notion.so https://notion.so https://app.notion.com https://*.notion.site;"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    }
+  ]
+}
+```
+- **Alasan:** Browser modern menolak iframe jika header `frame-ancestors` tidak mengizinkan domain Notion (`app.notion.com`, `www.notion.so`, `*.notion.site`). Konfigurasi ini mengizinkan embed khusus pada rute `/notes` tanpa melonggarkan halaman lain.
+
+---
+
+### Langkah 2: Buat Vercel Serverless Endpoint `/api/notion-graph.ts`
+
+- **File Terdampak:** `api/notion-graph.ts` *(file baru di root repo)*
+- **Aksi:** Buat serverless function Web-Standard (`GET(request: Request)`) tanpa library tambahan yang memverifikasi autentikasi token Notion & `GRAPH_EMBED_TOKEN`, melakukan query paralel ke `📖 Nikki Mainichi DB` dan `🔑 Kotoba & Context DB` (lengkap dengan pagination), mengekstrak relasi dua arah (`Kotoba Kunci` ↔ `Dipakai di Nikki`), membersihkan mention tanggal pada judul Nikki, lalu mengembalikan payload JSON graf siap render dengan koordinat radial deterministik.
+- **Perubahan Kode Penuh:**
+
+```ts
+import crypto from 'node:crypto';
+
+const NOTION_API_BASE = 'https://api.notion.com/v1';
+const NOTION_VERSION = '2022-06-28';
+
+interface NotionRichText {
+  type?: string;
+  plain_text?: string;
+  mention?: {
+    type?: string;
+    date?: { start?: string | null };
+  };
+}
+
+interface NotionPage {
+  id: string;
+  url: string;
+  created_time: string;
+  last_edited_time: string;
+  properties: Record<string, any>;
+}
+
+interface GraphNode {
+  id: string;
+  label: string;
+  sublabel?: string;
+  group: 'hub' | 'nikki' | 'kotoba' | 'context';
+  topic: string;
+  notionUrl?: string;
+  meta?: {
+    hiragana?: string;
+    romaji?: string;
+    meaningId?: string;
+    jlpt?: string;
+    wordType?: string;
+    status?: string;
+    fluency?: string;
+    published?: boolean;
+    mensetsuRelevant?: boolean;
+    date?: string;
+    categories?: string[];
+    connectionCount?: number;
+  };
+  summary: { en: string; id: string; jp: string };
+  x: number;
+  y: number;
+}
+
+interface GraphEdge {
+  source: string;
+  target: string;
+  kind: 'hub-link' | 'nikki-kotoba' | 'context-link';
+}
+
+function timingSafeMatch(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function getPlainText(items: NotionRichText[] | undefined): string {
+  if (!Array.isArray(items)) return '';
+  return items.map((t) => t.plain_text ?? '').join('').trim();
+}
+
+function extractTitleAndDate(items: NotionRichText[] | undefined): {
+  title: string;
+  date: string | undefined;
+} {
+  if (!Array.isArray(items)) return { title: 'Untitled', date: undefined };
+  let date: string | undefined;
+  const textParts: string[] = [];
+
+  for (const item of items) {
+    if (item.type === 'mention' && item.mention?.type === 'date') {
+      date = item.mention.date?.start?.slice(0, 10) ?? date;
+    } else if (item.plain_text) {
+      textParts.push(item.plain_text);
+    }
+  }
+
+  const cleaned = textParts.join('').replace(/^[\s‣・-]+/, '').trim();
+  return {
+    title: cleaned || getPlainText(items) || 'Untitled',
+    date,
+  };
+}
+
+async function queryAllPages(
+  databaseId: string,
+  token: string,
+  filter?: Record<string, unknown>
+): Promise<NotionPage[]> {
+  const pages: NotionPage[] = [];
+  let startCursor: string | undefined;
+
+  do {
+    const body: Record<string, unknown> = { page_size: 100 };
+    if (filter) body.filter = filter;
+    if (startCursor) body.start_cursor = startCursor;
+
+    const res = await fetch(`${NOTION_API_BASE}/databases/${databaseId}/query`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Notion-Version': NOTION_VERSION,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+
+    if (!res.ok) {
+      const detail = await res.text();
+      throw new Error(`Notion API ${res.status}: ${detail.slice(0, 240)}`);
+    }
+
+    const data = (await res.json()) as {
+      results: NotionPage[];
+      has_more: boolean;
+      next_cursor: string | null;
+    };
+
+    pages.push(...data.results);
+    startCursor = data.has_more && data.next_cursor ? data.next_cursor : undefined;
+  } while (startCursor);
+
+  return pages;
+}
+
+function radialPosition(index: number, total: number, radiusX: number, radiusY: number, phase = 0) {
+  const angle = (index / Math.max(1, total)) * Math.PI * 2 + phase;
+  return {
+    x: Number(Math.max(0.1, Math.min(0.9, 0.5 + Math.cos(angle) * radiusX)).toFixed(3)),
+    y: Number(Math.max(0.12, Math.min(0.88, 0.5 + Math.sin(angle) * radiusY)).toFixed(3)),
+  };
+}
+
+export async function GET(request: Request): Promise<Response> {
+  const notionToken = process.env.NOTION_TOKEN;
+  const nikkiDbId = process.env.NOTION_NIKKI_DB_ID;
+  const kotobaDbId = process.env.NOTION_KOTOBA_DB_ID;
+  const embedSecret = process.env.GRAPH_EMBED_TOKEN;
+
+  if (!notionToken || !nikkiDbId || !kotobaDbId) {
+    return Response.json(
+      {
+        error: 'Notion environment variables are not configured on the server.',
+        required: ['NOTION_TOKEN', 'NOTION_NIKKI_DB_ID', 'NOTION_KOTOBA_DB_ID'],
+      },
+      { status: 503 }
+    );
+  }
+
+  const url = new URL(request.url);
+  const providedToken =
+    request.headers.get('x-graph-embed-token') ?? url.searchParams.get('token') ?? '';
+  const isAuthenticatedEmbed = Boolean(
+    embedSecret && providedToken && timingSafeMatch(providedToken, embedSecret)
+  );
+
+  // Public web only queries entries marked "Publish to Web" = true.
+  // Authenticated Notion embed unlocks all entries (including Draft).
+  const nikkiFilter = isAuthenticatedEmbed
+    ? undefined
+    : {
+        property: 'Publish to Web',
+        checkbox: { equals: true },
+      };
+
+  try {
+    const [nikkiPages, kotobaPages] = await Promise.all([
+      queryAllPages(nikkiDbId, notionToken, nikkiFilter),
+      queryAllPages(kotobaDbId, notionToken),
+    ]);
+
+    const allowedNikkiIds = new Set(nikkiPages.map((p) => p.id));
+
+    // In public mode, only include Kotoba connected to at least one published Nikki entry.
+    const visibleKotobaPages = isAuthenticatedEmbed
+      ? kotobaPages
+      : kotobaPages.filter((kp) => {
+          const rels: Array<{ id: string }> = kp.properties['Dipakai di Nikki']?.relation ?? [];
+          return rels.some((r) => allowedNikkiIds.has(r.id));
+        });
+
+    const visibleKotobaIds = new Set(visibleKotobaPages.map((p) => p.id));
+
+    const nodes: GraphNode[] = [
+      {
+        id: 'hub-nikki-mainichi',
+        label: '~日記毎日 Hub',
+        sublabel: 'Notion Second Brain',
+        group: 'hub',
+        topic: 'All',
+        notionUrl: 'https://app.notion.com/p/rmdhn-learnings/Hub-436d06b0409281898db2fd9489475f01',
+        summary: {
+          en: 'Live Notion Hub connecting daily Japanese speaking journals (Nikki Mainichi DB) with reusable vocabulary nodes (Kotoba & Context DB).',
+          id: 'Hub Notion live yang menghubungkan jurnal harian bahasa Jepang (Nikki Mainichi DB) dengan node kosakata (Kotoba & Context DB).',
+          jp: '毎日の日本語日記（Nikki Mainichi DB）と語彙・文脈ノード（Kotoba & Context DB）を接続するNotionハブ。',
+        },
+        x: 0.5,
+        y: 0.5,
+      },
+    ];
+
+    const edges: GraphEdge[] = [];
+    const edgeDedup = new Set<string>();
+    const addEdge = (source: string, target: string, kind: GraphEdge['kind']) => {
+      const key = [source, target].sort().join('::');
+      if (edgeDedup.has(key)) return;
+      edgeDedup.add(key);
+      edges.push({ source, target, kind });
+    };
+
+    // 1. Build Nikki Mainichi nodes (inner orbit around Hub)
+    nikkiPages.forEach((page, idx) => {
+      const { title, date } = extractTitleAndDate(page.properties['Judul Entri']?.title);
+      const categories: string[] = (page.properties['Kategori']?.multi_select ?? []).map(
+        (c: { name: string }) => c.name
+      );
+      const status: string = page.properties['Status Latihan']?.status?.name ?? 'Draft';
+      const fluency: string | undefined = page.properties['Tingkat Kelancaran']?.select?.name;
+      const published = Boolean(page.properties['Publish to Web']?.checkbox);
+      const mensetsuRelevant = Boolean(page.properties['Relevansi Mensetsu']?.checkbox);
+      const kotobaRels: Array<{ id: string }> = page.properties['Kotoba Kunci']?.relation ?? [];
+      const linkedKotobaCount = kotobaRels.filter((r) => visibleKotobaIds.has(r.id)).length;
+
+      const pos = radialPosition(idx, nikkiPages.length, 0.21, 0.23, -Math.PI / 2);
+      const nodeId = `nikki:${page.id}`;
+
+      nodes.push({
+        id: nodeId,
+        label: title.length > 18 ? `${title.slice(0, 17)}…` : title,
+        sublabel: date ?? page.created_time.slice(0, 10),
+        group: 'nikki',
+        topic: categories[0] ?? 'Japanese & Career',
+        notionUrl: page.url,
+        meta: {
+          status,
+          fluency,
+          published,
+          mensetsuRelevant,
+          date: date ?? page.created_time.slice(0, 10),
+          categories,
+          connectionCount: linkedKotobaCount,
+        },
+        summary: {
+          en: `Nikki entry (${status}) · ${linkedKotobaCount} linked Kotoba · Categories: ${categories.join(', ') || 'General'}.`,
+          id: `Entri Nikki (${status}) · ${linkedKotobaCount} Kotoba terhubung · Kategori: ${categories.join(', ') || 'Umum'}.`,
+          jp: `日記エントリ（${status}）· 関連語彙 ${linkedKotobaCount}件 · カテゴリ: ${categories.join(' / ') || '一般'}。`,
+        },
+        x: pos.x,
+        y: pos.y,
+      });
+
+      addEdge('hub-nikki-mainichi', nodeId, 'hub-link');
+
+      for (const rel of kotobaRels) {
+        if (visibleKotobaIds.has(rel.id)) {
+          addEdge(nodeId, `kotoba:${rel.id}`, 'nikki-kotoba');
+        }
+      }
+    });
+
+    // 2. Build Kotoba & Context nodes (outer orbit)
+    visibleKotobaPages.forEach((page, idx) => {
+      const word = getPlainText(page.properties['Kata (JP)']?.title) || '語彙';
+      const hiragana = getPlainText(page.properties['Bacaan / Hiragana']?.rich_text);
+      const romaji = getPlainText(page.properties['Romaji']?.rich_text);
+      const meaningId = getPlainText(page.properties['Arti (ID)']?.rich_text);
+      const jlpt: string | undefined = page.properties['Level JLPT']?.select?.name;
+      const wordType: string | undefined = page.properties['Jenis Kata']?.select?.name;
+      const contexts: string[] = (page.properties['Konteks']?.multi_select ?? []).map(
+        (c: { name: string }) => c.name
+      );
+      const nikkiRels: Array<{ id: string }> = page.properties['Dipakai di Nikki']?.relation ?? [];
+      const linkedNikkiIds = nikkiRels.map((r) => r.id).filter((id) => allowedNikkiIds.has(id));
+
+      // Place bridge Kotoba (linked to >=2 Nikki) closer to center for visual clarity
+      const isBridge = linkedNikkiIds.length >= 2;
+      const pos = isBridge
+        ? { x: 0.5, y: 0.28 }
+        : radialPosition(idx, visibleKotobaPages.length, 0.39, 0.37, Math.PI / 7);
+
+      const nodeId = `kotoba:${page.id}`;
+
+      nodes.push({
+        id: nodeId,
+        label: word,
+        sublabel: romaji || hiragana,
+        group: 'kotoba',
+        topic: contexts[0] ?? 'Japanese & Career',
+        notionUrl: page.url,
+        meta: {
+          hiragana,
+          romaji,
+          meaningId,
+          jlpt,
+          wordType,
+          categories: contexts,
+          connectionCount: linkedNikkiIds.length,
+        },
+        summary: {
+          en: `${word} (${hiragana || romaji}) — ${meaningId || 'Vocabulary node'} · ${jlpt ?? 'JP'} · Used in ${linkedNikkiIds.length} Nikki entr${linkedNikkiIds.length === 1 ? 'y' : 'ies'}.`,
+          id: `${word} (${hiragana || romaji}) — ${meaningId || 'Node kosakata'} · ${jlpt ?? 'JP'} · Dipakai di ${linkedNikkiIds.length} entri Nikki.`,
+          jp: `${word}（${hiragana || romaji}）— ${meaningId || '語彙ノード'} · ${jlpt ?? 'JP'} · 日記 ${linkedNikkiIds.length}件で使用。`,
+        },
+        x: pos.x,
+        y: pos.y,
+      });
+
+      for (const nikkiId of linkedNikkiIds) {
+        addEdge(`nikki:${nikkiId}`, nodeId, 'nikki-kotoba');
+      }
+    });
+
+    const categories = Array.from(
+      new Set(
+        nodes
+          .flatMap((n) => n.meta?.categories ?? [])
+          .filter(Boolean)
+      )
+    );
+
+    return Response.json(
+      {
+        source: 'notion-live',
+        scope: isAuthenticatedEmbed ? 'private-embed' : 'public',
+        syncedAt: new Date().toISOString(),
+        stats: {
+          nikkiCount: nikkiPages.length,
+          kotobaCount: visibleKotobaPages.length,
+          edgeCount: edges.length,
+        },
+        categories,
+        nodes,
+        edges,
+      },
+      {
+        status: 200,
+        headers: {
+          'Cache-Control': isAuthenticatedEmbed
+            ? 'private, no-store'
+            : 'public, s-maxage=60, stale-while-revalidate=300',
+        },
+      }
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown Notion sync error';
+    return Response.json({ error: message }, { status: 502 });
+  }
+}
+```
+- **Alasan:** Menjaga keamanan `NOTION_TOKEN` di sisi server, memisahkan visibilitas publik (`Publish to Web = true`) vs. private embed (`GRAPH_EMBED_TOKEN`), menormalkan properti relasi 2 database Notion menjadi struktur graf standar, dan mengoptimalkan biaya/kecepatan dengan edge caching 60 detik.
+
+---
+
+### Langkah 3: Buat Snapshot POC Nyata (`Kotoba & Context DB` ↔ `Nikki Mainichi DB`)
+
+- **File Terdampak:** `src/data/notionGraphPoc.ts` *(file baru)*
+- **Aksi:** Buat modul data tipe `NotionGraphPayload` beserta **data POC asli** dari 3 entri `📖 Nikki Mainichi DB` dan 12 entri `🔑 Kotoba & Context DB` yang sudah ditarik dari Notion workspace kamu (termasuk bridge node `面接` yang menghubungkan 2 entri Nikki). Data ini berfungsi sebagai contoh POC langsung sekaligus *graceful fallback* jika API sedang offline atau saat development lokal tanpa `vercel dev`.
+- **Perubahan Kode Penuh:**
+
+```ts
+import { LocalizedText } from './portfolioData';
+
+export interface NotionGraphNodeMeta {
+  hiragana?: string;
+  romaji?: string;
+  meaningId?: string;
+  jlpt?: string;
+  wordType?: string;
+  status?: string;
+  fluency?: string;
+  published?: boolean;
+  mensetsuRelevant?: boolean;
+  date?: string;
+  categories?: string[];
+  connectionCount?: number;
+}
+
+export interface NotionGraphNode {
+  id: string;
+  label: string;
+  sublabel?: string;
+  group: 'hub' | 'nikki' | 'kotoba' | 'context';
+  topic: string;
+  notionUrl?: string;
+  meta?: NotionGraphNodeMeta;
+  summary: LocalizedText;
+  x: number;
+  y: number;
+}
+
+export interface NotionGraphEdge {
+  source: string;
+  target: string;
+  kind: 'hub-link' | 'nikki-kotoba' | 'context-link';
+}
+
+export interface NotionGraphPayload {
+  source: 'notion-live' | 'poc-snapshot';
+  scope: 'public' | 'private-embed';
+  syncedAt: string;
+  stats: {
+    nikkiCount: number;
+    kotobaCount: number;
+    edgeCount: number;
+  };
+  categories: string[];
+  nodes: NotionGraphNode[];
+  edges: NotionGraphEdge[];
+}
+
+/**
+ * Real POC Snapshot extracted from ~日記毎日 Hub (436d06b0-4092-8189-8db2-fd9489475f01)
+ * Linking 📖 Nikki Mainichi DB <-> 🔑 Kotoba & Context DB.
+ * Highlights 「面接」 as a multi-entry bridge node connecting 2 Nikki entries.
+ */
+export const NOTION_GRAPH_POC_SNAPSHOT: NotionGraphPayload = {
+  source: 'poc-snapshot',
+  scope: 'private-embed',
+  syncedAt: '2026-12-14T09:22:00.000Z',
+  stats: {
+    nikkiCount: 3,
+    kotobaCount: 12,
+    edgeCount: 16,
+  },
+  categories: ['Head Thoughts', 'Mensetsu Prep', 'Past / Memory', 'Slice of Life', 'Working'],
+  nodes: [
+    {
+      id: 'hub-nikki-mainichi',
+      label: '~日記毎日 Hub',
+      sublabel: 'Notion Root',
+      group: 'hub',
+      topic: 'All',
+      notionUrl: 'https://app.notion.com/p/rmdhn-learnings/Hub-436d06b0409281898db2fd9489475f01',
+      summary: {
+        en: 'Central Notion Hub connecting daily Japanese journals (Nikki Mainichi DB) and vocabulary nodes (Kotoba & Context DB).',
+        id: 'Hub utama Notion yang menghubungkan jurnal harian Jepang (Nikki Mainichi DB) dan kosakata (Kotoba & Context DB).',
+        jp: '日記毎日DBと語彙・文脈DBを双方向リンクで統合する中枢ハブ。',
+      },
+      x: 0.5,
+      y: 0.52,
+    },
+    // --- 📖 Nikki Mainichi DB (3 Entries) ---
+    {
+      id: 'nikki:436d06b0-4092-8049-968e-f3d5dc6dab7e',
+      label: '昨日の金曜日の面接として',
+      sublabel: '2026-12-14',
+      group: 'nikki',
+      topic: 'Past / Memory',
+      notionUrl: 'https://app.notion.com/p/436d06b040928049968ef3d5dc6dab7e',
+      meta: {
+        status: 'Draft',
+        published: true,
+        mensetsuRelevant: true,
+        date: '2026-12-14',
+        categories: ['Past / Memory', 'Mensetsu Prep'],
+        connectionCount: 4,
+      },
+      summary: {
+        en: 'Published Nikki · Reflection after Sankyo 1st-round interview · Linked to 4 Kotoba (面接, 昨日, 金曜日, 良い).',
+        id: 'Nikki Publish · Refleksi setelah wawancara tahap 1 Sankyo · Terhubung ke 4 Kotoba (面接, 昨日, 金曜日, 良い).',
+        jp: '公開日記 · 三協一次面接の振り返り · 4語彙（面接・昨日・金曜日・良い）と接続。',
+      },
+      x: 0.3,
+      y: 0.36,
+    },
+    {
+      id: 'nikki:436d06b0-4092-80f9-a636-de0c93e342dd',
+      label: '今日よくメールチェックした',
+      sublabel: '2026-12-14',
+      group: 'nikki',
+      topic: 'Head Thoughts',
+      notionUrl: 'https://app.notion.com/p/436d06b0409280f9a636de0c93e342dd',
+      meta: {
+        status: 'Draft',
+        published: false,
+        mensetsuRelevant: false,
+        date: '2026-12-14',
+        categories: ['Head Thoughts', 'Working'],
+        connectionCount: 8,
+      },
+      summary: {
+        en: 'Draft Nikki · Checking email anxiously while waiting for interview results · Linked to 8 Kotoba (shared bridge: 面接).',
+        id: 'Nikki Draft · Sering mengecek email sambil menunggu hasil wawancara · Terhubung ke 8 Kotoba (jembatan: 面接).',
+        jp: '下書き日記 · 面接結果待ちでメール確認を繰り返した気持ち · 8語彙と接続（面接で他日記と連結）。',
+      },
+      x: 0.69,
+      y: 0.42,
+    },
+    {
+      id: 'nikki:436d06b0-4092-800a-85d9-c70a0be8b872',
+      label: '電車は全く嫌いです',
+      sublabel: '2026-12-14',
+      group: 'nikki',
+      topic: 'Slice of Life',
+      notionUrl: 'https://app.notion.com/p/436d06b04092800a85d9c70a0be8b872',
+      meta: {
+        status: 'Draft',
+        published: false,
+        mensetsuRelevant: false,
+        date: '2026-12-14',
+        categories: ['Slice of Life'],
+        connectionCount: 1,
+      },
+      summary: {
+        en: 'Draft Nikki · Everyday commuting frustration · Linked to 1 Kotoba (電車).',
+        id: 'Nikki Draft · Cerita keseharian tentang naik kereta · Terhubung ke 1 Kotoba (電車).',
+        jp: '下書き日記 · 通勤電車に関する日常メモ · 1語彙（電車）と接続。',
+      },
+      x: 0.36,
+      y: 0.74,
+    },
+    // --- 🔑 Kotoba & Context DB (12 Entries, ★ 面接 is the Bridge Node) ---
+    {
+      id: 'kotoba:436d06b0-4092-813a-9041-dbe3b07f05a7',
+      label: '面接',
+      sublabel: 'mensetsu · N3',
+      group: 'kotoba',
+      topic: 'Mensetsu Prep',
+      notionUrl: 'https://app.notion.com/p/436d06b04092813a9041dbe3b07f05a7',
+      meta: {
+        hiragana: 'めんせつ',
+        romaji: 'mensetsu',
+        meaningId: 'Wawancara (kerja)',
+        jlpt: 'N3',
+        wordType: 'Kata Benda (名詞)',
+        categories: ['Mensetsu Prep', 'Past / Memory'],
+        connectionCount: 2,
+      },
+      summary: {
+        en: '★ Bridge Node · 面接 (めんせつ) — Job interview · Shared across 2 Nikki entries.',
+        id: '★ Bridge Node · 面接 (めんせつ) — Wawancara kerja · Dipakai di 2 entri Nikki sekaligus.',
+        jp: '★ ブリッジ語彙 · 面接（めんせつ）— 就職面接 · 2件の日記エントリを横断接続。',
+      },
+      x: 0.5,
+      y: 0.24,
+    },
+    {
+      id: 'kotoba:436d06b0-4092-813d-ae2e-cc7a12f75852',
+      label: '昨日',
+      sublabel: 'kinou · N5',
+      group: 'kotoba',
+      topic: 'Past / Memory',
+      notionUrl: 'https://app.notion.com/p/436d06b04092813dae2ecc7a12f75852',
+      meta: {
+        hiragana: 'きのう',
+        romaji: 'kinou',
+        meaningId: 'Kemarin',
+        jlpt: 'N5',
+        wordType: 'Kata Benda (名詞)',
+        categories: ['Past / Memory'],
+        connectionCount: 1,
+      },
+      summary: {
+        en: '昨日 (きのう) — Yesterday · JLPT N5 · Used in 1 Nikki entry.',
+        id: '昨日 (きのう) — Kemarin · JLPT N5 · Dipakai di 1 entri Nikki.',
+        jp: '昨日（きのう）— 昨日 · N5 · 日記1件で使用。',
+      },
+      x: 0.16,
+      y: 0.22,
+    },
+    {
+      id: 'kotoba:436d06b0-4092-81b8-9ed3-d6a489c30b42',
+      label: '金曜日',
+      sublabel: 'kinyoubi · N5',
+      group: 'kotoba',
+      topic: 'Past / Memory',
+      notionUrl: 'https://app.notion.com/p/436d06b0409281b89ed3d6a489c30b42',
+      meta: {
+        hiragana: 'きんようび',
+        romaji: 'kinyoubi',
+        meaningId: 'Hari Jumat',
+        jlpt: 'N5',
+        wordType: 'Kata Benda (名詞)',
+        categories: ['Past / Memory'],
+        connectionCount: 1,
+      },
+      summary: {
+        en: '金曜日 (きんようび) — Friday · JLPT N5 · Used in 1 Nikki entry.',
+        id: '金曜日 (きんようび) — Hari Jumat · JLPT N5 · Dipakai di 1 entri Nikki.',
+        jp: '金曜日（きんようび）— 金曜日 · N5 · 日記1件で使用。',
+      },
+      x: 0.13,
+      y: 0.41,
+    },
+    {
+      id: 'kotoba:436d06b0-4092-8147-8ced-dd41977d4cee',
+      label: '良い',
+      sublabel: 'yoi / ii · N5',
+      group: 'kotoba',
+      topic: 'Past / Memory',
+      notionUrl: 'https://app.notion.com/p/436d06b0409281478ceddd41977d4cee',
+      meta: {
+        hiragana: 'よい / いい',
+        romaji: 'yoi / ii',
+        meaningId: 'Baik; bagus',
+        jlpt: 'N5',
+        wordType: 'Kata Sifat (形容詞)',
+        categories: ['Past / Memory'],
+        connectionCount: 1,
+      },
+      summary: {
+        en: '良い (よい / いい) — Good · JLPT N5 · Used in 1 Nikki entry.',
+        id: '良い (よい / いい) — Baik; bagus · JLPT N5 · Dipakai di 1 entri Nikki.',
+        jp: '良い（よい／いい）— 良い · N5 · 日記1件で使用。',
+      },
+      x: 0.29,
+      y: 0.16,
+    },
+    {
+      id: 'kotoba:436d06b0-4092-8189-a452-d8b17a3c4b6f',
+      label: 'メールチェック',
+      sublabel: 'meeru chekku',
+      group: 'kotoba',
+      topic: 'Working',
+      notionUrl: 'https://app.notion.com/p/436d06b040928189a452d8b17a3c4b6f',
+      meta: {
+        hiragana: 'めーるちぇっく',
+        romaji: 'meeru chekku',
+        meaningId: 'Mengecek email',
+        jlpt: 'Tech / Katakana',
+        wordType: 'Katakana / IT',
+        categories: ['Mensetsu Prep', 'Working'],
+        connectionCount: 1,
+      },
+      summary: {
+        en: 'メールチェック — Checking email · Tech / Katakana · Used in 1 Nikki entry.',
+        id: 'メールチェック — Mengecek email · Katakana / IT · Dipakai di 1 entri Nikki.',
+        jp: 'メールチェック — メール確認 · カタカナ/IT · 日記1件で使用。',
+      },
+      x: 0.72,
+      y: 0.16,
+    },
+    {
+      id: 'kotoba:436d06b0-4092-8173-ad19-c89609f9a988',
+      label: '結果',
+      sublabel: 'kekka · N3',
+      group: 'kotoba',
+      topic: 'Mensetsu Prep',
+      notionUrl: 'https://app.notion.com/p/436d06b040928173ad19c89609f9a988',
+      meta: {
+        hiragana: 'けっか',
+        romaji: 'kekka',
+        meaningId: 'Hasil',
+        jlpt: 'N3',
+        wordType: 'Kata Benda (名詞)',
+        categories: ['Mensetsu Prep', 'Head Thoughts'],
+        connectionCount: 1,
+      },
+      summary: {
+        en: '結果 (けっか) — Result · JLPT N3 · Used in 1 Nikki entry.',
+        id: '結果 (けっか) — Hasil · JLPT N3 · Dipakai di 1 entri Nikki.',
+        jp: '結果（けっか）— 結果 · N3 · 日記1件で使用。',
+      },
+      x: 0.86,
+      y: 0.24,
+    },
+    {
+      id: 'kotoba:436d06b0-4092-8130-9f18-f88fceeda8e4',
+      label: '楽しみ',
+      sublabel: 'tanoshimi · N4',
+      group: 'kotoba',
+      topic: 'Head Thoughts',
+      notionUrl: 'https://app.notion.com/p/436d06b0409281309f18f88fceeda8e4',
+      meta: {
+        hiragana: 'たのしみ',
+        romaji: 'tanoshimi',
+        meaningId: 'Kesenangan; hal yang dinantikan',
+        jlpt: 'N4',
+        wordType: 'Kata Benda (名詞)',
+        categories: ['Head Thoughts', 'Mensetsu Prep'],
+        connectionCount: 1,
+      },
+      summary: {
+        en: '楽しみ (たのしみ) — Looking forward to · JLPT N4 · Used in 1 Nikki entry.',
+        id: '楽しみ (たのしみ) — Kesenangan; hal yang dinantikan · JLPT N4 · Dipakai di 1 entri Nikki.',
+        jp: '楽しみ（たのしみ）— 期待・楽しみ · N4 · 日記1件で使用。',
+      },
+      x: 0.89,
+      y: 0.42,
+    },
+    {
+      id: 'kotoba:436d06b0-4092-81a3-b6cd-c066b33ee3d6',
+      label: '心',
+      sublabel: 'kokoro · N4',
+      group: 'kotoba',
+      topic: 'Head Thoughts',
+      notionUrl: 'https://app.notion.com/p/436d06b0409281a3b6cdc066b33ee3d6',
+      meta: {
+        hiragana: 'こころ',
+        romaji: 'kokoro',
+        meaningId: 'Hati; perasaan',
+        jlpt: 'N4',
+        wordType: 'Kata Benda (名詞)',
+        categories: ['Head Thoughts'],
+        connectionCount: 1,
+      },
+      summary: {
+        en: '心 (こころ) — Heart; feeling · JLPT N4 · Used in 1 Nikki entry.',
+        id: '心 (こころ) — Hati; perasaan · JLPT N4 · Dipakai di 1 entri Nikki.',
+        jp: '心（こころ）— 心・気持ち · N4 · 日記1件で使用。',
+      },
+      x: 0.87,
+      y: 0.61,
+    },
+    {
+      id: 'kotoba:436d06b0-4092-81a6-b080-c873ae12e73c',
+      label: '不安',
+      sublabel: 'fuan · N3',
+      group: 'kotoba',
+      topic: 'Head Thoughts',
+      notionUrl: 'https://app.notion.com/p/436d06b0409281a6b080c873ae12e73c',
+      meta: {
+        hiragana: 'ふあん',
+        romaji: 'fuan',
+        meaningId: 'Cemas; gelisah; khawatir',
+        jlpt: 'N3',
+        wordType: 'Kata Sifat (形容詞)',
+        categories: ['Head Thoughts', 'Mensetsu Prep'],
+        connectionCount: 1,
+      },
+      summary: {
+        en: '不安 (ふあん) — Anxious; uneasy · JLPT N3 · Used in 1 Nikki entry.',
+        id: '不安 (ふあん) — Cemas; gelisah; khawatir · JLPT N3 · Dipakai di 1 entri Nikki.',
+        jp: '不安（ふあん）— 不安・心配 · N3 · 日記1件で使用。',
+      },
+      x: 0.77,
+      y: 0.77,
+    },
+    {
+      id: 'kotoba:436d06b0-4092-81bf-b8b1-ddbb8f1cac5f',
+      label: '気になる',
+      sublabel: 'ki ni naru · N3',
+      group: 'kotoba',
+      topic: 'Head Thoughts',
+      notionUrl: 'https://app.notion.com/p/436d06b0409281bfb8b1ddbb8f1cac5f',
+      meta: {
+        hiragana: 'きになる',
+        romaji: 'ki ni naru',
+        meaningId: 'Penasaran; kepikiran; mengganjal di hati',
+        jlpt: 'N3',
+        wordType: 'Frasa',
+        categories: ['Head Thoughts', 'Mensetsu Prep'],
+        connectionCount: 1,
+      },
+      summary: {
+        en: '気になる (きになる) — On one’s mind; curious · JLPT N3 · Used in 1 Nikki entry.',
+        id: '気になる (きになる) — Penasaran; kepikiran · JLPT N3 · Dipakai di 1 entri Nikki.',
+        jp: '気になる（きになる）— 気がかり・関心がある · N3 · 日記1件で使用。',
+      },
+      x: 0.62,
+      y: 0.83,
+    },
+    {
+      id: 'kotoba:436d06b0-4092-813a-aac3-fa73d6a01c1b',
+      label: '混ぜる',
+      sublabel: 'mazeru · N3',
+      group: 'kotoba',
+      topic: 'Head Thoughts',
+      notionUrl: 'https://app.notion.com/p/436d06b04092813aaac3fa73d6a01c1b',
+      meta: {
+        hiragana: 'まぜる',
+        romaji: 'mazeru',
+        meaningId: 'Mencampur (transitif; intransitif: 混ざる)',
+        jlpt: 'N3',
+        wordType: 'Kata Kerja (動詞)',
+        categories: ['Head Thoughts'],
+        connectionCount: 1,
+      },
+      summary: {
+        en: '混ぜる (まぜる) — To mix (transitive) · JLPT N3 · Used in 1 Nikki entry.',
+        id: '混ぜる (まぜる) — Mencampur (transitif) · JLPT N3 · Dipakai di 1 entri Nikki.',
+        jp: '混ぜる（まぜる）— 他動詞：混ぜる · N3 · 日記1件で使用。',
+      },
+      x: 0.56,
+      y: 0.69,
+    },
+    {
+      id: 'kotoba:436d06b0-4092-800e-89e9-f909d796d6f8',
+      label: '電車',
+      sublabel: 'densha · N5',
+      group: 'kotoba',
+      topic: 'Slice of Life',
+      notionUrl: 'https://app.notion.com/p/436d06b04092800e89e9f909d796d6f8',
+      meta: {
+        hiragana: 'でんしゃ',
+        romaji: 'densha',
+        meaningId: 'Kereta',
+        jlpt: 'N5',
+        wordType: 'Kata Benda (名詞)',
+        categories: ['Slice of Life'],
+        connectionCount: 1,
+      },
+      summary: {
+        en: '電車 (でんしゃ) — Train · JLPT N5 · Used in 1 Nikki entry.',
+        id: '電車 (でんしゃ) — Kereta · JLPT N5 · Dipakai di 1 entri Nikki.',
+        jp: '電車（でんしゃ）— 電車 · N5 · 日記1件で使用。',
+      },
+      x: 0.18,
+      y: 0.82,
+    },
+  ],
+  edges: [
+    // Hub -> Nikki
+    { source: 'hub-nikki-mainichi', target: 'nikki:436d06b0-4092-8049-968e-f3d5dc6dab7e', kind: 'hub-link' },
+    { source: 'hub-nikki-mainichi', target: 'nikki:436d06b0-4092-80f9-a636-de0c93e342dd', kind: 'hub-link' },
+    { source: 'hub-nikki-mainichi', target: 'nikki:436d06b0-4092-800a-85d9-c70a0be8b872', kind: 'hub-link' },
+    // Nikki 1 (昨日の金曜日の面接として) <-> Kotoba
+    { source: 'nikki:436d06b0-4092-8049-968e-f3d5dc6dab7e', target: 'kotoba:436d06b0-4092-813a-9041-dbe3b07f05a7', kind: 'nikki-kotoba' },
+    { source: 'nikki:436d06b0-4092-8049-968e-f3d5dc6dab7e', target: 'kotoba:436d06b0-4092-813d-ae2e-cc7a12f75852', kind: 'nikki-kotoba' },
+    { source: 'nikki:436d06b0-4092-8049-968e-f3d5dc6dab7e', target: 'kotoba:436d06b0-4092-81b8-9ed3-d6a489c30b42', kind: 'nikki-kotoba' },
+    { source: 'nikki:436d06b0-4092-8049-968e-f3d5dc6dab7e', target: 'kotoba:436d06b0-4092-8147-8ced-dd41977d4cee', kind: 'nikki-kotoba' },
+    // Nikki 2 (今日よくメールチェックした) <-> Kotoba (shares 面接!)
+    { source: 'nikki:436d06b0-4092-80f9-a636-de0c93e342dd', target: 'kotoba:436d06b0-4092-813a-9041-dbe3b07f05a7', kind: 'nikki-kotoba' },
+    { source: 'nikki:436d06b0-4092-80f9-a636-de0c93e342dd', target: 'kotoba:436d06b0-4092-8189-a452-d8b17a3c4b6f', kind: 'nikki-kotoba' },
+    { source: 'nikki:436d06b0-4092-80f9-a636-de0c93e342dd', target: 'kotoba:436d06b0-4092-8173-ad19-c89609f9a988', kind: 'nikki-kotoba' },
+    { source: 'nikki:436d06b0-4092-80f9-a636-de0c93e342dd', target: 'kotoba:436d06b0-4092-8130-9f18-f88fceeda8e4', kind: 'nikki-kotoba' },
+    { source: 'nikki:436d06b0-4092-80f9-a636-de0c93e342dd', target: 'kotoba:436d06b0-4092-81a3-b6cd-c066b33ee3d6', kind: 'nikki-kotoba' },
+    { source: 'nikki:436d06b0-4092-80f9-a636-de0c93e342dd', target: 'kotoba:436d06b0-4092-81a6-b080-c873ae12e73c', kind: 'nikki-kotoba' },
+    { source: 'nikki:436d06b0-4092-80f9-a636-de0c93e342dd', target: 'kotoba:436d06b0-4092-81bf-b8b1-ddbb8f1cac5f', kind: 'nikki-kotoba' },
+    { source: 'nikki:436d06b0-4092-80f9-a636-de0c93e342dd', target: 'kotoba:436d06b0-4092-813a-aac3-fa73d6a01c1b', kind: 'nikki-kotoba' },
+    // Nikki 3 (電車は全く嫌いです) <-> Kotoba
+    { source: 'nikki:436d06b0-4092-800a-85d9-c70a0be8b872', target: 'kotoba:436d06b0-4092-800e-89e9-f909d796d6f8', kind: 'nikki-kotoba' },
+  ],
+};
+```
+- **Alasan:** Memberikan bukti POC instan dengan data asli workspace kamu (termasuk bridge node `面接`), sekaligus memastikan halaman `/notes` tetap berfungsi mulus tanpa blank screen ketika API serverless tidak aktif saat local Vite dev.
+
+---
+
+### Langkah 4: Upgrade `NeuralKnowledgeGraph.tsx` dengan Live Notion Sync, Relasi Nikki ↔ Kotoba & Mode Embed
+
+- **File Terdampak:** [NeuralKnowledgeGraph.tsx](file:///c:/Users/rio.ramadhan/source/repos/RMDHN/src/components/NeuralKnowledgeGraph.tsx)
+- **Aksi:** Perbarui `NeuralKnowledgeGraph` agar:
+  1. Memungkinkan perpindahan dataset antara **`~日記毎日 Notion` (`Nikki ↔ Kotoba`)** dan **`Engineering Index` (`NT-01..04`)**.
+  2. Otomatis memanggil `/api/notion-graph` (membawa `x-graph-embed-token` jika di mode embed Notion), dengan fallback otomatis ke `NOTION_GRAPH_POC_SNAPSHOT`.
+  3. Menyoroti **Bridge Kotoba** (kata yang muncul di ≥2 Nikki seperti `面接`) dengan cincin ganda Amber-Emerald, memakai font fallback `"Noto Sans JP"` agar Kanji/Kana tajam di Canvas, dan menyediakan **Node Inspector** lengkap (Hiragana, Romaji, Arti, JLPT badge, daftar node terhubung yang bisa diklik langsung, serta tombol buka halaman Notion).
+- **Perubahan Kode Penuh:**
+
+```tsx
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  RefreshCw,
+  RotateCcw,
+  Sparkles,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import { Locale } from '../i18n/translations';
+import { KNOWLEDGE_GRAPH_POC } from '../data/optimizationData';
+import {
+  NOTION_GRAPH_POC_SNAPSHOT,
+  NotionGraphEdge,
+  NotionGraphNode,
+  NotionGraphPayload,
+} from '../data/notionGraphPoc';
+import { playHoverTick, playKeyClick } from '../utils/sound';
+
+interface NeuralKnowledgeGraphProps {
+  locale: Locale;
+  isDark: boolean;
+  soundEnabled: boolean;
+  selectedTopic: string;
+  onOpenNoteById: (noteId: string) => void;
+  embedMode?: boolean;
+  embedToken?: string;
+}
+
+type GraphDataset = 'notion' | 'engineering';
+
+interface UnifiedNode {
+  id: string;
+  label: string;
+  sublabel?: string;
+  group: 'hub' | 'nikki' | 'kotoba' | 'context' | 'core' | 'topic' | 'note' | 'skill';
+  topic: string;
+  noteId?: string;
+  notionUrl?: string;
+  meta?: NotionGraphNode['meta'];
+  summary: { en: string; id: string; jp: string };
+  x: number;
+  y: number;
+}
+
+interface UnifiedEdge {
+  source: string;
+  target: string;
+}
+
+interface SimNode extends UnifiedNode {
+  px: number;
+  py: number;
+  vx: number;
+  vy: number;
+  radius: number;
+}
+
+const COPY: Record<
+  Locale,
+  {
+    notionTab: string;
+    engTab: string;
+    liveBadge: string;
+    pocBadge: string;
+    hint: string;
+    reset: string;
+    refresh: string;
+    openNote: string;
+    openNotion: string;
+    connectedNodes: string;
+    legendHub: string;
+    legendNikki: string;
+    legendKotoba: string;
+    legendBridge: string;
+    allContexts: string;
+  }
+> = {
+  en: {
+    notionTab: '~日記毎日 · Nikki ↔ Kotoba',
+    engTab: 'Engineering Index',
+    liveBadge: 'LIVE NOTION SYNC',
+    pocBadge: 'NOTION POC SNAPSHOT',
+    hint: 'Drag nodes to explore · Hover to highlight links · Click any node to inspect backlinks',
+    reset: 'Reset',
+    refresh: 'Sync',
+    openNote: 'Open Note',
+    openNotion: 'Open in Notion',
+    connectedNodes: 'Linked Nodes',
+    legendHub: 'Hub',
+    legendNikki: 'Nikki Entry',
+    legendKotoba: 'Kotoba',
+    legendBridge: 'Bridge Kotoba (2+ Nikki)',
+    allContexts: 'All Contexts',
+  },
+  id: {
+    notionTab: '~日記毎日 · Nikki ↔ Kotoba',
+    engTab: 'Indeks Engineering',
+    liveBadge: 'SINKRON LIVE NOTION',
+    pocBadge: 'SNAPSHOT POC NOTION',
+    hint: 'Seret node untuk eksplorasi · Hover untuk sorot relasi · Klik node untuk cek backlink',
+    reset: 'Reset',
+    refresh: 'Sinkron',
+    openNote: 'Baca Catatan',
+    openNotion: 'Buka di Notion',
+    connectedNodes: 'Node Terhubung',
+    legendHub: 'Hub',
+    legendNikki: 'Entri Nikki',
+    legendKotoba: 'Kotoba',
+    legendBridge: 'Bridge Kotoba (2+ Nikki)',
+    allContexts: 'Semua Konteks',
+  },
+  jp: {
+    notionTab: '~日記毎日 · 日記 ↔ 語彙',
+    engTab: '技術ノート',
+    liveBadge: 'Notionライブ同期',
+    pocBadge: 'Notion POCスナップショット',
+    hint: 'ノードをドラッグして探索 · ホバーで関連表示 · クリックで詳細とバックリンク確認',
+    reset: 'リセット',
+    refresh: '再同期',
+    openNote: 'ノートを開く',
+    openNotion: 'Notionで開く',
+    connectedNodes: '接続ノード',
+    legendHub: 'ハブ',
+    legendNikki: '日記エントリ',
+    legendKotoba: '語彙 (Kotoba)',
+    legendBridge: 'ブリッジ語彙 (複数日記)',
+    allContexts: 'すべての文脈',
+  },
+};
+
+export function NeuralKnowledgeGraph({
+  locale,
+  isDark,
+  soundEnabled,
+  selectedTopic,
+  onOpenNoteById,
+  embedMode = false,
+  embedToken,
+}: NeuralKnowledgeGraphProps) {
+  const c = COPY[locale];
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const nodesRef = useRef<SimNode[]>([]);
+  const dragNodeRef = useRef<SimNode | null>(null);
+  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
+  const hoveredIdRef = useRef<string | null>(null);
+  const zoomRef = useRef(1);
+
+  const [dataset, setDataset] = useState<GraphDataset>('notion');
+  const [notionData, setNotionData] = useState<NotionGraphPayload>(NOTION_GRAPH_POC_SNAPSHOT);
+  const [syncing, setSyncing] = useState(false);
+  const [selectedContext, setSelectedContext] = useState<string>('all');
+  const [zoomLevel, setZoomLevel] = useState(1);
+  const [resetSeed, setResetSeed] = useState(0);
+
+  const fetchLiveNotionGraph = useCallback(async () => {
+    setSyncing(true);
+    try {
+      const headers: Record<string, string> = {};
+      if (embedToken) {
+        headers['x-graph-embed-token'] = embedToken;
+      }
+      const res = await fetch('/api/notion-graph', { headers });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const payload = (await res.json()) as NotionGraphPayload;
+      if (Array.isArray(payload.nodes) && payload.nodes.length > 0) {
+        setNotionData(payload);
+      }
+    } catch {
+      // Keep NOTION_GRAPH_POC_SNAPSHOT seamlessly when local Vite runs without Vercel API
+    } finally {
+      setSyncing(false);
+    }
+  }, [embedToken]);
+
+  useEffect(() => {
+    void fetchLiveNotionGraph();
+  }, [fetchLiveNotionGraph]);
+
+  const activeGraph = useMemo<{ nodes: UnifiedNode[]; edges: UnifiedEdge[] }>(() => {
+    if (dataset === 'notion') {
+      return {
+        nodes: notionData.nodes,
+        edges: notionData.edges.map((e: NotionGraphEdge) => ({
+          source: e.source,
+          target: e.target,
+        })),
+      };
+    }
+    return {
+      nodes: KNOWLEDGE_GRAPH_POC.nodes,
+      edges: KNOWLEDGE_GRAPH_POC.edges,
+    };
+  }, [dataset, notionData]);
+
+  const [activeNodeId, setActiveNodeId] = useState<string>(
+    NOTION_GRAPH_POC_SNAPSHOT.nodes[0].id
+  );
+
+  useEffect(() => {
+    const stillExists = activeGraph.nodes.some((n) => n.id === activeNodeId);
+    if (!stillExists && activeGraph.nodes[0]) {
+      setActiveNodeId(activeGraph.nodes[0].id);
+    }
+  }, [activeGraph.nodes, activeNodeId]);
+
+  const activeNode = useMemo(
+    () => activeGraph.nodes.find((n) => n.id === activeNodeId) ?? activeGraph.nodes[0],
+    [activeGraph.nodes, activeNodeId]
+  );
+
+  const visibleNodeIds = useMemo(() => {
+    if (dataset === 'notion') {
+      if (selectedContext === 'all') {
+        return new Set(activeGraph.nodes.map((n) => n.id));
+      }
+      const matched = new Set<string>(['hub-nikki-mainichi']);
+      for (const n of activeGraph.nodes) {
+        if (n.topic === selectedContext || n.meta?.categories?.includes(selectedContext)) {
+          matched.add(n.id);
+        }
+      }
+      // Keep directly connected neighbors visible for context clarity
+      for (const edge of activeGraph.edges) {
+        if (matched.has(edge.source) && edge.source !== 'hub-nikki-mainichi') {
+          matched.add(edge.target);
+        }
+        if (matched.has(edge.target) && edge.target !== 'hub-nikki-mainichi') {
+          matched.add(edge.source);
+        }
+      }
+      return matched;
+    }
+
+    if (selectedTopic === 'all') {
+      return new Set(activeGraph.nodes.map((n) => n.id));
+    }
+    return new Set(
+      activeGraph.nodes
+        .filter((n) => n.group === 'core' || n.topic === selectedTopic)
+        .map((n) => n.id)
+    );
+  }, [activeGraph, dataset, selectedContext, selectedTopic]);
+
+  const adjacencyMap = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const edge of activeGraph.edges) {
+      if (!map.has(edge.source)) map.set(edge.source, new Set());
+      if (!map.has(edge.target)) map.set(edge.target, new Set());
+      map.get(edge.source)!.add(edge.target);
+      map.get(edge.target)!.add(edge.source);
+    }
+    return map;
+  }, [activeGraph.edges]);
+
+  const connectedNeighbors = useMemo(() => {
+    if (!activeNode) return [];
+    const ids = adjacencyMap.get(activeNode.id);
+    if (!ids) return [];
+    return activeGraph.nodes.filter((n) => ids.has(n.id));
+  }, [activeGraph.nodes, activeNode, adjacencyMap]);
+
+  zoomRef.current = zoomLevel;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let width = Math.max(320, container.clientWidth);
+    let height = embedMode ? 460 : 420;
+
+    const initNodes = (w: number, h: number) => {
+      nodesRef.current = activeGraph.nodes.map((node) => {
+        const isBridge =
+          node.group === 'kotoba' && (node.meta?.connectionCount ?? 0) >= 2;
+        return {
+          ...node,
+          px: node.x * w,
+          py: node.y * h,
+          vx: 0,
+          vy: 0,
+          radius:
+            node.group === 'hub' || node.group === 'core'
+              ? 14
+              : node.group === 'nikki' || node.group === 'topic'
+              ? 10.5
+              : isBridge
+              ? 10
+              : node.group === 'note'
+              ? 8.5
+              : 7.5,
+        };
+      });
+    };
+
+    const resize = () => {
+      width = Math.max(320, container.clientWidth);
+      height = embedMode ? Math.max(380, Math.min(540, window.innerHeight - 200)) : width < 640 ? 350 : 430;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (nodesRef.current.length === 0) {
+        initNodes(width, height);
+      } else {
+        for (const n of nodesRef.current) {
+          n.px = Math.max(40, Math.min(width - 40, n.px));
+          n.py = Math.max(36, Math.min(height - 36, n.py));
+        }
+      }
+    };
+
+    initNodes(width, height);
+    resize();
+
+    let resizeRaf = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(resize);
+    });
+    observer.observe(container);
+
+    const toWorld = (clientX: number, clientY: number) => {
+      const rect = canvas.getBoundingClientRect();
+      const sx = clientX - rect.left;
+      const sy = clientY - rect.top;
+      const z = zoomRef.current;
+      return {
+        x: (sx - width / 2) / z + width / 2,
+        y: (sy - height / 2) / z + height / 2,
+      };
+    };
+
+    const findNodeAt = (wx: number, wy: number): SimNode | null => {
+      for (let i = nodesRef.current.length - 1; i >= 0; i--) {
+        const n = nodesRef.current[i];
+        if (!visibleNodeIds.has(n.id)) continue;
+        const dx = wx - n.px;
+        const dy = wy - n.py;
+        if (dx * dx + dy * dy <= (n.radius + 11) * (n.radius + 11)) {
+          return n;
+        }
+      }
+      return null;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      const pt = toWorld(e.clientX, e.clientY);
+      pointerDownPosRef.current = pt;
+      const hit = findNodeAt(pt.x, pt.y);
+      if (hit) {
+        dragNodeRef.current = hit;
+        setActiveNodeId(hit.id);
+        canvas.setPointerCapture(e.pointerId);
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const pt = toWorld(e.clientX, e.clientY);
+      if (dragNodeRef.current) {
+        dragNodeRef.current.px = Math.max(36, Math.min(width - 36, pt.x));
+        dragNodeRef.current.py = Math.max(36, Math.min(height - 36, pt.y));
+        dragNodeRef.current.vx = 0;
+        dragNodeRef.current.vy = 0;
+        canvas.style.cursor = 'grabbing';
+        return;
+      }
+
+      const hit = findNodeAt(pt.x, pt.y);
+      const nextId = hit ? hit.id : null;
+      if (nextId !== hoveredIdRef.current) {
+        hoveredIdRef.current = nextId;
+        if (hit) {
+          playHoverTick(soundEnabled);
+          setActiveNodeId(hit.id);
+        }
+      }
+      canvas.style.cursor = hit ? 'pointer' : 'default';
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      const pt = toWorld(e.clientX, e.clientY);
+      const down = pointerDownPosRef.current;
+      const dragged = dragNodeRef.current;
+
+      if (dragged && down) {
+        const dist = Math.hypot(pt.x - down.x, pt.y - down.y);
+        if (dist < 6 && dragged.noteId) {
+          playKeyClick(soundEnabled);
+          onOpenNoteById(dragged.noteId);
+        }
+      }
+
+      dragNodeRef.current = null;
+      pointerDownPosRef.current = null;
+      if (canvas.hasPointerCapture(e.pointerId)) {
+        canvas.releasePointerCapture(e.pointerId);
+      }
+    };
+
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerUp);
+
+    let rafId = 0;
+    let step = 0;
+
+    const tick = () => {
+      step += 1;
+      const nodes = nodesRef.current;
+      const byId = new Map(nodes.map((n) => [n.id, n]));
+
+      if (!reducedMotion) {
+        for (let i = 0; i < nodes.length; i++) {
+          const a = nodes[i];
+          if (dragNodeRef.current === a) continue;
+
+          const homeX = a.x * width;
+          const homeY = a.y * height;
+          a.vx += (homeX - a.px) * 0.012;
+          a.vy += (homeY - a.py) * 0.012;
+
+          for (let j = i + 1; j < nodes.length; j++) {
+            const b = nodes[j];
+            const dx = a.px - b.px;
+            const dy = a.py - b.py;
+            const distSq = dx * dx + dy * dy + 0.1;
+            const minDist = 76;
+            if (distSq < minDist * minDist) {
+              const dist = Math.sqrt(distSq);
+              const force = ((minDist - dist) / minDist) * 0.44;
+              const fx = (dx / dist) * force;
+              const fy = (dy / dist) * force;
+              if (dragNodeRef.current !== a) {
+                a.vx += fx;
+                a.vy += fy;
+              }
+              if (dragNodeRef.current !== b) {
+                b.vx -= fx;
+                b.vy -= fy;
+              }
+            }
+          }
+
+          a.vx += Math.sin(step * 0.016 + i * 1.6) * 0.014;
+          a.vy += Math.cos(step * 0.015 + i * 1.2) * 0.014;
+        }
+
+        for (const edge of activeGraph.edges) {
+          const s = byId.get(edge.source);
+          const t = byId.get(edge.target);
+          if (!s || !t) continue;
+          const dx = t.px - s.px;
+          const dy = t.py - s.py;
+          const dist = Math.hypot(dx, dy) || 1;
+          const targetLen =
+            s.group === 'hub' || t.group === 'hub' || s.group === 'core' || t.group === 'core'
+              ? 122
+              : 94;
+          const pull = (dist - targetLen) * 0.0055;
+          const fx = (dx / dist) * pull;
+          const fy = (dy / dist) * pull;
+          if (dragNodeRef.current !== s) {
+            s.vx += fx;
+            s.vy += fy;
+          }
+          if (dragNodeRef.current !== t) {
+            t.vx -= fx;
+            t.vy -= fy;
+          }
+        }
+
+        for (const n of nodes) {
+          if (dragNodeRef.current === n) continue;
+          n.vx *= 0.84;
+          n.vy *= 0.84;
+          n.px = Math.max(40, Math.min(width - 40, n.px + n.vx));
+          n.py = Math.max(32, Math.min(height - 34, n.py + n.vy));
+        }
+      }
+
+      ctx.clearRect(0, 0, width, height);
+      ctx.save();
+      const z = zoomRef.current;
+      ctx.translate(width / 2, height / 2);
+      ctx.scale(z, z);
+      ctx.translate(-width / 2, -height / 2);
+
+      const focusId = hoveredIdRef.current ?? activeNodeId;
+      const connectedToFocus = focusId ? adjacencyMap.get(focusId) : null;
+
+      // Draw Edges
+      for (const edge of activeGraph.edges) {
+        const s = byId.get(edge.source);
+        const t = byId.get(edge.target);
+        if (!s || !t) continue;
+
+        const bothVisible = visibleNodeIds.has(s.id) && visibleNodeIds.has(t.id);
+        const isHighlighted =
+          hoveredIdRef.current !== null &&
+          (edge.source === hoveredIdRef.current || edge.target === hoveredIdRef.current);
+
+        ctx.beginPath();
+        ctx.moveTo(s.px, s.py);
+        ctx.lineTo(t.px, t.py);
+        ctx.lineWidth = isHighlighted ? 1.85 : 1;
+        ctx.strokeStyle = !bothVisible
+          ? isDark
+            ? 'rgba(255,255,255,0.04)'
+            : 'rgba(20,20,19,0.05)'
+          : isHighlighted
+          ? isDark
+            ? 'rgba(52,245,181,0.82)'
+            : 'rgba(0,138,96,0.8)'
+          : isDark
+          ? 'rgba(244,241,234,0.16)'
+          : 'rgba(20,20,19,0.14)';
+        ctx.stroke();
+      }
+
+      // Draw Nodes & Labels (with Noto Sans JP fallback for Kanji/Kana)
+      for (const n of nodes) {
+        const visible = visibleNodeIds.has(n.id);
+        const isFocus =
+          hoveredIdRef.current === n.id ||
+          (hoveredIdRef.current !== null && connectedToFocus?.has(n.id));
+        const dimmed = !visible || (hoveredIdRef.current !== null && !isFocus);
+        const isBridge =
+          n.group === 'kotoba' && (n.meta?.connectionCount ?? 0) >= 2;
+
+        const fill =
+          n.group === 'hub' || n.group === 'core'
+            ? isDark
+              ? '#F4F1EA'
+              : '#141413'
+            : n.group === 'nikki' || n.group === 'note'
+            ? isDark
+              ? '#34F5B5'
+              : '#008A60'
+            : n.group === 'kotoba' || n.group === 'topic'
+            ? isDark
+              ? '#F47C3C'
+              : '#C9561E'
+            : isDark
+            ? '#38BDF8'
+            : '#0284C7';
+
+        ctx.globalAlpha = dimmed ? 0.22 : 1;
+
+        if (isBridge || n.id === activeNodeId || n.group === 'nikki') {
+          ctx.beginPath();
+          ctx.arc(n.px, n.py, n.radius + (isBridge ? 5.5 : 4), 0, Math.PI * 2);
+          ctx.strokeStyle = isBridge
+            ? isDark
+              ? 'rgba(52,245,181,0.75)'
+              : 'rgba(0,138,96,0.7)'
+            : n.group === 'nikki'
+            ? isDark
+              ? 'rgba(52,245,181,0.34)'
+              : 'rgba(0,138,96,0.32)'
+            : isDark
+            ? 'rgba(244,124,60,0.45)'
+            : 'rgba(201,86,30,0.4)';
+          ctx.lineWidth = isBridge ? 1.6 : 1.2;
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(n.px, n.py, n.radius, 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+
+        ctx.font = `${n.group === 'hub' || n.group === 'nikki' || isBridge ? '600' : '500'} 11px "JetBrains Mono", "Noto Sans JP", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = isDark ? '#EAE6DD' : '#141413';
+        ctx.fillText(n.label, n.px, n.py + n.radius + 7);
+      }
+
+      ctx.globalAlpha = 1;
+      ctx.restore();
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      cancelAnimationFrame(resizeRaf);
+      observer.disconnect();
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerUp);
+    };
+  }, [activeGraph, activeNodeId, adjacencyMap, embedMode, isDark, onOpenNoteById, resetSeed, soundEnabled, visibleNodeIds]);
+
+  return (
+    <div className="space-y-4">
+      {/* Top Dataset Switcher + Sync Status + Zoom Controls */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {!embedMode && (
+              <div className="inline-flex gap-1 rounded-lg bg-[#E5E0D5]/85 p-0.5 dark:bg-[#0D1015]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playHoverTick(soundEnabled);
+                    setDataset('notion');
+                  }}
+                  className={`press-scale rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold cursor-pointer ${
+                    dataset === 'notion'
+                      ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                      : 'text-[#52504A] dark:text-[#9A9891]'
+                  }`}
+                >
+                  {c.notionTab}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playHoverTick(soundEnabled);
+                    setDataset('engineering');
+                  }}
+                  className={`press-scale rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold cursor-pointer ${
+                    dataset === 'engineering'
+                      ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                      : 'text-[#52504A] dark:text-[#9A9891]'
+                  }`}
+                >
+                  {c.engTab}
+                </button>
+              </div>
+            )}
+
+            {dataset === 'notion' && (
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-[#008A60] dark:text-[#34F5B5]">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    notionData.source === 'notion-live'
+                      ? 'bg-[#008A60] dark:bg-[#34F5B5]'
+                      : 'bg-[#C9561E] dark:bg-[#F47C3C]'
+                  }`}
+                />
+                {notionData.source === 'notion-live' ? c.liveBadge : c.pocBadge}
+                <span className="tabular-nums text-[#76736B] dark:text-[#848179]">
+                  · {notionData.stats.nikkiCount} Nikki / {notionData.stats.kotobaCount} Kotoba
+                </span>
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-[#52504A] dark:text-[#9A9891]">{c.hint}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {dataset === 'notion' && (
+            <button
+              type="button"
+              disabled={syncing}
+              onClick={() => {
+                playKeyClick(soundEnabled);
+                void fetchLiveNotionGraph();
+              }}
+              className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-lg border border-[#141413]/14 px-2.5 py-1.5 font-mono text-[11px] font-medium text-[#141413] hover:border-[#008A60] disabled:opacity-50 dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] cursor-pointer"
+            >
+              <RefreshCw className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`} strokeWidth={1.75} />
+              <span>{c.refresh}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              playHoverTick(soundEnabled);
+              setZoomLevel((z) => Math.min(1.4, Number((z + 0.15).toFixed(2))));
+            }}
+            aria-label="Zoom in knowledge graph"
+            className="press-scale subtle-neon-ring inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#141413]/14 text-[#141413] hover:border-[#008A60] dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] cursor-pointer"
+          >
+            <ZoomIn className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playHoverTick(soundEnabled);
+              setZoomLevel((z) => Math.max(0.75, Number((z - 0.15).toFixed(2))));
+            }}
+            aria-label="Zoom out knowledge graph"
+            className="press-scale subtle-neon-ring inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#141413]/14 text-[#141413] hover:border-[#008A60] dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] cursor-pointer"
+          >
+            <ZoomOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playKeyClick(soundEnabled);
+              setZoomLevel(1);
+              setResetSeed((s) => s + 1);
+            }}
+            className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-lg border border-[#141413]/14 px-2.5 py-1.5 font-mono text-[11px] font-medium text-[#141413] hover:border-[#008A60] dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] cursor-pointer"
+          >
+            <RotateCcw className="h-3 w-3" strokeWidth={1.75} />
+            <span>{c.reset}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Context Filter Pills (Notion Mode) */}
+      {dataset === 'notion' && notionData.categories.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {['all', ...notionData.categories].map((ctxName) => {
+            const active = selectedContext === ctxName;
+            return (
+              <button
+                key={ctxName}
+                type="button"
+                onClick={() => {
+                  playHoverTick(soundEnabled);
+                  setSelectedContext(ctxName);
+                }}
+                className={`press-scale rounded-lg px-2.5 py-1 font-mono text-[11px] font-medium whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                    : 'border border-[#141413]/12 text-[#52504A] hover:text-[#141413] dark:border-white/12 dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                }`}
+              >
+                {ctxName === 'all' ? c.allContexts : ctxName}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Interactive 2D Force Graph Viewport */}
+      <div
+        ref={containerRef}
+        className="lcd-grid-bg relative overflow-hidden rounded-[20px] border border-[#141413]/12 bg-[#ECE7DC]/70 dark:border-white/10 dark:bg-[#0A0D12]/90"
+      >
+        <canvas
+          ref={canvasRef}
+          aria-label="Interactive 2D Notion Neural Knowledge Graph"
+          className="block w-full touch-none"
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#141413]/10 bg-[#FAF8F3]/80 px-4 py-2.5 font-mono text-[10.5px] text-[#52504A] dark:border-white/10 dark:bg-[#0D1015]/85 dark:text-[#9A9891]">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#141413] dark:bg-[#F4F1EA]" />
+              {c.legendHub}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#008A60] dark:bg-[#34F5B5]" />
+              {c.legendNikki}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-[#C9561E] dark:bg-[#F47C3C]" />
+              {c.legendKotoba}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full border border-[#008A60] bg-[#C9561E] dark:border-[#34F5B5] dark:bg-[#F47C3C]" />
+              {c.legendBridge}
+            </span>
+          </div>
+          <span className="tabular-nums">Zoom {Math.round(zoomLevel * 100)}%</span>
+        </div>
+      </div>
+
+      {/* Selected Node Inspector + Direct Backlink Chips */}
+      {activeNode && (
+        <div className="flex flex-col justify-between gap-4 rounded-[18px] border border-[#141413]/10 bg-[#FAF8F3]/75 p-4 sm:flex-row sm:items-start dark:border-white/10 dark:bg-[#0D1015]/85">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+              <span className="font-semibold text-[#008A60] dark:text-[#34F5B5]">
+                {activeNode.label}
+              </span>
+              {activeNode.meta?.hiragana && (
+                <span className="text-[#52504A] dark:text-[#B9B5AA]">
+                  ({activeNode.meta.hiragana} · {activeNode.meta.romaji})
+                </span>
+              )}
+              {activeNode.meta?.jlpt && (
+                <span className="rounded bg-[#C9561E]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#C9561E] dark:bg-[#F47C3C]/18 dark:text-[#F47C3C]">
+                  {activeNode.meta.jlpt}
+                </span>
+              )}
+              {activeNode.group === 'kotoba' && (activeNode.meta?.connectionCount ?? 0) >= 2 && (
+                <span className="inline-flex items-center gap-1 rounded bg-[#008A60]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#008A60] dark:bg-[#34F5B5]/15 dark:text-[#34F5B5]">
+                  <Sparkles className="h-3 w-3" strokeWidth={1.75} />
+                  Bridge
+                </span>
+              )}
+            </div>
+
+            <p className="text-xs leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+              {activeNode.summary[locale]}
+            </p>
+
+            {connectedNeighbors.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#76736B] dark:text-[#848179]">
+                  {c.connectedNodes}:
+                </span>
+                {connectedNeighbors.map((neighbor) => (
+                  <button
+                    key={neighbor.id}
+                    type="button"
+                    onClick={() => {
+                      playHoverTick(soundEnabled);
+                      setActiveNodeId(neighbor.id);
+                    }}
+                    className="press-scale rounded-md border border-[#141413]/12 px-2 py-0.5 font-mono text-[10.5px] text-[#141413] hover:border-[#008A60] dark:border-white/12 dark:text-[#EAE6DD] dark:hover:border-[#34F5B5] cursor-pointer"
+                  >
+                    {neighbor.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2 self-start">
+            {activeNode.noteId && (
+              <button
+                type="button"
+                onClick={() => {
+                  playKeyClick(soundEnabled);
+                  onOpenNoteById(activeNode.noteId!);
+                }}
+                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl bg-[#141413] px-3.5 py-2 text-xs font-semibold text-[#F4F1EA] hover:bg-[#232321] dark:bg-[#34F5B5] dark:text-[#08090B] whitespace-nowrap cursor-pointer"
+              >
+                <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>{c.openNote}</span>
+              </button>
+            )}
+
+            {activeNode.notionUrl && (
+              <a
+                href={activeNode.notionUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => playHoverTick(soundEnabled)}
+                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl border border-[#141413]/16 px-3.5 py-2 text-xs font-semibold text-[#141413] hover:border-[#008A60] hover:text-[#008A60] dark:border-white/16 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] dark:hover:text-[#34F5B5] whitespace-nowrap"
+              >
+                <span>{c.openNotion}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+```
+- **Alasan:** Mempertahankan estetika dan performa Canvas 2D RMDHN sambil mengaktifkan sinkronisasi live Notion, interaksi klik backlink antar node (`Nikki` ↔ `Kotoba`), dan pembedaan visual untuk bridge node (`面接`).
+
+---
+
+### Langkah 5: Tambahkan Mode `?embed=notion` pada `App.tsx` dan Sambungkan ke `NotesPage.tsx`
+
+- **File Terdampak:** [App.tsx](file:///c:/Users/rio.ramadhan/source/repos/RMDHN/src/App.tsx) dan [NotesPage.tsx](file:///c:/Users/rio.ramadhan/source/repos/RMDHN/src/components/NotesPage.tsx)
+- **Aksi:** Deteksi query string `?embed=notion` (beserta opsional `&theme=dark|light` dan `&token=...`) di `App.tsx`. Saat dibuka di dalam blok `/embed` Notion, skip onboarding CRT 3D, navbar, dan footer, lalu render **hanya `NeuralKnowledgeGraph`** secara bersih dalam container `overscroll-contain` yang sesuai tema Notion.
+- **Perubahan Kode Penuh (Diff Jelas):**
+
+#### 5.1 Tambahkan helper embed di `src/App.tsx` (tepat di bawah `getInitialViewMode()` dan render early-return khusus embed)
+```tsx
+// Tambahkan setelah getInitialViewMode() di src/App.tsx:
+function resolveEmbedConfig(): {
+  isNotionEmbed: boolean;
+  embedTheme: 'dark' | 'light' | null;
+  embedToken: string;
+} {
+  if (typeof window === 'undefined') {
+    return { isNotionEmbed: false, embedTheme: null, embedToken: '' };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const isNotionEmbed = params.get('embed') === 'notion';
+  const themeParam = params.get('theme');
+  const embedTheme = themeParam === 'dark' || themeParam === 'light' ? themeParam : null;
+  const embedToken = params.get('token') ?? '';
+  return { isNotionEmbed, embedTheme, embedToken };
+}
+```
+
+```tsx
+// Di dalam export default function App():
+const embedConfig = useMemo(() => resolveEmbedConfig(), []);
+
+// Ubah inisialisasi state isDark & showOnboarding:
+const [isDark, setIsDark] = useState(embedConfig.embedTheme === 'dark');
+const [showOnboarding, setShowOnboarding] = useState<boolean>(
+  !embedConfig.isNotionEmbed && initialMode === 'console' && initialLocation.route === 'overview'
+);
+
+// Tambahkan early return sebelum `return (<> ... </>)` utama di src/App.tsx:
+if (embedConfig.isNotionEmbed && activeRoute === 'notes') {
+  return (
+    <div className="min-h-screen overscroll-contain bg-[#F4F1EA] p-4 text-[#141413] dark:bg-[#08090B] dark:text-[#F4F1EA]">
+      <div className="frosted-panel mx-auto max-w-[1100px] rounded-[24px] p-4 sm:p-5">
+        <div className="mb-3 flex items-center justify-between border-b border-[#141413]/10 pb-3 dark:border-white/10">
+          <div className="font-mono text-xs font-semibold text-[#008A60] dark:text-[#34F5B5]">
+            RMDHN · ~日記毎日 Neural Knowledge Graph
+          </div>
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-lg border border-[#141413]/14 px-2.5 py-1 font-mono text-[11px] dark:border-white/14 cursor-pointer"
+          >
+            {isDark ? <Sun className="h-3.5 w-3.5 text-[#F47C3C]" /> : <Moon className="h-3.5 w-3.5 text-[#008A60]" />}
+            <span>{isDark ? 'Light' : 'Dark'}</span>
+          </button>
+        </div>
+
+        <NeuralKnowledgeGraph
+          locale={locale}
+          isDark={isDark}
+          soundEnabled={false}
+          selectedTopic="all"
+          onOpenNoteById={() => {}}
+          embedMode
+          embedToken={embedConfig.embedToken}
+        />
+      </div>
+    </div>
+  );
+}
+```
+*(Jangan lupa menambahkan `import { NeuralKnowledgeGraph } from './components/NeuralKnowledgeGraph';` di bagian atas `src/App.tsx`.)*
+
+- **Alasan:** Notion iframe memiliki ruang viewport terbatas dan tidak cocok menampilkan navigasi penuh atau animasi CRT 3D. Shell embed khusus menjaga performa ringan, responsif terhadap tema Dark/Light Notion, dan meneruskan `embedToken` ke API serverless.
+
+---
+
+### Langkah 6: Sematkan (Embed) di Halaman Notion `~日記毎日 Hub`
+
+- **Target Halaman Notion:** `https://app.notion.com/p/rmdhn-learnings/Hub-436d06b0409281898db2fd9489475f01`
+- **Aksi:** Setelah langkah 1–5 di-deploy ke Vercel (`rmdhn.vercel.app`) dan Environment Variables sudah terisi:
+  1. Buka halaman `~日記毎日 Hub` di Notion.
+  2. Tepat di bawah callout `🎙️ ~nikki mainichi~ (日記毎日)` (atau di atas section `⚡Quick Bikin Catatan langsung`), ketik `/embed`.
+  3. Tempel URL berikut:
+     - **Untuk tampilan semua entri (termasuk Draft):**
+       `https://rmdhn.vercel.app/notes?embed=notion&theme=dark&token=<ISI_GRAPH_EMBED_TOKEN_KAMU>`
+     - **Atau hanya entri `Publish to Web`:**
+       `https://rmdhn.vercel.app/notes?embed=notion&theme=dark`
+  4. Klik **Embed link**, lalu tarik (*resize*) tinggi blok embed sekitar `580px–640px` agar Canvas + Inspector tampil tanpa scrollbar ganda.
+- **Alasan:** Kamu bisa langsung melihat dan mengeksplorasi relasi `Kotoba & Context DB` ↔ `Nikki Mainichi DB` secara interaktif di dalam dashboard Notion kamu sendiri, sembari versi publiknya tampil rapi di `https://rmdhn.vercel.app/notes`.
+
+---
+
+### Ringkasan Urutan Eksekusi Kamu
+1. Buat Notion Internal Integration (`ntn_...`) dan **Connect** ke halaman `~日記毎日 Hub`.
+2. Isi 4 Environment Variables di Vercel (`NOTION_TOKEN`, `NOTION_NIKKI_DB_ID`, `NOTION_KOTOBA_DB_ID`, `GRAPH_EMBED_TOKEN`).
+3. Terapkan kode Langkah 1–5 lalu deploy ke Vercel.
+4. Sematkan URL `/notes?embed=notion&theme=dark&token=...` via `/embed` di `~日記毎日 Hub` (atau kabari saya setelah token & deploy aktif jika kamu ingin saya menyematkan blok embed-nya ke halaman Hub lewat Notion MCP).

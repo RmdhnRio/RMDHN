@@ -23,6 +23,7 @@ import { ScrollReveal } from './components/ScrollReveal';
 import { ProjectsPage } from './components/ProjectsPage';
 import { SocialPage } from './components/SocialPage';
 import { NotesPage } from './components/NotesPage';
+import { NeuralKnowledgeGraph } from './components/NeuralKnowledgeGraph';
 import { AboutMePage } from './components/AboutMePage';
 import { DigitalMeishiCard } from './components/DigitalMeishiCard';
 import { BriefModeOverview } from './components/BriefModeOverview';
@@ -88,19 +89,45 @@ function getInitialViewMode(): ViewMode {
   return isMobile || reducedMotion ? 'brief' : 'console';
 }
 
+function resolveEmbedConfig(): {
+  isNotionEmbed: boolean;
+  embedTheme: 'dark' | 'light' | null;
+  embedToken: string;
+} {
+  if (typeof window === 'undefined') {
+    return { isNotionEmbed: false, embedTheme: null, embedToken: '' };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const isNotionEmbed = params.get('embed') === 'notion';
+  const themeParam = params.get('theme');
+  const embedTheme = themeParam === 'dark' || themeParam === 'light' ? themeParam : null;
+  const embedToken = params.get('token') ?? '';
+
+  // Remove token from browser URL immediately so it stays in memory only
+  if (isNotionEmbed && embedToken) {
+    params.delete('token');
+    const cleanQuery = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
+    window.history.replaceState(null, '', cleanUrl);
+  }
+
+  return { isNotionEmbed, embedTheme, embedToken };
+}
+
 export default function App() {
   const initialLocation = useMemo(() => resolveRouteFromLocation(), []);
   const initialMode = useMemo(() => getInitialViewMode(), []);
+  const embedConfig = useMemo(() => resolveEmbedConfig(), []);
 
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(embedConfig.embedTheme === 'dark');
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [locale, setLocale] = useState<Locale>('en');
   const [activeRoute, setActiveRoute] = useState<SeoRouteId>(initialLocation.route);
   const [attemptedPath, setAttemptedPath] = useState<string>(initialLocation.rawPath);
   const [viewMode, setViewMode] = useState<ViewMode>(initialMode);
-  // Desktop Console Mode opens CRT boot on root Overview; Mobile Brief Mode & deep-linked routes skip boot for 60s scan
+  // Desktop Console Mode opens CRT boot on root Overview; Mobile Brief Mode, Notion embed & deep-linked routes skip boot
   const [showOnboarding, setShowOnboarding] = useState<boolean>(
-    initialMode === 'console' && initialLocation.route === 'overview'
+    !embedConfig.isNotionEmbed && initialMode === 'console' && initialLocation.route === 'overview'
   );
   const [onboardingExiting, setOnboardingExiting] = useState(false);
   const [inquiryModalOpen, setInquiryModalOpen] = useState(false);
@@ -390,6 +417,42 @@ export default function App() {
   };
 
   const isRecessedUnderOnboarding = showOnboarding && !onboardingExiting;
+
+  if (embedConfig.isNotionEmbed && activeRoute === 'notes') {
+    return (
+      <div className="min-h-screen overscroll-contain bg-[#F4F1EA] p-4 text-[#141413] dark:bg-[#08090B] dark:text-[#F4F1EA]">
+        <div className="frosted-panel mx-auto max-w-[1100px] rounded-[24px] p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between border-b border-[#141413]/10 pb-3 dark:border-white/10">
+            <div className="font-mono text-xs font-semibold text-[#008A60] dark:text-[#34F5B5]">
+              RMDHN · ~日記毎日 Neural Knowledge Graph
+            </div>
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-lg border border-[#141413]/14 px-2.5 py-1 font-mono text-[11px] dark:border-white/14 cursor-pointer"
+            >
+              {isDark ? (
+                <Sun className="h-3.5 w-3.5 text-[#F47C3C]" strokeWidth={1.75} />
+              ) : (
+                <Moon className="h-3.5 w-3.5 text-[#008A60]" strokeWidth={1.75} />
+              )}
+              <span>{isDark ? 'Light' : 'Dark'}</span>
+            </button>
+          </div>
+
+          <NeuralKnowledgeGraph
+            locale={locale}
+            isDark={isDark}
+            soundEnabled={false}
+            selectedTopic="all"
+            onOpenNoteById={() => {}}
+            embedMode
+            embedToken={embedConfig.embedToken}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
