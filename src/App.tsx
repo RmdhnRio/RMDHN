@@ -101,15 +101,18 @@ function resolveEmbedConfig(): {
   const isNotionEmbed = params.get('embed') === 'notion';
   const themeParam = params.get('theme');
   const embedTheme = themeParam === 'dark' || themeParam === 'light' ? themeParam : null;
-  const embedToken = params.get('token') ?? '';
+  const rawToken = params.get('token') ?? '';
 
-  // Remove token from browser URL immediately so it stays in memory only
-  if (isNotionEmbed && embedToken) {
+  // Always remove any token parameter from browser URL immediately so it never persists in history or Referer headers
+  if (params.has('token')) {
     params.delete('token');
     const cleanQuery = params.toString();
     const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ''}${window.location.hash}`;
     window.history.replaceState(null, '', cleanUrl);
   }
+
+  const embedToken =
+    isNotionEmbed && rawToken.length > 0 && rawToken.length <= 256 ? rawToken : '';
 
   return { isNotionEmbed, embedTheme, embedToken };
 }

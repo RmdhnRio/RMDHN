@@ -103,6 +103,7 @@ export interface NotionApiGraphEdge {
 export interface NotionGraphApiResult {
   status: number;
   cacheControl: string;
+  retryAfter?: number;
   body: Record<string, unknown>;
 }
 
@@ -277,6 +278,55 @@ async function queryAllPages(
   );
 }
 
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const MAX_REQUESTS_PER_WINDOW = 30;
+const MAX_FORCE_REFRESH_PER_WINDOW = 4;
+const PUBLIC_CACHE_TTL_MS = 15_000;
+const MAX_EMBED_TOKEN_LENGTH = 256;
+const MIN_EMBED_SECRET_LENGTH = 16;
+
+interface RateLimitBucket {
+  count: number;
+  refreshCount: number;
+  resetAt: number;
+}
+
+const rateLimitStore = new Map<string, RateLimitBucket>();
+let cachedPublicResult: { expiresAt: number; result: NotionGraphApiResult } | null = null;
+let inflightPublicPromise: Promise<NotionGraphApiResult> | null = null;
+
+function checkRateLimit(
+  clientKey: string,
+  forceRefresh: boolean
+): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  // Prune stale buckets periodically to prevent unbounded memory growth
+  if (rateLimitStore.size > 500) {
+    for (const [key, bucket] of rateLimitStore.entries()) {
+      if (bucket.resetAt <= now) rateLimitStore.delete(key);
+    }
+  }
+
+  const normalizedKey = clientKey.slice(0, 64) || 'anonymous';
+  let bucket = rateLimitStore.get(normalizedKey);
+  if (!bucket || bucket.resetAt <= now) {
+    bucket = { count: 0, refreshCount: 0, resetAt: now + RATE_LIMIT_WINDOW_MS };
+    rateLimitStore.set(normalizedKey, bucket);
+  }
+
+  const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+  if (bucket.count >= MAX_REQUESTS_PER_WINDOW) {
+    return { allowed: false, retryAfterSec };
+  }
+  if (forceRefresh && bucket.refreshCount >= MAX_FORCE_REFRESH_PER_WINDOW) {
+    return { allowed: false, retryAfterSec };
+  }
+
+  bucket.count += 1;
+  if (forceRefresh) bucket.refreshCount += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
 function radialPosition(
   index: number,
   total: number,
@@ -293,8 +343,22 @@ function radialPosition(
 
 export async function buildNotionGraphResponse(
   providedEmbedToken: string,
-  options?: { forceRefresh?: boolean }
+  options?: { forceRefresh?: boolean; clientIp?: string }
 ): Promise<NotionGraphApiResult> {
+  const forceRefresh = Boolean(options?.forceRefresh);
+  const limit = checkRateLimit(options?.clientIp ?? 'anonymous', forceRefresh);
+  if (!limit.allowed) {
+    return {
+      status: 429,
+      cacheControl: 'no-store',
+      retryAfter: limit.retryAfterSec,
+      body: {
+        error: 'Too many sync requests. Please wait a moment and try again.',
+        reason: 'rate_limited',
+      },
+    };
+  }
+
   const notionToken = process.env.NOTION_TOKEN?.trim();
   const hubPageId = (process.env.NOTION_HUB_PAGE_ID || DEFAULT_HUB_PAGE_ID).trim();
   const nikkiDbId = (process.env.NOTION_NIKKI_DB_ID || DEFAULT_NIKKI_DB_ID).trim();
@@ -327,18 +391,35 @@ export async function buildNotionGraphResponse(
     };
   }
 
+  const sanitizedProvidedToken =
+    providedEmbedToken.length <= MAX_EMBED_TOKEN_LENGTH ? providedEmbedToken.trim() : '';
+
   const isAuthenticatedEmbed = Boolean(
-    embedSecret && providedEmbedToken && timingSafeMatch(providedEmbedToken, embedSecret)
+    embedSecret &&
+      embedSecret.length >= MIN_EMBED_SECRET_LENGTH &&
+      sanitizedProvidedToken &&
+      timingSafeMatch(sanitizedProvidedToken, embedSecret)
   );
 
-  const nikkiFilter = isAuthenticatedEmbed
-    ? undefined
-    : {
-        property: 'Publish to Web',
-        checkbox: { equals: true },
-      };
+  // Serve short-lived cached public graph to absorb traffic bursts and protect Notion API rate limits
+  if (!isAuthenticatedEmbed && !forceRefresh) {
+    if (cachedPublicResult && cachedPublicResult.expiresAt > Date.now()) {
+      return cachedPublicResult.result;
+    }
+    if (inflightPublicPromise) {
+      return await inflightPublicPromise;
+    }
+  }
 
-  try {
+  const executeFetch = async (): Promise<NotionGraphApiResult> => {
+    const nikkiFilter = isAuthenticatedEmbed
+      ? undefined
+      : {
+          property: 'Publish to Web',
+          checkbox: { equals: true },
+        };
+
+    try {
     const queryNikki = async (): Promise<NotionPage[]> => {
       try {
         return await queryAllPages(nikkiDbId, nikkiDsId, notionToken, nikkiFilter);
@@ -639,50 +720,72 @@ export async function buildNotionGraphResponse(
       new Set(nodes.flatMap((n) => n.meta?.categories ?? []).filter(Boolean))
     );
 
-    return {
-      status: 200,
-      cacheControl:
-        isAuthenticatedEmbed || options?.forceRefresh
-          ? 'private, no-store'
-          : 'public, s-maxage=15, stale-while-revalidate=60',
-      body: {
-        source: 'notion-live',
-        scope: isAuthenticatedEmbed ? 'private-embed' : 'public',
-        syncedAt: new Date().toISOString(),
-        stats: {
-          nikkiCount: nikkiPages.length,
-          kotobaCount: visibleKotobaPages.length,
-          bunpouCount: visibleBunpouPages.length,
-          edgeCount: edges.length,
+      const result: NotionGraphApiResult = {
+        status: 200,
+        cacheControl:
+          isAuthenticatedEmbed || forceRefresh
+            ? 'private, no-store'
+            : 'public, s-maxage=15, stale-while-revalidate=60',
+        body: {
+          source: 'notion-live',
+          scope: isAuthenticatedEmbed ? 'private-embed' : 'public',
+          syncedAt: new Date().toISOString(),
+          stats: {
+            nikkiCount: nikkiPages.length,
+            kotobaCount: visibleKotobaPages.length,
+            bunpouCount: visibleBunpouPages.length,
+            edgeCount: edges.length,
+          },
+          categories,
+          nodes,
+          edges,
         },
-        categories,
-        nodes,
-        edges,
-      },
-    };
-  } catch (err) {
-    if (err instanceof NotionUpstreamError) {
-      console.error(`[notion-graph] Notion upstream error: ${err.status} (${err.code})`);
+      };
+
+      if (!isAuthenticatedEmbed) {
+        cachedPublicResult = {
+          expiresAt: Date.now() + PUBLIC_CACHE_TTL_MS,
+          result,
+        };
+      }
+
+      return result;
+    } catch (err) {
+      if (err instanceof NotionUpstreamError) {
+        console.error(`[notion-graph] Notion upstream error: ${err.status} (${err.code})`);
+        return {
+          status: 502,
+          cacheControl: 'no-store',
+          body: {
+            error: 'Unable to sync Notion databases at this time.',
+            reason: err.code,
+            upstreamStatus: err.status,
+          },
+        };
+      }
+      console.error('[notion-graph] Sync error:', err instanceof Error ? err.message : 'Unknown');
       return {
         status: 502,
         cacheControl: 'no-store',
         body: {
           error: 'Unable to sync Notion databases at this time.',
-          reason: err.code,
-          upstreamStatus: err.status,
+          reason: 'network_error',
         },
       };
     }
-    console.error('[notion-graph] Sync error:', err instanceof Error ? err.message : 'Unknown');
-    return {
-      status: 502,
-      cacheControl: 'no-store',
-      body: {
-        error: 'Unable to sync Notion databases at this time.',
-        reason: 'network_error',
-      },
-    };
+  };
+
+  if (!isAuthenticatedEmbed) {
+    const promise = executeFetch().finally(() => {
+      if (inflightPublicPromise === promise) {
+        inflightPublicPromise = null;
+      }
+    });
+    inflightPublicPromise = promise;
+    return await promise;
   }
+
+  return await executeFetch();
 }
 
 /**
@@ -692,13 +795,26 @@ export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const providedToken = request.headers.get('x-graph-embed-token') ?? '';
   const forceRefresh = url.searchParams.get('refresh') === '1';
-  const result = await buildNotionGraphResponse(providedToken, { forceRefresh });
+  const forwardedFor = request.headers.get('x-forwarded-for') ?? '';
+  const clientIp =
+    request.headers.get('x-real-ip') ||
+    forwardedFor.split(',')[0]?.trim() ||
+    'vercel-client';
+
+  const result = await buildNotionGraphResponse(providedToken, { forceRefresh, clientIp });
+
+  const headers: Record<string, string> = {
+    'Cache-Control': result.cacheControl,
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none';",
+  };
+  if (result.retryAfter) {
+    headers['Retry-After'] = String(result.retryAfter);
+  }
 
   return Response.json(result.body, {
     status: result.status,
-    headers: {
-      'Cache-Control': result.cacheControl,
-      'X-Content-Type-Options': 'nosniff',
-    },
+    headers,
   });
 }

@@ -1395,11 +1395,31 @@ export interface ProjectEmailPayload {
   outline: string;
 }
 
+function sanitizeSingleLine(value: string, maxLen: number): string {
+  return value.replace(/[\r\n\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, maxLen);
+}
+
+function sanitizeMultiline(value: string, maxLen: number): string {
+  return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, '').trim().slice(0, maxLen);
+}
+
 export function buildProjectInquiryEmail(payload: ProjectEmailPayload) {
-  const { locale, focus, name, email, timeline, outline } = payload;
-  const senderName = name.trim() || (locale === 'jp' ? '（未入力）' : locale === 'id' ? '(Belum diisi)' : '(Not provided)');
-  const senderEmail = email.trim() || (locale === 'jp' ? '（未入力）' : locale === 'id' ? '(Belum diisi)' : '(Not provided)');
-  const briefText = outline.trim() || (locale === 'jp' ? '（ご相談内容をご記入ください）' : locale === 'id' ? '(Ringkasan proyek belum diisi)' : '(Project outline pending)');
+  const { locale } = payload;
+  const focus = sanitizeSingleLine(payload.focus, 80);
+  const timeline = sanitizeSingleLine(payload.timeline, 60);
+  const senderName =
+    sanitizeSingleLine(payload.name, 80) ||
+    (locale === 'jp' ? '（未入力）' : locale === 'id' ? '(Belum diisi)' : '(Not provided)');
+  const senderEmail =
+    sanitizeSingleLine(payload.email, 120) ||
+    (locale === 'jp' ? '（未入力）' : locale === 'id' ? '(Belum diisi)' : '(Not provided)');
+  const briefText =
+    sanitizeMultiline(payload.outline, 1500) ||
+    (locale === 'jp'
+      ? '（ご相談内容をご記入ください）'
+      : locale === 'id'
+      ? '(Ringkasan proyek belum diisi)'
+      : '(Project outline pending)');
   const stamp = new Date().toISOString().slice(0, 10);
 
   let subject = '';
