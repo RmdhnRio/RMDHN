@@ -31,7 +31,8 @@ async function startServer() {
   // Server-side Notion Graph proxy route (mirrors Vercel /api/notion-graph)
   app.get('/api/notion-graph', async (req, res) => {
     const providedToken = req.header('x-graph-embed-token') ?? '';
-    const result = await buildNotionGraphResponse(providedToken);
+    const forceRefresh = req.query.refresh === '1';
+    const result = await buildNotionGraphResponse(providedToken, { forceRefresh });
     res
       .status(result.status)
       .setHeader('Cache-Control', result.cacheControl)

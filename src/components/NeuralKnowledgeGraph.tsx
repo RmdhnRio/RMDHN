@@ -197,28 +197,35 @@ export function NeuralKnowledgeGraph({
 
   const effectiveEngTopic = onSelectTopic ? selectedTopic : localEngTopic;
 
-  const fetchLiveNotionGraph = useCallback(async () => {
-    setSyncing(true);
-    try {
-      const headers: Record<string, string> = {};
-      if (embedToken) {
-        headers['x-graph-embed-token'] = embedToken;
+  const fetchLiveNotionGraph = useCallback(
+    async (forceRefresh = false) => {
+      setSyncing(true);
+      try {
+        const headers: Record<string, string> = {};
+        if (embedToken) {
+          headers['x-graph-embed-token'] = embedToken;
+        }
+        const endpoint = forceRefresh ? '/api/notion-graph?refresh=1' : '/api/notion-graph';
+        const res = await fetch(endpoint, {
+          headers,
+          cache: forceRefresh ? 'no-store' : 'default',
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = (await res.json()) as NotionGraphPayload;
+        if (Array.isArray(payload.nodes) && payload.nodes.length > 0) {
+          setNotionData(payload);
+        }
+      } catch {
+        // Retain real ~日記毎日 Hub snapshot gracefully when NOTION_TOKEN is unset or offline
+      } finally {
+        setSyncing(false);
       }
-      const res = await fetch('/api/notion-graph', { headers });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const payload = (await res.json()) as NotionGraphPayload;
-      if (Array.isArray(payload.nodes) && payload.nodes.length > 0) {
-        setNotionData(payload);
-      }
-    } catch {
-      // Retain real ~日記毎日 Hub snapshot gracefully when NOTION_TOKEN is unset or offline
-    } finally {
-      setSyncing(false);
-    }
-  }, [embedToken]);
+    },
+    [embedToken]
+  );
 
   useEffect(() => {
-    void fetchLiveNotionGraph();
+    void fetchLiveNotionGraph(false);
   }, [fetchLiveNotionGraph]);
 
   const activeGraph = useMemo<{ nodes: UnifiedNode[]; edges: UnifiedEdge[] }>(() => {
@@ -737,7 +744,7 @@ export function NeuralKnowledgeGraph({
               disabled={syncing}
               onClick={() => {
                 playKeyClick(soundEnabled);
-                void fetchLiveNotionGraph();
+                void fetchLiveNotionGraph(true);
               }}
               className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-lg border border-[#141413]/14 px-2.5 py-1.5 font-mono text-[11px] font-medium text-[#141413] hover:border-[#008A60] disabled:opacity-50 dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] cursor-pointer"
             >

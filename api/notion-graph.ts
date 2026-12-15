@@ -1,14 +1,44 @@
 import crypto from 'node:crypto';
 
 const NOTION_API_BASE = 'https://api.notion.com/v1';
-const NOTION_VERSION = '2022-06-28';
+const NOTION_VERSION_LEGACY = '2022-06-28';
+const NOTION_VERSION_DATA_SOURCE = '2025-09-03';
 
 const DEFAULT_HUB_PAGE_ID = '436d06b0-4092-8189-8db2-fd9489475f01';
 const DEFAULT_NIKKI_DB_ID = '436d06b0-4092-8173-9d24-d286919ef947';
 const DEFAULT_KOTOBA_DB_ID = '436d06b0-4092-81ab-ac54-ce64e92da7e3';
 const DEFAULT_BUNPOU_DB_ID = '436d06b0-4092-814a-85f1-ed8dd67f563a';
 
+const DEFAULT_NIKKI_DS_ID = '436d06b0-4092-81d3-a83d-000b2e8e62e5';
+const DEFAULT_KOTOBA_DS_ID = '436d06b0-4092-8176-9b7c-000bc49dd4d8';
+const DEFAULT_BUNPOU_DS_ID = '436d06b0-4092-8170-9a72-000beb529cfb';
+
 const NOTION_UUID_RE = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
+
+const SAFE_NOTION_ERROR_CODES = new Set([
+  'unauthorized',
+  'restricted_resource',
+  'object_not_found',
+  'validation_error',
+  'invalid_request',
+  'invalid_request_url',
+  'rate_limited',
+  'internal_server_error',
+  'service_unavailable',
+  'multiple_data_sources_for_database',
+]);
+
+class NotionUpstreamError extends Error {
+  status: number;
+  code: string;
+
+  constructor(status: number, code: string) {
+    super(`Notion API HTTP ${status} (${code})`);
+    this.name = 'NotionUpstreamError';
+    this.status = status;
+    this.code = SAFE_NOTION_ERROR_CODES.has(code) ? code : 'upstream_error';
+  }
+}
 
 interface NotionRichText {
   type?: string;
@@ -153,15 +183,12 @@ function extractTitleAndDate(items: NotionRichText[] | undefined): {
   };
 }
 
-async function queryAllPages(
-  databaseId: string,
+async function queryEndpointPages(
+  endpointUrl: string,
+  notionVersion: string,
   token: string,
   filter?: Record<string, unknown>
 ): Promise<NotionPage[]> {
-  if (!isValidNotionUuid(databaseId)) {
-    throw new Error('Invalid Notion database identifier.');
-  }
-
   const pages: NotionPage[] = [];
   let startCursor: string | undefined;
   let guard = 0;
@@ -172,11 +199,11 @@ async function queryAllPages(
     if (filter) body.filter = filter;
     if (startCursor) body.start_cursor = startCursor;
 
-    const res = await fetch(`${NOTION_API_BASE}/databases/${databaseId.trim()}/query`, {
+    const res = await fetch(endpointUrl, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
-        'Notion-Version': NOTION_VERSION,
+        'Notion-Version': notionVersion,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
@@ -184,7 +211,16 @@ async function queryAllPages(
     });
 
     if (!res.ok) {
-      throw new Error(`Notion query failed with HTTP ${res.status}`);
+      let errCode = 'upstream_error';
+      try {
+        const errBody = (await res.json()) as { code?: unknown };
+        if (typeof errBody.code === 'string') {
+          errCode = errBody.code;
+        }
+      } catch {
+        // Ignore non-JSON error payloads
+      }
+      throw new NotionUpstreamError(res.status, errCode);
     }
 
     const data = (await res.json()) as {
@@ -202,6 +238,45 @@ async function queryAllPages(
   return pages;
 }
 
+async function queryAllPages(
+  databaseId: string,
+  dataSourceId: string | undefined,
+  token: string,
+  filter?: Record<string, unknown>
+): Promise<NotionPage[]> {
+  if (!isValidNotionUuid(databaseId) && !isValidNotionUuid(dataSourceId)) {
+    throw new NotionUpstreamError(400, 'validation_error');
+  }
+
+  // Prefer Notion 2025-09-03 Data Sources API when a Data Source ID is available
+  if (isValidNotionUuid(dataSourceId)) {
+    try {
+      return await queryEndpointPages(
+        `${NOTION_API_BASE}/data_sources/${dataSourceId.trim()}/query`,
+        NOTION_VERSION_DATA_SOURCE,
+        token,
+        filter
+      );
+    } catch (err) {
+      const canFallbackToLegacy =
+        err instanceof NotionUpstreamError &&
+        (err.status === 400 || err.status === 404) &&
+        isValidNotionUuid(databaseId);
+
+      if (!canFallbackToLegacy) {
+        throw err;
+      }
+    }
+  }
+
+  return await queryEndpointPages(
+    `${NOTION_API_BASE}/databases/${databaseId.trim()}/query`,
+    NOTION_VERSION_LEGACY,
+    token,
+    filter
+  );
+}
+
 function radialPosition(
   index: number,
   total: number,
@@ -217,13 +292,17 @@ function radialPosition(
 }
 
 export async function buildNotionGraphResponse(
-  providedEmbedToken: string
+  providedEmbedToken: string,
+  options?: { forceRefresh?: boolean }
 ): Promise<NotionGraphApiResult> {
   const notionToken = process.env.NOTION_TOKEN?.trim();
   const hubPageId = (process.env.NOTION_HUB_PAGE_ID || DEFAULT_HUB_PAGE_ID).trim();
   const nikkiDbId = (process.env.NOTION_NIKKI_DB_ID || DEFAULT_NIKKI_DB_ID).trim();
   const kotobaDbId = (process.env.NOTION_KOTOBA_DB_ID || DEFAULT_KOTOBA_DB_ID).trim();
   const bunpouDbId = (process.env.NOTION_BUNPOU_DB_ID || DEFAULT_BUNPOU_DB_ID).trim();
+  const nikkiDsId = (process.env.NOTION_NIKKI_DS_ID || DEFAULT_NIKKI_DS_ID).trim();
+  const kotobaDsId = (process.env.NOTION_KOTOBA_DS_ID || DEFAULT_KOTOBA_DS_ID).trim();
+  const bunpouDsId = (process.env.NOTION_BUNPOU_DS_ID || DEFAULT_BUNPOU_DS_ID).trim();
   const embedSecret = process.env.GRAPH_EMBED_TOKEN?.trim();
 
   if (!notionToken) {
@@ -232,6 +311,7 @@ export async function buildNotionGraphResponse(
       cacheControl: 'no-store',
       body: {
         error: 'Notion API credentials are not configured on the server.',
+        reason: 'missing_notion_token',
       },
     };
   }
@@ -242,6 +322,7 @@ export async function buildNotionGraphResponse(
       cacheControl: 'no-store',
       body: {
         error: 'Invalid Notion database configuration.',
+        reason: 'invalid_database_id',
       },
     };
   }
@@ -258,11 +339,32 @@ export async function buildNotionGraphResponse(
       };
 
   try {
+    const queryNikki = async (): Promise<NotionPage[]> => {
+      try {
+        return await queryAllPages(nikkiDbId, nikkiDsId, notionToken, nikkiFilter);
+      } catch (err) {
+        if (
+          nikkiFilter &&
+          err instanceof NotionUpstreamError &&
+          err.status === 400 &&
+          err.code === 'validation_error'
+        ) {
+          // Fallback if "Publish to Web" property is missing/renamed: fetch and filter in memory
+          const allPages = await queryAllPages(nikkiDbId, nikkiDsId, notionToken);
+          const hasPublishProp = allPages.some((p) => 'Publish to Web' in p.properties);
+          return hasPublishProp
+            ? allPages.filter((p) => Boolean(p.properties['Publish to Web']?.checkbox))
+            : allPages;
+        }
+        throw err;
+      }
+    };
+
     const [nikkiPages, kotobaPages, bunpouPages] = await Promise.all([
-      queryAllPages(nikkiDbId, notionToken, nikkiFilter),
-      queryAllPages(kotobaDbId, notionToken),
+      queryNikki(),
+      queryAllPages(kotobaDbId, kotobaDsId, notionToken),
       isValidNotionUuid(bunpouDbId)
-        ? queryAllPages(bunpouDbId, notionToken).catch(() => [] as NotionPage[])
+        ? queryAllPages(bunpouDbId, bunpouDsId, notionToken).catch(() => [] as NotionPage[])
         : Promise.resolve([] as NotionPage[]),
     ]);
 
@@ -539,9 +641,10 @@ export async function buildNotionGraphResponse(
 
     return {
       status: 200,
-      cacheControl: isAuthenticatedEmbed
-        ? 'private, no-store'
-        : 'public, s-maxage=60, stale-while-revalidate=300',
+      cacheControl:
+        isAuthenticatedEmbed || options?.forceRefresh
+          ? 'private, no-store'
+          : 'public, s-maxage=15, stale-while-revalidate=60',
       body: {
         source: 'notion-live',
         scope: isAuthenticatedEmbed ? 'private-embed' : 'public',
@@ -558,12 +661,25 @@ export async function buildNotionGraphResponse(
       },
     };
   } catch (err) {
+    if (err instanceof NotionUpstreamError) {
+      console.error(`[notion-graph] Notion upstream error: ${err.status} (${err.code})`);
+      return {
+        status: 502,
+        cacheControl: 'no-store',
+        body: {
+          error: 'Unable to sync Notion databases at this time.',
+          reason: err.code,
+          upstreamStatus: err.status,
+        },
+      };
+    }
     console.error('[notion-graph] Sync error:', err instanceof Error ? err.message : 'Unknown');
     return {
       status: 502,
       cacheControl: 'no-store',
       body: {
         error: 'Unable to sync Notion databases at this time.',
+        reason: 'network_error',
       },
     };
   }
@@ -573,8 +689,10 @@ export async function buildNotionGraphResponse(
  * Vercel Serverless Function entrypoint (GET /api/notion-graph).
  */
 export async function GET(request: Request): Promise<Response> {
+  const url = new URL(request.url);
   const providedToken = request.headers.get('x-graph-embed-token') ?? '';
-  const result = await buildNotionGraphResponse(providedToken);
+  const forceRefresh = url.searchParams.get('refresh') === '1';
+  const result = await buildNotionGraphResponse(providedToken, { forceRefresh });
 
   return Response.json(result.body, {
     status: result.status,
