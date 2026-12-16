@@ -1,7 +1,7 @@
 // Shared zero-dependency SEO metadata & build-time prerender registry
 // Consumed by both Vite build-time prerendering and runtime React head sync.
 
-export type SeoRouteId = 'overview' | 'projects' | 'social' | 'notes' | 'about' | 'notFound';
+export type SeoRouteId = 'overview' | 'projects' | 'social' | 'notes' | 'graph' | 'about' | 'notFound';
 
 export const SITE_URL = 'https://rmdhn.vercel.app';
 export const SITE_NAME = 'RMDHN — Rio Ramadhan Portfolio';
@@ -144,6 +144,22 @@ export const ROUTE_SEO_SPECS: Record<SeoRouteId, RouteSeoSpec> = {
             <li>Build-Time SEO Prerendering and Device-Adaptive Brief Mode on Vite (2026-12-07)</li>
           </ul>
         </section>
+      </main>
+    `,
+  },
+  graph: {
+    id: 'graph',
+    path: '/notes/graph',
+    outFile: 'notes/graph.html',
+    robots: 'noindex, follow',
+    title: 'Neural Constellation Graph — Rio Ramadhan (RMDHN)',
+    description:
+      'Immersive fullscreen constellation explorer for Rio Ramadhan’s ~日記毎日 (Nikki ↔ Kotoba) and Engineering Index knowledge graph.',
+    ogType: 'website',
+    noscriptHtml: `
+      <main>
+        <h1>Neural Constellation Graph — Rio Ramadhan</h1>
+        <p>Fullscreen interactive constellation view for Nikki Mainichi and Engineering Index notes. Return to <a href="/notes">/notes</a> to browse all notes and audio logs.</p>
       </main>
     `,
   },
@@ -299,7 +315,7 @@ export function buildHeadSeoBlock(route: SeoRouteId): string {
 export function buildSitemapXml(): string {
   const today = '2026-12-07';
   const indexableRoutes = (Object.values(ROUTE_SEO_SPECS) as RouteSeoSpec[]).filter(
-    (spec) => spec.id !== 'notFound'
+    (spec) => spec.id !== 'notFound' && spec.id !== 'graph'
   );
 
   const urls = indexableRoutes

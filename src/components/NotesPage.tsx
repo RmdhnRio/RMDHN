@@ -5,7 +5,7 @@ import { LEARNING_NOTES, LearningNote, STUDY_TRACKERS } from '../data/portfolioD
 import { ENGINEERING_LOGS } from '../data/optimizationData';
 import { AsciiHoverText } from './AsciiHoverText';
 import { ScrollReveal } from './ScrollReveal';
-import { NeuralKnowledgeGraph } from './NeuralKnowledgeGraph';
+import { GraphDataset, NeuralKnowledgeGraph } from './NeuralKnowledgeGraph';
 import { AudioNotePlayerCard } from './AudioNotePlayerCard';
 import { playHoverTick, playKeyClick } from '../utils/sound';
 
@@ -13,6 +13,7 @@ interface NotesPageProps {
   locale: Locale;
   isDark: boolean;
   soundEnabled: boolean;
+  onOpenFullscreenGraph?: (dataset: GraphDataset) => void;
 }
 
 const TOPICS: Array<'all' | LearningNote['topic']> = [
@@ -71,7 +72,12 @@ const EXTRA_COPY: Record<
   },
 };
 
-export function NotesPage({ locale, isDark, soundEnabled }: NotesPageProps) {
+export function NotesPage({
+  locale,
+  isDark,
+  soundEnabled,
+  onOpenFullscreenGraph,
+}: NotesPageProps) {
   const t = TRANSLATIONS[locale].notes;
   const extra = EXTRA_COPY[locale];
   const [viewType, setViewType] = useState<'graph' | 'table'>('graph');
@@ -320,6 +326,7 @@ export function NotesPage({ locale, isDark, soundEnabled }: NotesPageProps) {
                     setSelectedTopic(topic as 'all' | LearningNote['topic'])
                   }
                   onOpenNoteById={openNoteById}
+                  onEnterFullscreen={onOpenFullscreenGraph}
                 />
               </div>
             ) : filteredNotes.length === 0 ? (

@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Send,
   Sun,
+  X,
 } from 'lucide-react';
 import { AsciiInteractiveField } from './components/AsciiInteractiveField';
 import { AsciiHoverText } from './components/AsciiHoverText';
@@ -23,7 +24,7 @@ import { ScrollReveal } from './components/ScrollReveal';
 import { ProjectsPage } from './components/ProjectsPage';
 import { SocialPage } from './components/SocialPage';
 import { NotesPage } from './components/NotesPage';
-import { NeuralKnowledgeGraph } from './components/NeuralKnowledgeGraph';
+import { GraphDataset, NeuralKnowledgeGraph } from './components/NeuralKnowledgeGraph';
 import { AboutMePage } from './components/AboutMePage';
 import { DigitalMeishiCard } from './components/DigitalMeishiCard';
 import { BriefModeOverview } from './components/BriefModeOverview';
@@ -32,7 +33,12 @@ import { ResumePrintMode, ResumePrintSheet } from './components/ResumePrintSheet
 import { StartProjectModal } from './components/StartProjectModal';
 import { PixelDuckEasterEgg } from './components/PixelDuckEasterEgg';
 import { Locale, LOCALE_OPTIONS, PageId, TRANSLATIONS } from './i18n/translations';
-import { buildProjectInquiryEmail, SOCIAL_LINKS } from './data/portfolioData';
+import {
+  buildProjectInquiryEmail,
+  LEARNING_NOTES,
+  LearningNote,
+  SOCIAL_LINKS,
+} from './data/portfolioData';
 import { SeoRouteId } from './seo/staticRoutes';
 import { usePageMeta } from './seo/usePageMeta';
 import { playHoverTick, playKeyClick } from './utils/sound';
@@ -46,11 +52,24 @@ const ConsoleViewport3D = lazy(() =>
 );
 
 type ViewMode = 'console' | 'brief';
+type GraphTransitionPhase =
+  | 'idle'
+  | 'dimming'
+  | 'holding-dark'
+  | 'zooming-in'
+  | 'exiting-dark'
+  | 'revealing-notes';
 
 const PAGE_IDS: PageId[] = ['overview', 'projects', 'social', 'notes', 'about'];
 
 function pageToPath(page: PageId): string {
   return page === 'overview' ? '/' : `/${page}`;
+}
+
+function resolveGraphDatasetFromLocation(): GraphDataset {
+  if (typeof window === 'undefined') return 'notion';
+  const param = new URLSearchParams(window.location.search).get('dataset');
+  return param === 'engineering' ? 'engineering' : 'notion';
 }
 
 function resolveRouteFromLocation(): { route: SeoRouteId; rawPath: string } {
@@ -62,6 +81,11 @@ function resolveRouteFromLocation(): { route: SeoRouteId; rawPath: string } {
     .replace(/\.html$/i, '')
     .replace(/\/+$/, '')
     .toLowerCase();
+
+  // Standalone unlisted Neural Constellation Graph route (strictly accessed via Notes / Nikki & Engineering Index)
+  if (cleanPath === '/notes/graph') {
+    return { route: 'graph', rawPath: '/notes/graph' };
+  }
 
   // Support legacy #hash links seamlessly on root path
   if (cleanPath === '' || cleanPath === '/index') {
@@ -137,6 +161,12 @@ export default function App() {
   const [printMode, setPrintMode] = useState<ResumePrintMode>('both');
   const [printDate, setPrintDate] = useState<Date>(() => new Date());
   const [scrollPct, setScrollPct] = useState(0);
+  const [graphDataset, setGraphDataset] = useState<GraphDataset>(() =>
+    resolveGraphDatasetFromLocation()
+  );
+  const [graphTopicFilter, setGraphTopicFilter] = useState<string>('all');
+  const [graphTransition, setGraphTransition] = useState<GraphTransitionPhase>('idle');
+  const [activeGraphNote, setActiveGraphNote] = useState<LearningNote | null>(null);
 
   // Keep <title>, OpenGraph, Twitter Card, canonical URL, and JSON-LD synced per route & locale
   usePageMeta(activeRoute, locale);
@@ -153,6 +183,16 @@ export default function App() {
   const lenisRef = useRef<Lenis | null>(null);
   const scrollProgressRef = useRef(0);
   const scrollVelocityRef = useRef(0);
+  const graphTransitionTimersRef = useRef<number[]>([]);
+
+  const clearGraphTransitionTimers = useCallback(() => {
+    for (const id of graphTransitionTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    graphTransitionTimersRef.current = [];
+  }, []);
+
+  useEffect(() => () => clearGraphTransitionTimers(), [clearGraphTransitionTimers]);
 
   const t = TRANSLATIONS[locale];
 
@@ -175,9 +215,15 @@ export default function App() {
   // Sync browser Back/Forward (popstate) and legacy hash changes with clean URL routing
   useEffect(() => {
     const onRouteChange = () => {
+      clearGraphTransitionTimers();
+      setGraphTransition('idle');
+      setActiveGraphNote(null);
       const resolved = resolveRouteFromLocation();
       setActiveRoute(resolved.route);
       setAttemptedPath(resolved.rawPath);
+      if (resolved.route === 'graph') {
+        setGraphDataset(resolveGraphDatasetFromLocation());
+      }
     };
     window.addEventListener('popstate', onRouteChange);
     window.addEventListener('hashchange', onRouteChange);
@@ -185,7 +231,7 @@ export default function App() {
       window.removeEventListener('popstate', onRouteChange);
       window.removeEventListener('hashchange', onRouteChange);
     };
-  }, []);
+  }, [clearGraphTransitionTimers]);
 
   // Sync Tailwind v4 dark class on <html> with transition suppression (zero color smearing)
   useEffect(() => {
@@ -251,16 +297,127 @@ export default function App() {
     return () => window.removeEventListener('scroll', onNativeScroll);
   }, [viewMode, activeRoute]);
 
-  // Pause Lenis while onboarding or inquiry modal is open
+  // Pause Lenis while onboarding, inquiry modal, or fullscreen deep-space graph is active
   useEffect(() => {
     const lenis = lenisRef.current;
     if (!lenis) return;
-    if (showOnboarding || inquiryModalOpen) {
+    if (showOnboarding || inquiryModalOpen || activeRoute === 'graph' || graphTransition !== 'idle') {
       lenis.stop();
     } else {
       lenis.start();
     }
-  }, [showOnboarding, inquiryModalOpen]);
+  }, [showOnboarding, inquiryModalOpen, activeRoute, graphTransition]);
+
+  // Escape dismissal for standalone Engineering Note Reader modal inside fullscreen graph
+  useEffect(() => {
+    if (!activeGraphNote) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setActiveGraphNote(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [activeGraphNote]);
+
+  const handleOpenGraphNoteById = useCallback((noteId: string) => {
+    const match = LEARNING_NOTES.find((n) => n.id === noteId);
+    if (match) {
+      setActiveGraphNote(match);
+    }
+  }, []);
+
+  // 4-beat cinematic transition: Smooth dim to dark -> quiet anticipation pause -> fade reveal + deep-space camera zoom-in to nodes
+  const handleEnterFullscreenGraph = useCallback(
+    (dataset: GraphDataset) => {
+      playKeyClick(soundEnabled);
+      clearGraphTransitionTimers();
+      const targetUrl = `/notes/graph?dataset=${dataset}`;
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      if (reducedMotion) {
+        setGraphDataset(dataset);
+        setGraphTopicFilter('all');
+        setActiveGraphNote(null);
+        setActiveRoute('graph');
+        setAttemptedPath('/notes/graph');
+        window.history.pushState(null, '', targetUrl);
+        setGraphTransition('idle');
+        return;
+      }
+
+      // Beat 1 (0ms -> 600ms): Dim current Notes screen smoothly into deep obsidian darkness
+      setGraphTransition('dimming');
+
+      // Beat 2 (620ms -> 1180ms): Quiet anticipation pause in darkness while Space View mounts in standby (0.36x pulled-back camera)
+      const commitTimer = window.setTimeout(() => {
+        setGraphDataset(dataset);
+        setGraphTopicFilter('all');
+        setActiveGraphNote(null);
+        setActiveRoute('graph');
+        setAttemptedPath('/notes/graph');
+        window.history.pushState(null, '', targetUrl);
+        setGraphTransition('holding-dark');
+        if (lenisRef.current) {
+          lenisRef.current.scrollTo(0, { immediate: true });
+        } else {
+          window.scrollTo({ top: 0 });
+        }
+      }, 620);
+
+      // Beat 3 (1180ms -> 2600ms): Dissolve dark veil slowly while launching 60fps camera zoom-in dive into the node constellation
+      const zoomRevealTimer = window.setTimeout(() => {
+        setGraphTransition('zooming-in');
+      }, 1180);
+
+      // Beat 4 (2620ms): Settle seamlessly into full interactive zero-gravity mode
+      const settleTimer = window.setTimeout(() => {
+        setGraphTransition('idle');
+      }, 2620);
+
+      graphTransitionTimersRef.current = [commitTimer, zoomRevealTimer, settleTimer];
+    },
+    [soundEnabled, clearGraphTransitionTimers]
+  );
+
+  // Smooth reverse cinematic dim -> brief pause -> gentle reveal back to /notes
+  const handleExitFullscreenGraph = useCallback(() => {
+    playKeyClick(soundEnabled);
+    clearGraphTransitionTimers();
+    setActiveGraphNote(null);
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reducedMotion) {
+      setActiveRoute('notes');
+      setAttemptedPath('/notes');
+      window.history.pushState(null, '', '/notes');
+      setGraphTransition('idle');
+      return;
+    }
+
+    setGraphTransition('exiting-dark');
+
+    const commitTimer = window.setTimeout(() => {
+      setActiveRoute('notes');
+      setAttemptedPath('/notes');
+      window.history.pushState(null, '', '/notes');
+    }, 420);
+
+    const revealTimer = window.setTimeout(() => {
+      setGraphTransition('revealing-notes');
+    }, 560);
+
+    const settleTimer = window.setTimeout(() => {
+      setGraphTransition('idle');
+    }, 1120);
+
+    graphTransitionTimersRef.current = [commitTimer, revealTimer, settleTimer];
+  }, [soundEnabled, clearGraphTransitionTimers]);
 
   const navigateToPage = useCallback(
     (page: PageId) => {
@@ -457,13 +614,177 @@ export default function App() {
     );
   }
 
+  const isVeilOpaque =
+    graphTransition === 'dimming' ||
+    graphTransition === 'holding-dark' ||
+    graphTransition === 'exiting-dark';
+  const showHoldCaption = graphTransition === 'holding-dark';
+  const graphEntranceStage =
+    graphTransition === 'dimming' || graphTransition === 'holding-dark'
+      ? 'standby'
+      : graphTransition === 'zooming-in'
+      ? 'zooming'
+      : 'ready';
+  const veilCaption =
+    locale === 'jp'
+      ? '無重力・星座空間へ移行中…'
+      : locale === 'id'
+      ? 'Memasuki ruang rasi bintang…'
+      : 'Entering zero-gravity constellation…';
+
+  const transitionVeilOverlay = (
+    <div
+      key="cosmic-graph-veil"
+      aria-hidden="true"
+      className={`fixed inset-0 z-[70] flex items-center justify-center bg-[#020307] transition-[opacity] ${
+        graphTransition === 'dimming'
+          ? 'pointer-events-auto opacity-100 duration-[600ms] ease-[cubic-bezier(0.4,0,0.2,1)]'
+          : graphTransition === 'holding-dark'
+          ? 'pointer-events-auto opacity-100 duration-[200ms] ease-linear'
+          : graphTransition === 'exiting-dark'
+          ? 'pointer-events-auto opacity-100 duration-[400ms] ease-[cubic-bezier(0.4,0,0.2,1)]'
+          : graphTransition === 'zooming-in'
+          ? 'pointer-events-none opacity-0 duration-[1050ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+          : 'pointer-events-none opacity-0 duration-[540ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+      }`}
+    >
+      <div
+        className={`pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,rgba(52,245,181,0.11)_0%,rgba(244,124,60,0.04)_26%,rgba(2,3,7,0)_62%)] transition-[opacity] duration-[500ms] ease-out ${
+          isVeilOpaque ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+      <div
+        className={`relative flex flex-col items-center gap-3.5 transition-[opacity,transform] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          showHoldCaption ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-1.5 scale-95 opacity-0'
+        }`}
+      >
+        <span className="h-2 w-2 rounded-full bg-[#34F5B5] shadow-[0_0_22px_rgba(52,245,181,0.85)]" />
+        <span className="font-mono text-[11px] tracking-[0.18em] text-[#B9B5AA] uppercase">
+          {veilCaption}
+        </span>
+      </div>
+    </div>
+  );
+
+  // Dedicated Standalone Fullscreen Deep-Space Constellation Page (/notes/graph — NO Header / NO Footer)
+  if (activeRoute === 'graph') {
+    return (
+      <>
+        {transitionVeilOverlay}
+        <main
+          id="main-content"
+          className={`fixed inset-0 z-30 h-dvh w-screen overflow-hidden bg-[#020307] text-[#F4F1EA] transition-[opacity,transform] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            graphTransition === 'exiting-dark'
+              ? 'scale-[0.96] opacity-50'
+              : 'scale-100 opacity-100'
+          }`}
+        >
+          <NeuralKnowledgeGraph
+            locale={locale}
+            isDark={true}
+            soundEnabled={soundEnabled}
+            selectedTopic={graphTopicFilter}
+            onSelectTopic={setGraphTopicFilter}
+            onOpenNoteById={handleOpenGraphNoteById}
+            fullscreenMode
+            initialDataset={graphDataset}
+            entranceStage={graphEntranceStage}
+            onExitFullscreen={handleExitFullscreenGraph}
+          />
+
+          {/* Dark-Space Note Reader Modal when opening Engineering Index notes inside Fullscreen */}
+          {activeGraphNote && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="space-note-reader-title"
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-[#020307]/75 p-4 backdrop-blur-md sm:p-6"
+              onClick={() => setActiveGraphNote(null)}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-[24px] border border-white/12 bg-[#07090F]/95 p-6 text-[#F4F1EA] shadow-[0_24px_80px_rgba(0,0,0,0.75)] sm:p-8"
+              >
+                <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#34F5B5]">
+                      <span>{activeGraphNote.code}</span>
+                      <span>·</span>
+                      <span>{activeGraphNote.topic}</span>
+                      <span>·</span>
+                      <span className="tabular-nums text-[#8B91A0]">
+                        {activeGraphNote.updated} · {activeGraphNote.readTime}
+                      </span>
+                    </div>
+                    <h2
+                      id="space-note-reader-title"
+                      className="mt-2 font-display text-2xl font-bold leading-snug text-[#F4F1EA]"
+                    >
+                      {activeGraphNote.title[locale]}
+                    </h2>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playHoverTick(soundEnabled);
+                      setActiveGraphNote(null);
+                    }}
+                    aria-label={t.notes.closeNote}
+                    className="press-scale subtle-neon-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/14 text-[#9A9891] transition-colors hover:text-[#F4F1EA] cursor-pointer"
+                  >
+                    <X className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
+                </div>
+
+                <div className="mt-5 space-y-6">
+                  <p className="text-[15px] leading-relaxed text-[#E5E1D8]">
+                    {activeGraphNote.body[locale]}
+                  </p>
+
+                  <div className="rounded-[18px] border border-white/10 bg-white/[0.04] p-5">
+                    <h3 className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#F47C3C]">
+                      {t.notes.keyTakeaways}
+                    </h3>
+                    <ul className="mt-3 space-y-2.5">
+                      {activeGraphNote.takeaways[locale].map((point) => (
+                        <li
+                          key={point}
+                          className="flex items-start gap-2.5 text-sm leading-relaxed text-[#B9B5AA]"
+                        >
+                          <CheckCircle2
+                            className="mt-0.5 h-4 w-4 shrink-0 text-[#34F5B5]"
+                            strokeWidth={1.75}
+                          />
+                          <span>{point}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </main>
+      </>
+    );
+  }
+
   return (
     <>
+      {transitionVeilOverlay}
+
       {/* Official JIS A4 Printable Resume Document (Hidden on screen, crisp vector in PDF export) */}
       <ResumePrintSheet mode={printMode} asOfDate={printDate} />
 
       {/* Interactive Web Shell (Hidden during PDF print export) */}
-      <div className="no-print relative min-h-screen bg-[#F4F1EA] text-[#141413] dark:bg-[#08090B] dark:text-[#F4F1EA]">
+      <div
+        className={`no-print relative min-h-screen bg-[#F4F1EA] text-[#141413] transition-[transform,opacity,filter] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#08090B] dark:text-[#F4F1EA] ${
+          graphTransition === 'dimming' || graphTransition === 'holding-dark'
+            ? 'scale-[0.985] opacity-35 blur-[2px]'
+            : 'scale-100 opacity-100 blur-0'
+        }`}
+      >
         {/* Onboarding Stage: Lazy-Loaded Full-Bleed Vintage CRT Television Zoom Portal (Console Mode) */}
         {showOnboarding && viewMode === 'console' && (
           <Suspense
@@ -1166,7 +1487,12 @@ export default function App() {
             )}
 
             {activeRoute === 'notes' && (
-              <NotesPage locale={locale} isDark={isDark} soundEnabled={soundEnabled} />
+              <NotesPage
+                locale={locale}
+                isDark={isDark}
+                soundEnabled={soundEnabled}
+                onOpenFullscreenGraph={handleEnterFullscreenGraph}
+              />
             )}
 
             {activeRoute === 'about' && (

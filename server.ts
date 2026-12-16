@@ -37,14 +37,11 @@ async function startServer() {
     next();
   });
 
-  // Allow safe Notion iframe embedding strictly on /notes
+  // Allow safe Notion iframe embedding strictly on /notes in production (avoid blocking AI Studio dev preview iframe)
   app.use('/notes', (_req, res, next) => {
-    res.setHeader(
-      'Content-Security-Policy',
-      IS_PROD
-        ? PROD_NOTES_CSP
-        : "frame-ancestors 'self' https://www.notion.so https://notion.so https://app.notion.com https://*.notion.site;"
-    );
+    if (IS_PROD) {
+      res.setHeader('Content-Security-Policy', PROD_NOTES_CSP);
+    }
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
   });
@@ -97,7 +94,7 @@ async function startServer() {
 
     app.get('*', (req, res) => {
       const cleanRoute = req.path.replace(/^\/+|\/+$/g, '').toLowerCase();
-      const allowedRoutes = new Set(['projects', 'social', 'notes', 'about']);
+      const allowedRoutes = new Set(['projects', 'social', 'notes', 'notes/graph', 'about']);
       if (cleanRoute && allowedRoutes.has(cleanRoute)) {
         const prerendered = path.resolve(distDir, `${cleanRoute}.html`);
         if (prerendered.startsWith(distDir + path.sep) && fs.existsSync(prerendered)) {

@@ -87,7 +87,9 @@ export default defineConfig(() => {
                 `<!-- prerender:start -->\n      ${staticFallback}\n      <!-- prerender:end -->`
               );
 
-            fs.writeFileSync(path.resolve(distDir, spec.outFile), renderedHtml, 'utf-8');
+            const targetOutPath = path.resolve(distDir, spec.outFile);
+            fs.mkdirSync(path.dirname(targetOutPath), { recursive: true });
+            fs.writeFileSync(targetOutPath, renderedHtml, 'utf-8');
           }
 
           // Emit sitemap.xml at dist root

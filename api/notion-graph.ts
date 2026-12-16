@@ -294,6 +294,7 @@ interface RateLimitBucket {
 const rateLimitStore = new Map<string, RateLimitBucket>();
 let cachedPublicResult: { expiresAt: number; result: NotionGraphApiResult } | null = null;
 let inflightPublicPromise: Promise<NotionGraphApiResult> | null = null;
+let lastDevAuthWarnAt = 0;
 
 function checkRateLimit(
   clientKey: string,
@@ -752,7 +753,17 @@ export async function buildNotionGraphResponse(
       return result;
     } catch (err) {
       if (err instanceof NotionUpstreamError) {
-        console.error(`[notion-graph] Notion upstream error: ${err.status} (${err.code})`);
+        if (err.status === 401 && process.env.NODE_ENV !== 'production') {
+          const now = Date.now();
+          if (now - lastDevAuthWarnAt > 60_000) {
+            lastDevAuthWarnAt = now;
+            console.warn(
+              '[notion-graph] Notion returned 401 (unauthorized). Update NOTION_TOKEN in Settings -> Secrets.'
+            );
+          }
+        } else {
+          console.error(`[notion-graph] Notion upstream error: ${err.status} (${err.code})`);
+        }
         return {
           status: 502,
           cacheControl: 'no-store',
