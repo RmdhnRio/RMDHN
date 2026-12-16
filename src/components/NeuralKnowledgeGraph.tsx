@@ -1040,109 +1040,46 @@ export function NeuralKnowledgeGraph({
       const usableW = isFull && width >= 768 ? width - 150 : width;
       const offsetX = isFull && width >= 768 ? 16 : 0;
 
-      // 1. Zero-Gravity Floating Physics + Weighted Anti-Stretchy Drag
-      if (!reducedMotion) {
-        for (let i = 0; i < nodes.length; i++) {
-          const a = nodes[i];
-          const homeX = offsetX + a.x * usableW;
-          const homeY = a.y * height;
+      // 1. Calm Zero-Gravity Floating Return (Always glides back to original home with ZERO bounce/overshoot)
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        const driftX = reducedMotion
+          ? 0
+          : Math.sin(step * a.driftSpeed + a.driftPhaseX) * (isFull ? 9 : 6);
+        const driftY = reducedMotion
+          ? 0
+          : Math.cos(step * a.driftSpeed * 0.88 + a.driftPhaseY) * (isFull ? 8 : 5);
 
-          if (dragNodeRef.current === a && dragTargetRef.current) {
-            // Weighted viscous pull toward pointer with nonlinear resistance leash (feels heavy, not stretchy!)
-            const rawDx = dragTargetRef.current.x - homeX;
-            const rawDy = dragTargetRef.current.y - homeY;
-            const rawDist = Math.hypot(rawDx, rawDy) || 1;
-            const maxLeash = (isFull ? 165 : 115) / Math.sqrt(a.mass);
-            const leashedDist = maxLeash * Math.tanh(rawDist / maxLeash);
-            const constrainedX = homeX + (rawDx / rawDist) * leashedDist;
-            const constrainedY = homeY + (rawDy / rawDist) * leashedDist;
+        if (dragNodeRef.current === a && dragTargetRef.current) {
+          const nextX = isFull
+            ? dragTargetRef.current.x
+            : Math.max(38, Math.min(width - 38, dragTargetRef.current.x));
+          const nextY = isFull
+            ? dragTargetRef.current.y
+            : Math.max(30, Math.min(height - 34, dragTargetRef.current.y));
 
-            // Mass-weighted inertia: heavier nodes lag smoothly behind cursor
-            const followGain = 0.16 / a.mass;
-            const pullX = (constrainedX - a.px) * followGain;
-            const pullY = (constrainedY - a.py) * followGain;
-            a.vx = a.vx * 0.72 + pullX;
-            a.vy = a.vy * 0.72 + pullY;
-            a.px += a.vx;
-            a.py += a.vy;
-            continue;
-          }
-
-          // Ultra-gentle zero-gravity home drift (never snaps or resets simultaneously)
-          const driftX = Math.sin(step * a.driftSpeed + a.driftPhaseX) * (isFull ? 14 : 9);
-          const driftY = Math.cos(step * a.driftSpeed * 0.88 + a.driftPhaseY) * (isFull ? 12 : 8);
-
-          // Gentle restoring pull divided by mass so release glides serenely back in vacuum
-          a.vx += ((homeX + driftX - a.px) * 0.0022) / a.mass;
-          a.vy += ((homeY + driftY - a.py) * 0.0022) / a.mass;
-
-          // Soft personal-space repulsion so stars never crowd each other
-          for (let j = i + 1; j < nodes.length; j++) {
-            const b = nodes[j];
-            const dx = a.px - b.px;
-            const dy = a.py - b.py;
-            const distSq = dx * dx + dy * dy + 0.25;
-            const minDist = isFull ? 96 : 74;
-            if (distSq < minDist * minDist) {
-              const dist = Math.sqrt(distSq);
-              const force = ((minDist - dist) / minDist) * 0.16;
-              const fx = (dx / dist) * force;
-              const fy = (dy / dist) * force;
-              if (dragNodeRef.current !== a) {
-                a.vx += fx / a.mass;
-                a.vy += fy / a.mass;
-              }
-              if (dragNodeRef.current !== b) {
-                b.vx -= fx / b.mass;
-                b.vy -= fy / b.mass;
-              }
-            }
-          }
+          // Smooth direct tracking while dragging (original home anchor a.x / a.y stays unchanged)
+          const dragFollow = reducedMotion ? 1 : 0.32;
+          a.px += (nextX - a.px) * dragFollow;
+          a.py += (nextY - a.py) * dragFollow;
+          a.vx = 0;
+          a.vy = 0;
+          continue;
         }
 
-        // Subtle weighted gravitational tethers along edges (when pulling a star, bound stars gently sway with weight)
-        for (const edge of edges) {
-          const s = byId.get(edge.source);
-          const t = byId.get(edge.target);
-          if (!s || !t) continue;
-          const dx = t.px - s.px;
-          const dy = t.py - s.py;
-          const dist = Math.hypot(dx, dy) || 1;
-          const targetLen =
-            s.group === 'hub' || t.group === 'hub' || s.group === 'core' || t.group === 'core'
-              ? isFull
-                ? 156
-                : 118
-              : isFull
-              ? 122
-              : 92;
+        const homeX = offsetX + a.x * usableW;
+        const homeY = a.y * height;
+        const rawTargetX = homeX + driftX;
+        const rawTargetY = homeY + driftY;
+        const targetPx = isFull ? rawTargetX : Math.max(38, Math.min(width - 38, rawTargetX));
+        const targetPy = isFull ? rawTargetY : Math.max(30, Math.min(height - 34, rawTargetY));
 
-          const pull = (dist - targetLen) * 0.0014;
-          const fx = (dx / dist) * pull;
-          const fy = (dy / dist) * pull;
-
-          if (dragNodeRef.current !== s) {
-            s.vx += fx / s.mass;
-            s.vy += fy / s.mass;
-          }
-          if (dragNodeRef.current !== t) {
-            t.vx -= fx / t.mass;
-            t.vy -= fy / t.mass;
-          }
-        }
-
-        // High zero-gravity vacuum damping (silky inertial glide, zero jitter)
-        for (const n of nodes) {
-          if (dragNodeRef.current === n) continue;
-          n.vx *= 0.935;
-          n.vy *= 0.935;
-          n.px += n.vx;
-          n.py += n.vy;
-          if (!isFull) {
-            n.px = Math.max(38, Math.min(width - 38, n.px));
-            n.py = Math.max(30, Math.min(height - 34, n.py));
-          }
-        }
+        // Pure first-order asymptotic floating glide back to home (zero momentum = zero bounce)
+        const floatReturnEase = reducedMotion ? 0.35 : 0.032;
+        a.px += (targetPx - a.px) * floatReturnEase;
+        a.py += (targetPy - a.py) * floatReturnEase;
+        a.vx = 0;
+        a.vy = 0;
       }
 
       // 2. Render Background & Space Dust (Fullscreen Dark Space Environment)
