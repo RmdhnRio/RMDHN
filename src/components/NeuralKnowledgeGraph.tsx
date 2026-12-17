@@ -62,14 +62,30 @@ interface UnifiedEdge {
 }
 
 interface SimNode extends UnifiedNode {
+  // Permanent 3D resting home coordinates (centered at 0,0,0 after 3D magnetic relaxation)
+  hx: number;
+  hy: number;
+  hz: number;
+  // Live 3D world coordinates
   px: number;
   py: number;
-  vx: number;
-  vy: number;
+  pz: number;
+  // Strictly bounded local magnetic repulsion cushion offset (zero velocity = zero bounce / zero chain reaction)
+  magX: number;
+  magY: number;
+  magZ: number;
+  // Cached 3D camera-space & projected 2D screen coordinates for hit-testing & depth sorting
+  cx: number;
+  cy: number;
+  cz: number;
+  sx: number;
+  sy: number;
+  depthScale: number;
   radius: number;
   mass: number;
   driftPhaseX: number;
   driftPhaseY: number;
+  driftPhaseZ: number;
   driftSpeed: number;
   // Continuous visual states (smoothly eased each frame — zero sudden snaps)
   visualAlpha: number;
@@ -142,11 +158,11 @@ const COPY: Record<
     liveLabel: 'Live Notion',
     pocLabel: 'Notion Snapshot',
     hintNotion:
-      'Float & drag with subtle weight · Hover gently to highlight links · Open Space View for constellation zoom',
+      '3D floating constellation · Drag empty space to orbit 3D · Hover gently to highlight · Open Space View for deep zoom',
     hintEng:
-      'Float & drag nodes · Hover gently to inspect · Click any NT-0x note node to read or expand to Space View',
+      '3D floating nodes · Drag empty space to orbit 3D · Click NT-0x note nodes to read or expand to Space View',
     hintFullscreen:
-      'Click any star to zoom into its constellation · Drag gently to pull · Drag empty space to pan · Esc to release',
+      'Click any star to zoom into its 3D constellation · Drag empty space to orbit 3D · Drag any node gently · Esc to release',
     reset: 'Reset',
     refresh: 'Sync',
     fullscreen: 'Space View',
@@ -178,11 +194,11 @@ const COPY: Record<
     liveLabel: 'Notion Live',
     pocLabel: 'Snapshot Notion',
     hintNotion:
-      'Node mengambang tanpa gravitasi · Hover perlahan untuk sorot relasi · Buka Layar Penuh untuk mode rasi bintang',
+      'Ruang 3D tanpa gravitasi · Seret area kosong untuk putar 3D · Hover perlahan untuk sorot relasi · Buka Layar Penuh',
     hintEng:
-      'Seret node perlahan · Hover untuk ringkasan · Klik NT-0x untuk membaca atau buka Layar Penuh',
+      'Ruang 3D mengambang · Seret area kosong untuk putar 3D · Klik NT-0x untuk membaca atau buka Layar Penuh',
     hintFullscreen:
-      'Klik satu node untuk zoom ke jalur rasi bintang · Seret node perlahan · Seret ruang kosong untuk geser · Esc untuk lepas fokus',
+      'Klik satu node untuk zoom rasi bintang 3D · Seret ruang kosong untuk orbit 3D · Seret node perlahan · Esc untuk lepas fokus',
     reset: 'Reset',
     refresh: 'Sinkron',
     fullscreen: 'Layar Penuh',
@@ -275,6 +291,77 @@ function createSpaceDust(count: number): DustParticle[] {
   return particles;
 }
 
+interface Camera3DState {
+  x: number;
+  y: number;
+  zoom: number;
+  yaw: number;
+  pitch: number;
+  targetX: number;
+  targetY: number;
+  targetZoom: number;
+  targetYaw: number;
+  targetPitch: number;
+}
+
+function projectPoint3D(
+  x: number,
+  y: number,
+  z: number,
+  cam: Camera3DState,
+  centerX: number,
+  centerY: number,
+  focal: number
+) {
+  const cosY = Math.cos(cam.yaw);
+  const sinY = Math.sin(cam.yaw);
+  const cosP = Math.cos(cam.pitch);
+  const sinP = Math.sin(cam.pitch);
+
+  const rx = x * cosY + z * sinY;
+  const rz1 = -x * sinY + z * cosY;
+  const ry = y * cosP - rz1 * sinP;
+  const cz = y * sinP + rz1 * cosP;
+
+  const persp = focal / Math.max(220, focal + cz);
+  const depthScale = persp * cam.zoom;
+  return {
+    cx: rx,
+    cy: ry,
+    cz,
+    persp,
+    depthScale,
+    sx: centerX + (rx + cam.x) * depthScale,
+    sy: centerY + (ry + cam.y) * depthScale,
+  };
+}
+
+function unprojectAtDepth3D(
+  screenX: number,
+  screenY: number,
+  cz: number,
+  cam: Camera3DState,
+  centerX: number,
+  centerY: number,
+  focal: number
+) {
+  const persp = focal / Math.max(220, focal + cz);
+  const depthScale = Math.max(0.15, persp * cam.zoom);
+  const rx = (screenX - centerX) / depthScale - cam.x;
+  const ry = (screenY - centerY) / depthScale - cam.y;
+
+  const cosP = Math.cos(-cam.pitch);
+  const sinP = Math.sin(-cam.pitch);
+  const y = ry * cosP - cz * sinP;
+  const rz1 = ry * sinP + cz * cosP;
+
+  const cosY = Math.cos(-cam.yaw);
+  const sinY = Math.sin(-cam.yaw);
+  const x = rx * cosY + rz1 * sinY;
+  const z = -rx * sinY + rz1 * cosY;
+  return { x, y, z };
+}
+
 export function NeuralKnowledgeGraph({
   locale,
   isDark,
@@ -298,11 +385,12 @@ export function NeuralKnowledgeGraph({
   const nodesRef = useRef<SimNode[]>([]);
   const dustRef = useRef<DustParticle[]>(createSpaceDust(220));
 
-  // Pointer, weighted drag, and panning refs
+  // Pointer, 3D drag, and 3D orbit refs
   const dragNodeRef = useRef<SimNode | null>(null);
-  const dragTargetRef = useRef<{ x: number; y: number } | null>(null);
-  const panActiveRef = useRef(false);
-  const panLastScreenRef = useRef<{ x: number; y: number } | null>(null);
+  const dragTargetRef = useRef<{ x: number; y: number; z: number } | null>(null);
+  const dragDepthRef = useRef<number>(0);
+  const orbitActiveRef = useRef(false);
+  const orbitLastScreenRef = useRef<{ x: number; y: number } | null>(null);
   const pointerDownScreenRef = useRef<{ x: number; y: number } | null>(null);
 
   // Delayed & eased hover refs (prevents sudden hover snaps)
@@ -310,14 +398,18 @@ export function NeuralKnowledgeGraph({
   const committedHoverIdRef = useRef<string | null>(null);
   const hoverTimerRef = useRef<number | null>(null);
 
-  // Smooth camera state (pan + zoom — eased every frame)
-  const cameraRef = useRef({
+  // Smooth 3D perspective camera state (pan + zoom + 3D yaw/pitch orbit — eased every frame)
+  const cameraRef = useRef<Camera3DState>({
     x: 0,
     y: 0,
     zoom: 1,
+    yaw: 0.12,
+    pitch: -0.07,
     targetX: 0,
     targetY: 0,
     targetZoom: 1,
+    targetYaw: 0.12,
+    targetPitch: -0.07,
   });
 
   // Edge visual interpolation map (for silky ease-in-out glow & fade)
@@ -520,6 +612,10 @@ export function NeuralKnowledgeGraph({
       cam.targetY = 0;
       cam.zoom = reducedMotion ? 1 : 0.36;
       cam.targetZoom = reducedMotion ? 1 : 0.36;
+      cam.yaw = reducedMotion ? 0.12 : -0.18;
+      cam.targetYaw = reducedMotion ? 0.12 : -0.18;
+      cam.pitch = reducedMotion ? -0.07 : -0.16;
+      cam.targetPitch = reducedMotion ? -0.07 : -0.16;
       introAnimRef.current = {
         active: false,
         startTime: 0,
@@ -534,6 +630,10 @@ export function NeuralKnowledgeGraph({
       if (reducedMotion) {
         cam.zoom = 1;
         cam.targetZoom = 1;
+        cam.yaw = 0.12;
+        cam.targetYaw = 0.12;
+        cam.pitch = -0.07;
+        cam.targetPitch = -0.07;
         introAnimRef.current = {
           active: false,
           startTime: 0,
@@ -553,6 +653,8 @@ export function NeuralKnowledgeGraph({
       cam.targetX = 0;
       cam.targetY = 0;
       cam.targetZoom = 1;
+      cam.targetYaw = 0.12;
+      cam.targetPitch = -0.07;
       introAnimRef.current = {
         active: true,
         startTime: performance.now(),
@@ -574,7 +676,7 @@ export function NeuralKnowledgeGraph({
     }
   }, [fullscreenMode, entranceStage]);
 
-  // Frame camera smoothly onto a focused constellation (Fullscreen mode only)
+  // Frame 3D camera smoothly onto a focused constellation (Fullscreen mode only)
   const frameConstellation = useCallback((nodeId: string | null) => {
     const container = containerRef.current;
     if (!container) return;
@@ -586,6 +688,8 @@ export function NeuralKnowledgeGraph({
       cam.targetX = 0;
       cam.targetY = 0;
       cam.targetZoom = 1;
+      cam.targetYaw = 0.12;
+      cam.targetPitch = -0.07;
       setZoomReadout(100);
       return;
     }
@@ -602,35 +706,30 @@ export function NeuralKnowledgeGraph({
     let minY = Infinity;
     let maxY = -Infinity;
     for (const n of cluster) {
-      if (n.px < minX) minX = n.px;
-      if (n.px > maxX) maxX = n.px;
-      if (n.py < minY) minY = n.py;
-      if (n.py > maxY) maxY = n.py;
+      if (n.cx < minX) minX = n.cx;
+      if (n.cx > maxX) maxX = n.cx;
+      if (n.cy < minY) minY = n.cy;
+      if (n.cy > maxY) maxY = n.cy;
     }
 
-    // Weight centroid slightly toward the clicked parent star so it feels anchored
+    // Weight centroid slightly toward the clicked parent star so it feels anchored in 3D space
     const boxCenterX = (minX + maxX) * 0.5;
     const boxCenterY = (minY + maxY) * 0.5;
-    const targetWorldX = focusNode.px * 0.45 + boxCenterX * 0.55;
-    const targetWorldY = focusNode.py * 0.45 + boxCenterY * 0.55;
+    const targetCamX = focusNode.cx * 0.45 + boxCenterX * 0.55;
+    const targetCamY = focusNode.cy * 0.45 + boxCenterY * 0.55;
 
-    // Reserve gentle breathing room on the right for the vertical controls rail & bottom-left inspector
     const rightRailReserve = width >= 768 ? 170 : 76;
     const usableW = Math.max(240, width - rightRailReserve - 80);
     const usableH = Math.max(240, height - 170);
-    const spanX = Math.max(150, maxX - minX + 130);
-    const spanY = Math.max(150, maxY - minY + 130);
+    const spanX = Math.max(165, maxX - minX + 145);
+    const spanY = Math.max(165, maxY - minY + 145);
 
     const fitZoom = Math.min(usableW / spanX, usableH / spanY);
-    const targetZoom = Math.max(1.38, Math.min(2.15, Number(fitZoom.toFixed(2))));
-
-    // Offset slightly left so the focused constellation stays balanced beside the right vertical controls
-    const horizontalBias = width >= 768 ? -rightRailReserve * 0.34 : 0;
-    const verticalBias = -24;
+    const targetZoom = Math.max(1.32, Math.min(2.1, Number(fitZoom.toFixed(2))));
 
     cam.targetZoom = targetZoom;
-    cam.targetX = width / 2 + horizontalBias - targetWorldX;
-    cam.targetY = height / 2 + verticalBias - targetWorldY;
+    cam.targetX = -targetCamX;
+    cam.targetY = -targetCamY - 14;
     setZoomReadout(Math.round(targetZoom * 100));
   }, []);
 
@@ -680,6 +779,8 @@ export function NeuralKnowledgeGraph({
     cam.targetX = 0;
     cam.targetY = 0;
     cam.targetZoom = 1;
+    cam.targetYaw = fullscreenModeRef.current ? 0.12 : 0.08;
+    cam.targetPitch = fullscreenModeRef.current ? -0.07 : -0.05;
     setZoomReadout(100);
     setResetSeed((s) => s + 1);
   }, []);
@@ -702,25 +803,41 @@ export function NeuralKnowledgeGraph({
       ? 460
       : 420;
 
-    // Reset camera gently on dataset switch or explicit reset (hold pulled-back deep-space framing during standby)
+    // Reset 3D camera gently on dataset switch or explicit reset (hold pulled-back deep-space framing during standby)
+    const defaultYaw = fullscreenMode ? 0.12 : 0.08;
+    const defaultPitch = fullscreenMode ? -0.07 : -0.05;
     const startPulledBack = fullscreenMode && !reducedMotion && entranceStageRef.current === 'standby';
     const initialZoom = startPulledBack ? 0.36 : 1;
     cameraRef.current = {
       x: 0,
       y: 0,
       zoom: initialZoom,
+      yaw: startPulledBack ? -0.18 : defaultYaw,
+      pitch: startPulledBack ? -0.16 : defaultPitch,
       targetX: 0,
       targetY: 0,
       targetZoom: initialZoom,
+      targetYaw: startPulledBack ? -0.18 : defaultYaw,
+      targetPitch: startPulledBack ? -0.16 : defaultPitch,
     };
     setZoomReadout(100);
     edgeVisualRef.current.clear();
 
-    const initNodes = (w: number, h: number) => {
-      const usableW = fullscreenMode && w >= 768 ? w - 150 : w;
-      const offsetX = fullscreenMode && w >= 768 ? 16 : 0;
+    const getFocalLength = () => (fullscreenMode ? 880 : 680);
+    const getProjectionCenter = (w: number, h: number) => ({
+      cx: fullscreenMode && w >= 768 ? (w - 156) * 0.5 + 10 : w * 0.5,
+      cy: h * 0.5,
+    });
 
-      nodesRef.current = activeGraphRef.current.nodes.map((node, idx) => {
+    // Initialize nodes in genuine 3D space (hx, hy, hz) and apply bounded magnetic pre-relaxation so ZERO nodes overlap
+    const initNodes = (w: number, h: number) => {
+      const usableW = fullscreenMode && w >= 768 ? w - 160 : w;
+      const spreadX = Math.max(320, usableW * (fullscreenMode ? 1.08 : 0.94));
+      const spreadY = Math.max(260, h * (fullscreenMode ? 0.96 : 0.9));
+      const depthSpan = fullscreenMode ? 360 : 210;
+      const goldenAngle = 2.39996323;
+
+      const created: SimNode[] = activeGraphRef.current.nodes.map((node, idx) => {
         const isBridge =
           (node.group === 'kotoba' || node.group === 'bunpou') &&
           (node.meta?.connectionCount ?? 0) >= 2;
@@ -728,11 +845,11 @@ export function NeuralKnowledgeGraph({
           node.group === 'hub' || node.group === 'core'
             ? fullscreenMode
               ? 13.5
-              : 13
+              : 12.5
             : node.group === 'nikki' || node.group === 'topic'
             ? fullscreenMode
               ? 10.5
-              : 10
+              : 9.5
             : isBridge
             ? 9.5
             : node.group === 'note'
@@ -748,22 +865,132 @@ export function NeuralKnowledgeGraph({
             ? 1.45
             : 1.15;
 
+        const baseX = (node.x - 0.5) * spreadX;
+        const baseY = (node.y - 0.5) * spreadY;
+
+        // Distribute nodes organically across foreground & background 3D shells by semantic role
+        let baseZ = 0;
+        if (node.group === 'hub' || node.group === 'core') {
+          baseZ = 0;
+        } else if (node.group === 'nikki' || node.group === 'topic') {
+          baseZ = Math.sin(idx * goldenAngle + 0.5) * (depthSpan * 0.42);
+        } else if (isBridge) {
+          baseZ = Math.cos(idx * goldenAngle + 1.1) * (depthSpan * 0.34);
+        } else {
+          const shellSign = idx % 2 === 0 ? 1 : -1;
+          const shellAmp = 0.32 + ((idx * 37) % 100) / 100 * 0.4;
+          baseZ = shellSign * depthSpan * shellAmp;
+        }
+
         return {
           ...node,
-          px: offsetX + node.x * usableW,
-          py: node.y * h,
-          vx: 0,
-          vy: 0,
+          hx: baseX,
+          hy: baseY,
+          hz: baseZ,
+          px: baseX,
+          py: baseY,
+          pz: baseZ,
+          magX: 0,
+          magY: 0,
+          magZ: 0,
+          cx: baseX,
+          cy: baseY,
+          cz: baseZ,
+          sx: w * 0.5 + baseX,
+          sy: h * 0.5 + baseY,
+          depthScale: 1,
           radius,
           mass,
           driftPhaseX: idx * 1.93 + 0.4,
           driftPhaseY: idx * 2.47 + 1.1,
-          driftSpeed: 0.0055 + (idx % 5) * 0.0009,
+          driftPhaseZ: idx * 1.61 + 2.3,
+          driftSpeed: 0.0052 + (idx % 5) * 0.0008,
           visualAlpha: 1,
           hoverWeight: 0,
           focusWeight: 0,
         };
       });
+
+      // Deterministic 3D opposite-pole magnetic pre-relaxation:
+      // Gently spreads cramped nodes across 3D X/Y/Z so NO nodes or labels overlap, while freely letting distant nodes stay far apart.
+      const maxXBound = spreadX * (fullscreenMode ? 0.72 : 0.56);
+      const maxYBound = spreadY * (fullscreenMode ? 0.66 : 0.54);
+      const maxZBound = depthSpan * 0.78;
+      const baseClearance = fullscreenMode ? 104 : 76;
+
+      for (let iter = 0; iter < 42; iter++) {
+        for (let i = 0; i < created.length; i++) {
+          const a = created[i];
+          const aWeight = a.group === 'hub' || a.group === 'core' ? 0.14 : 1;
+          const aLabelW = Math.min(64, Math.max(28, a.label.length * 4.2));
+
+          for (let j = i + 1; j < created.length; j++) {
+            const b = created[j];
+            const bWeight = b.group === 'hub' || b.group === 'core' ? 0.14 : 1;
+            const bLabelW = Math.min(64, Math.max(28, b.label.length * 4.2));
+
+            let dx = b.hx - a.hx;
+            let dy = b.hy - a.hy;
+            let dz = b.hz - a.hz;
+
+            const d3 = Math.hypot(dx, dy, dz * 0.92);
+            const min3D = a.radius + b.radius + baseClearance;
+
+            // Also ensure front-view screen footprints (with text labels) don't stack directly on top of each other
+            const minScreenX = aLabelW + bLabelW + (fullscreenMode ? 18 : 10);
+            const minScreenY = fullscreenMode ? 44 : 34;
+            const screenOverlap =
+              Math.abs(dx) < minScreenX &&
+              Math.abs(dy) < minScreenY &&
+              Math.abs(dz) < (fullscreenMode ? 130 : 88);
+
+            if (d3 >= min3D && !screenOverlap) continue;
+
+            if (d3 < 0.01) {
+              const angle = (i * 13 + j * 7) * 0.73;
+              dx = Math.cos(angle);
+              dy = Math.sin(angle);
+              dz = ((i + j) % 2 === 0 ? 1 : -1) * 0.8;
+            }
+
+            const invD = 1 / Math.max(1, Math.hypot(dx, dy, dz));
+            const ux = dx * invD;
+            const uy = dy * invD;
+            let uz = dz * invD;
+            if (Math.abs(uz) < 0.25) {
+              uz = ((i + j) % 2 === 0 ? 1 : -1) * 0.42;
+            }
+
+            const push3D = d3 < min3D ? Math.min(18, (min3D - d3) * 0.22) : 0;
+            const pushLabel = screenOverlap ? (fullscreenMode ? 8.5 : 6.5) : 0;
+            const totalPush = push3D + pushLabel;
+            const wSum = aWeight + bWeight;
+
+            a.hx -= ux * totalPush * (aWeight / wSum);
+            a.hy -= uy * totalPush * (aWeight / wSum);
+            a.hz -= uz * totalPush * 0.9 * (aWeight / wSum);
+
+            b.hx += ux * totalPush * (bWeight / wSum);
+            b.hy += uy * totalPush * (bWeight / wSum);
+            b.hz += uz * totalPush * 0.9 * (bWeight / wSum);
+          }
+        }
+
+        // Gentle outer envelope only to keep the 3D field frameable without compressing spaced-out nodes
+        for (const n of created) {
+          n.hx = Math.max(-maxXBound, Math.min(maxXBound, n.hx));
+          n.hy = Math.max(-maxYBound, Math.min(maxYBound, n.hy));
+          n.hz = Math.max(-maxZBound, Math.min(maxZBound, n.hz));
+        }
+      }
+
+      for (const n of created) {
+        n.px = n.hx;
+        n.py = n.hy;
+        n.pz = n.hz;
+      }
+
+      nodesRef.current = created;
     };
 
     const resize = () => {
@@ -791,8 +1018,10 @@ export function NeuralKnowledgeGraph({
         const sx = width / prevW;
         const sy = height / prevH;
         for (const n of nodesRef.current) {
-          n.px = Math.max(44, Math.min(width - 44, n.px * sx));
-          n.py = Math.max(40, Math.min(height - 40, n.py * sy));
+          n.hx *= sx;
+          n.hy *= sy;
+          n.px *= sx;
+          n.py *= sy;
         }
       }
     };
@@ -807,32 +1036,33 @@ export function NeuralKnowledgeGraph({
     });
     observer.observe(container);
 
-    const toWorld = (clientX: number, clientY: number) => {
+    const getScreenPoint = (clientX: number, clientY: number) => {
       const rect = canvas.getBoundingClientRect();
-      const sx = clientX - rect.left;
-      const sy = clientY - rect.top;
-      const cam = cameraRef.current;
       return {
-        x: (sx - width / 2) / cam.zoom + width / 2 - cam.x,
-        y: (sy - height / 2) / cam.zoom + height / 2 - cam.y,
-        sx,
-        sy,
+        sx: clientX - rect.left,
+        sy: clientY - rect.top,
       };
     };
 
-    const findNodeAt = (wx: number, wy: number): SimNode | null => {
+    // Hit-test in projected 2D screen space, prioritizing foreground (smallest cz) stars first!
+    const findNodeAtScreen = (sx: number, sy: number): SimNode | null => {
       const visible = visibleNodeIdsRef.current;
-      const hitPad = fullscreenMode ? 14 : 11;
-      for (let i = nodesRef.current.length - 1; i >= 0; i--) {
+      const hitPad = fullscreenMode ? 13 : 10;
+      let best: SimNode | null = null;
+      let bestCz = Infinity;
+
+      for (let i = 0; i < nodesRef.current.length; i++) {
         const n = nodesRef.current[i];
         if (!visible.has(n.id)) continue;
-        const dx = wx - n.px;
-        const dy = wy - n.py;
-        if (dx * dx + dy * dy <= (n.radius + hitPad) * (n.radius + hitPad)) {
-          return n;
+        const dx = sx - n.sx;
+        const dy = sy - n.sy;
+        const r = Math.max(8, n.radius * n.depthScale) + hitPad;
+        if (dx * dx + dy * dy <= r * r && n.cz < bestCz) {
+          best = n;
+          bestCz = n.cz;
         }
       }
-      return null;
+      return best;
     };
 
     // Delayed smooth hover commitment (no sudden flash when gliding cursor across nodes)
@@ -852,7 +1082,6 @@ export function NeuralKnowledgeGraph({
           committedHoverIdRef.current = nextId;
           if (nextId) {
             playHoverTick(soundEnabledRef.current);
-            // Update inline inspector gently without disturbing node physics
             if (!fullscreenModeRef.current || !focusedNodeIdRef.current) {
               setActiveNodeId(nextId);
             }
@@ -867,54 +1096,70 @@ export function NeuralKnowledgeGraph({
         introAnimRef.current.alpha = 1;
         introAnimRef.current.dustReveal = 1;
       }
-      const pt = toWorld(e.clientX, e.clientY);
+      const pt = getScreenPoint(e.clientX, e.clientY);
       pointerDownScreenRef.current = { x: pt.sx, y: pt.sy };
-      const hit = findNodeAt(pt.x, pt.y);
+      const hit = findNodeAtScreen(pt.sx, pt.sy);
 
       if (hit) {
         dragNodeRef.current = hit;
-        dragTargetRef.current = { x: pt.x, y: pt.y };
+        dragDepthRef.current = hit.cz;
+        const center = getProjectionCenter(width, height);
+        dragTargetRef.current = unprojectAtDepth3D(
+          pt.sx,
+          pt.sy,
+          hit.cz,
+          cameraRef.current,
+          center.cx,
+          center.cy,
+          getFocalLength()
+        );
         canvas.setPointerCapture(e.pointerId);
         canvas.style.cursor = 'grabbing';
-      } else if (fullscreenModeRef.current) {
-        panActiveRef.current = true;
-        panLastScreenRef.current = { x: pt.sx, y: pt.sy };
+      } else {
+        // Dragging empty space smoothly orbits the 3D space (both fullscreen and inline)
+        orbitActiveRef.current = true;
+        orbitLastScreenRef.current = { x: pt.sx, y: pt.sy };
         canvas.setPointerCapture(e.pointerId);
         canvas.style.cursor = 'grabbing';
       }
     };
 
     const onPointerMove = (e: PointerEvent) => {
-      const pt = toWorld(e.clientX, e.clientY);
+      const pt = getScreenPoint(e.clientX, e.clientY);
 
       if (dragNodeRef.current) {
-        dragTargetRef.current = { x: pt.x, y: pt.y };
+        const center = getProjectionCenter(width, height);
+        dragTargetRef.current = unprojectAtDepth3D(
+          pt.sx,
+          pt.sy,
+          dragDepthRef.current,
+          cameraRef.current,
+          center.cx,
+          center.cy,
+          getFocalLength()
+        );
         canvas.style.cursor = 'grabbing';
         return;
       }
 
-      if (panActiveRef.current && panLastScreenRef.current) {
+      if (orbitActiveRef.current && orbitLastScreenRef.current) {
         const cam = cameraRef.current;
-        const dx = (pt.sx - panLastScreenRef.current.x) / cam.zoom;
-        const dy = (pt.sy - panLastScreenRef.current.y) / cam.zoom;
-        cam.targetX += dx;
-        cam.targetY += dy;
-        panLastScreenRef.current = { x: pt.sx, y: pt.sy };
+        const dx = pt.sx - orbitLastScreenRef.current.x;
+        const dy = pt.sy - orbitLastScreenRef.current.y;
+        cam.targetYaw += dx * 0.0046;
+        cam.targetPitch = Math.max(-0.82, Math.min(0.82, cam.targetPitch + dy * 0.0042));
+        orbitLastScreenRef.current = { x: pt.sx, y: pt.sy };
         canvas.style.cursor = 'grabbing';
         return;
       }
 
-      const hit = findNodeAt(pt.x, pt.y);
+      const hit = findNodeAtScreen(pt.sx, pt.sy);
       scheduleHoverCommit(hit ? hit.id : null);
-      canvas.style.cursor = hit
-        ? 'pointer'
-        : fullscreenModeRef.current
-        ? 'grab'
-        : 'default';
+      canvas.style.cursor = hit ? 'pointer' : 'grab';
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      const pt = toWorld(e.clientX, e.clientY);
+      const pt = getScreenPoint(e.clientX, e.clientY);
       const down = pointerDownScreenRef.current;
       const dragged = dragNodeRef.current;
       const dist = down ? Math.hypot(pt.sx - down.x, pt.sy - down.y) : 99;
@@ -922,7 +1167,7 @@ export function NeuralKnowledgeGraph({
       if (dragged && dist < 6) {
         playKeyClick(soundEnabledRef.current);
         if (fullscreenModeRef.current) {
-          // Fullscreen constellation click: toggle focus & zoom in on clicked star + bound neighbors
+          // Fullscreen constellation click: toggle focus & zoom in on clicked star + bound 3D neighbors
           const nextFocus = focusedNodeIdRef.current === dragged.id ? null : dragged.id;
           focusStarNode(nextFocus);
         } else {
@@ -939,14 +1184,14 @@ export function NeuralKnowledgeGraph({
 
       dragNodeRef.current = null;
       dragTargetRef.current = null;
-      panActiveRef.current = false;
-      panLastScreenRef.current = null;
+      orbitActiveRef.current = false;
+      orbitLastScreenRef.current = null;
       pointerDownScreenRef.current = null;
 
       if (canvas.hasPointerCapture(e.pointerId)) {
         canvas.releasePointerCapture(e.pointerId);
       }
-      canvas.style.cursor = fullscreenModeRef.current ? 'grab' : 'default';
+      canvas.style.cursor = 'grab';
     };
 
     const onPointerLeave = () => {
@@ -991,8 +1236,10 @@ export function NeuralKnowledgeGraph({
       const focusId = isFull ? focusedNodeIdRef.current : null;
       const hoverId = committedHoverIdRef.current;
       const cam = cameraRef.current;
+      const focal = getFocalLength();
+      const projCenter = getProjectionCenter(width, height);
 
-      // Cinematic deep-space camera zoom-in dive or normal ease-out camera glide
+      // Cinematic deep-space 3D camera zoom-in dive or smooth ease-out 3D orbit/pan/zoom
       let introAlpha = 1;
       let dustReveal = 1;
       const intro = introAnimRef.current;
@@ -1002,21 +1249,25 @@ export function NeuralKnowledgeGraph({
         cam.y = 0;
         cam.zoom = 0.36;
         cam.targetZoom = 0.36;
+        cam.yaw = -0.18;
+        cam.targetYaw = -0.18;
+        cam.pitch = -0.16;
+        cam.targetPitch = -0.16;
         introAlpha = 0;
         dustReveal = 0;
       } else if (isFull && !reducedMotion && intro.active) {
         const elapsed = performance.now() - intro.startTime;
         const rawT = Math.max(0, Math.min(1, elapsed / intro.duration));
-        // Silky quartic ease-out dive: swift glide in from deep space, weightless deceleration into constellation
         const zoomEase = 1 - Math.pow(1 - rawT, 4);
         cam.x += (cam.targetX - cam.x) * 0.08;
         cam.y += (cam.targetY - cam.y) * 0.08;
         cam.zoom = 0.36 + (1.0 - 0.36) * zoomEase;
         cam.targetZoom = 1.0;
+        cam.yaw = -0.18 + (defaultYaw - -0.18) * zoomEase;
+        cam.pitch = -0.16 + (defaultPitch - -0.16) * zoomEase;
 
         dustReveal = Math.min(1, rawT * 1.75);
         const nodeT = Math.max(0, Math.min(1, (rawT - 0.05) / 0.72));
-        // Smoothstep fade-in so nodes bloom organically during the zoom dive
         introAlpha = nodeT * nodeT * (3 - 2 * nodeT);
         intro.alpha = introAlpha;
         intro.dustReveal = dustReveal;
@@ -1027,6 +1278,8 @@ export function NeuralKnowledgeGraph({
           intro.dustReveal = 1;
           cam.zoom = 1;
           cam.targetZoom = 1;
+          cam.yaw = defaultYaw;
+          cam.pitch = defaultPitch;
           introAlpha = 1;
           dustReveal = 1;
         }
@@ -1035,61 +1288,108 @@ export function NeuralKnowledgeGraph({
         cam.x += (cam.targetX - cam.x) * camEase;
         cam.y += (cam.targetY - cam.y) * camEase;
         cam.zoom += (cam.targetZoom - cam.zoom) * camEase;
+        cam.yaw += (cam.targetYaw - cam.yaw) * camEase;
+        cam.pitch += (cam.targetPitch - cam.pitch) * camEase;
       }
 
-      const usableW = isFull && width >= 768 ? width - 150 : width;
-      const offsetX = isFull && width >= 768 ? 16 : 0;
+      // 1. 3D Calm Zero-Gravity Floating + Strictly Local Opposite-Pole Magnetic Cushion (ZERO bounce, ZERO chain reaction)
+      const magBubble = isFull ? 116 : 86;
+      const maxMagShift = isFull ? 24 : 18;
+      const floatReturnEase = reducedMotion ? 0.35 : 0.036;
+      const magEase = reducedMotion ? 0.4 : 0.065;
 
-      // 1. Calm Zero-Gravity Floating Return (Always glides back to original home with ZERO bounce/overshoot)
       for (let i = 0; i < nodes.length; i++) {
         const a = nodes[i];
         const driftX = reducedMotion
           ? 0
-          : Math.sin(step * a.driftSpeed + a.driftPhaseX) * (isFull ? 9 : 6);
+          : Math.sin(step * a.driftSpeed + a.driftPhaseX) * (isFull ? 8 : 5.5);
         const driftY = reducedMotion
           ? 0
-          : Math.cos(step * a.driftSpeed * 0.88 + a.driftPhaseY) * (isFull ? 8 : 5);
+          : Math.cos(step * a.driftSpeed * 0.88 + a.driftPhaseY) * (isFull ? 7 : 5);
+        const driftZ = reducedMotion
+          ? 0
+          : Math.sin(step * a.driftSpeed * 0.74 + a.driftPhaseZ) * (isFull ? 11 : 7);
 
         if (dragNodeRef.current === a && dragTargetRef.current) {
-          const nextX = isFull
-            ? dragTargetRef.current.x
-            : Math.max(38, Math.min(width - 38, dragTargetRef.current.x));
-          const nextY = isFull
-            ? dragTargetRef.current.y
-            : Math.max(30, Math.min(height - 34, dragTargetRef.current.y));
-
-          // Smooth direct tracking while dragging (original home anchor a.x / a.y stays unchanged)
-          const dragFollow = reducedMotion ? 1 : 0.32;
-          a.px += (nextX - a.px) * dragFollow;
-          a.py += (nextY - a.py) * dragFollow;
-          a.vx = 0;
-          a.vy = 0;
+          const dragFollow = reducedMotion ? 1 : 0.34;
+          a.px += (dragTargetRef.current.x - a.px) * dragFollow;
+          a.py += (dragTargetRef.current.y - a.py) * dragFollow;
+          a.pz += (dragTargetRef.current.z - a.pz) * dragFollow;
+          a.magX = 0;
+          a.magY = 0;
+          a.magZ = 0;
           continue;
         }
 
-        const homeX = offsetX + a.x * usableW;
-        const homeY = a.y * height;
-        const rawTargetX = homeX + driftX;
-        const rawTargetY = homeY + driftY;
-        const targetPx = isFull ? rawTargetX : Math.max(38, Math.min(width - 38, rawTargetX));
-        const targetPy = isFull ? rawTargetY : Math.max(30, Math.min(height - 34, rawTargetY));
+        const baseX = a.hx + driftX;
+        const baseY = a.hy + driftY;
+        const baseZ = a.hz + driftZ;
 
-        // Pure first-order asymptotic floating glide back to home (zero momentum = zero bounce)
-        const floatReturnEase = reducedMotion ? 0.35 : 0.032;
-        a.px += (targetPx - a.px) * floatReturnEase;
-        a.py += (targetPy - a.py) * floatReturnEase;
-        a.vx = 0;
-        a.vy = 0;
+        // Mild local opposite-pole magnetic cushion: measured against resting anchor (baseX/Y/Z) and softly capped via tanh
+        // so pushing one star near a neighbor gently cushions the neighbor aside without EVER triggering a chain reaction or bounce!
+        let repX = 0;
+        let repY = 0;
+        let repZ = 0;
+
+        for (let j = 0; j < nodes.length; j++) {
+          if (i === j) continue;
+          const b = nodes[j];
+          const dx = baseX - b.px;
+          const dy = baseY - b.py;
+          const dz = baseZ - b.pz;
+          const dist3 = Math.hypot(dx, dy, dz);
+          if (dist3 > 0.001 && dist3 < magBubble) {
+            const norm = 1 - dist3 / magBubble;
+            // Smooth quadratic falloff (0 at boundary, gentle opposite-pole cushion inside)
+            const strength = norm * norm * maxMagShift;
+            repX += (dx / dist3) * strength;
+            repY += (dy / dist3) * strength;
+            repZ += (dz / dist3) * strength;
+          }
+        }
+
+        const repMag = Math.hypot(repX, repY, repZ);
+        if (repMag > 0.001) {
+          const capped = maxMagShift * Math.tanh(repMag / maxMagShift);
+          const scale = capped / repMag;
+          repX *= scale;
+          repY *= scale;
+          repZ *= scale;
+        }
+
+        a.magX += (repX - a.magX) * magEase;
+        a.magY += (repY - a.magY) * magEase;
+        a.magZ += (repZ - a.magZ) * magEase;
+
+        const targetX = baseX + a.magX;
+        const targetY = baseY + a.magY;
+        const targetZ = baseZ + a.magZ;
+
+        // Pure first-order asymptotic floating glide back to 3D home (mathematically zero bounce)
+        a.px += (targetX - a.px) * floatReturnEase;
+        a.py += (targetY - a.py) * floatReturnEase;
+        a.pz += (targetZ - a.pz) * floatReturnEase;
       }
 
-      // 2. Render Background & Space Dust (Fullscreen Dark Space Environment)
+      // Project all 3D nodes into current camera & screen space
+      for (let i = 0; i < nodes.length; i++) {
+        const n = nodes[i];
+        const p = projectPoint3D(n.px, n.py, n.pz, cam, projCenter.cx, projCenter.cy, focal);
+        n.cx = p.cx;
+        n.cy = p.cy;
+        n.cz = p.cz;
+        n.sx = p.sx;
+        n.sy = p.sy;
+        n.depthScale = p.depthScale;
+      }
+
+      // 2. Render Background & 3D Parallax Space Dust (Fullscreen Dark Space Environment)
       ctx.clearRect(0, 0, width, height);
 
       if (isFull) {
-        // Deep cosmic obsidian void with subtle emerald-amber nebula glow
         const bgGrad = ctx.createRadialGradient(
-          width * 0.44 + cam.x * 0.15,
-          height * 0.46 + cam.y * 0.15,
+          width * 0.44 + cam.x * 0.15 - cam.yaw * 70,
+          height * 0.46 + cam.y * 0.15 - cam.pitch * 60,
           20,
           width * 0.5,
           height * 0.5,
@@ -1101,13 +1401,12 @@ export function NeuralKnowledgeGraph({
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, width, height);
 
-        // Subtle emerald & amber nebula wisps
         const emeraldNebula = ctx.createRadialGradient(
-          width * 0.28 + cam.x * 0.12,
-          height * 0.34 + cam.y * 0.12,
+          width * 0.28 + cam.x * 0.12 - cam.yaw * 55,
+          height * 0.34 + cam.y * 0.12 - cam.pitch * 45,
           0,
-          width * 0.28 + cam.x * 0.12,
-          height * 0.34 + cam.y * 0.12,
+          width * 0.28 + cam.x * 0.12 - cam.yaw * 55,
+          height * 0.34 + cam.y * 0.12 - cam.pitch * 45,
           width * 0.38
         );
         emeraldNebula.addColorStop(0, 'rgba(52, 245, 181, 0.055)');
@@ -1116,11 +1415,11 @@ export function NeuralKnowledgeGraph({
         ctx.fillRect(0, 0, width, height);
 
         const amberNebula = ctx.createRadialGradient(
-          width * 0.72 + cam.x * 0.1,
-          height * 0.68 + cam.y * 0.1,
+          width * 0.72 + cam.x * 0.1 + cam.yaw * 45,
+          height * 0.68 + cam.y * 0.1 + cam.pitch * 40,
           0,
-          width * 0.72 + cam.x * 0.1,
-          height * 0.68 + cam.y * 0.1,
+          width * 0.72 + cam.x * 0.1 + cam.yaw * 45,
+          height * 0.68 + cam.y * 0.1 + cam.pitch * 40,
           width * 0.34
         );
         amberNebula.addColorStop(0, 'rgba(244, 124, 60, 0.045)');
@@ -1128,7 +1427,7 @@ export function NeuralKnowledgeGraph({
         ctx.fillStyle = amberNebula;
         ctx.fillRect(0, 0, width, height);
 
-        // Multi-layer Space Dust & Starfield with camera pan + radial depth zoom parallax
+        // Multi-layer Space Dust & Starfield with 3D orbit parallax + radial depth zoom
         const dust = dustRef.current;
         for (let i = 0; i < dust.length; i++) {
           const p = dust[i];
@@ -1138,8 +1437,10 @@ export function NeuralKnowledgeGraph({
           }
 
           const parallax = p.depth * 0.22;
-          const baseX = ((p.x * width + cam.x * parallax) % width + width) % width;
-          const baseY = ((p.y * height + cam.y * parallax) % height + height) % height;
+          const orbitShiftX = -cam.yaw * p.depth * 180;
+          const orbitShiftY = -cam.pitch * p.depth * 160;
+          const baseX = ((p.x * width + cam.x * parallax + orbitShiftX) % width + width) % width;
+          const baseY = ((p.y * height + cam.y * parallax + orbitShiftY) % height + height) % height;
           const depthZoom = 1 + (cam.zoom - 1) * p.depth * 0.55;
           const sx = width * 0.5 + (baseX - width * 0.5) * depthZoom;
           const sy = height * 0.5 + (baseY - height * 0.5) * depthZoom;
@@ -1162,17 +1463,14 @@ export function NeuralKnowledgeGraph({
         }
       }
 
-      // 3. Apply Smooth World Camera Transform
+      // 3. Depth-Sorted 3D World Rendering (Painter's Algorithm: Back-to-Front)
       ctx.save();
-      ctx.translate(width / 2, height / 2);
-      ctx.scale(cam.zoom, cam.zoom);
-      ctx.translate(-width / 2 + cam.x, -height / 2 + cam.y);
 
       const activeContextId = focusId ?? hoverId;
       const connectedToActive = activeContextId ? adj.get(activeContextId) : null;
       const easeRate = reducedMotion ? 0.45 : 0.078; // Smooth ~300ms ease-in-out visual blend
 
-      // 4. Draw Edges (Constellation Paths when focused, soft eased highlight on hover)
+      // 4. Draw 3D Projected Edges (Depth-attenuated, constellation sightlines when focused)
       for (const edge of edges) {
         const s = byId.get(edge.source);
         const t = byId.get(edge.target);
@@ -1212,24 +1510,26 @@ export function NeuralKnowledgeGraph({
         ev.highlight += (targetHighlight - ev.highlight) * easeRate;
         ev.alpha += (targetAlpha - ev.alpha) * easeRate;
 
-        const effectiveEdgeAlpha = ev.alpha * introAlpha;
+        const avgDepthScale = (s.depthScale + t.depthScale) * 0.5;
+        const depthFade = Math.max(0.55, Math.min(1.05, 0.72 + (avgDepthScale / Math.max(0.5, cam.zoom) - 0.7) * 0.65));
+        const effectiveEdgeAlpha = ev.alpha * introAlpha * (isHighlighted ? 1 : depthFade);
         if (effectiveEdgeAlpha <= 0.004) continue;
 
         // Constellation outer luminous halo when focused in fullscreen
         if (isFull && ev.highlight > 0.08 && focusId !== null) {
           ctx.beginPath();
-          ctx.moveTo(s.px, s.py);
-          ctx.lineTo(t.px, t.py);
-          ctx.lineWidth = (3.4 * ev.highlight) / Math.sqrt(cam.zoom);
+          ctx.moveTo(s.sx, s.sy);
+          ctx.lineTo(t.sx, t.sy);
+          ctx.lineWidth = Math.max(1.2, 3.2 * ev.highlight * Math.sqrt(Math.min(1.6, avgDepthScale)));
           ctx.strokeStyle = `rgba(52, 245, 181, ${0.18 * ev.highlight * introAlpha})`;
           ctx.stroke();
         }
 
-        // Primary tether line
+        // Primary 3D tether line
         ctx.beginPath();
-        ctx.moveTo(s.px, s.py);
-        ctx.lineTo(t.px, t.py);
-        ctx.lineWidth = (1 + ev.highlight * 0.95) / Math.sqrt(cam.zoom);
+        ctx.moveTo(s.sx, s.sy);
+        ctx.lineTo(t.sx, t.sy);
+        ctx.lineWidth = Math.max(0.65, (0.95 + ev.highlight * 0.9) * Math.min(1.35, Math.max(0.65, avgDepthScale)));
         if (ev.highlight > 0.05) {
           const r = dark ? Math.round(244 + (52 - 244) * ev.highlight) : Math.round(20 + (0 - 20) * ev.highlight);
           const g = dark ? Math.round(241 + (245 - 241) * ev.highlight) : Math.round(20 + (138 - 20) * ev.highlight);
@@ -1242,24 +1542,26 @@ export function NeuralKnowledgeGraph({
         }
         ctx.stroke();
 
-        // Travelling starlight pulse along bound constellation lines in fullscreen
+        // Travelling starlight pulse along bound 3D constellation lines in fullscreen
         if (isFull && isBoundToFocus && !reducedMotion && ev.highlight > 0.35 && introAlpha > 0.2) {
           const from = edge.source === focusId ? s : t;
           const to = edge.source === focusId ? t : s;
           const phase = ((step * 0.011 + (s.driftPhaseX + t.driftPhaseY) * 0.17) % 1 + 1) % 1;
-          const pulseX = from.px + (to.px - from.px) * phase;
-          const pulseY = from.py + (to.py - from.py) * phase;
+          const pulseX = from.sx + (to.sx - from.sx) * phase;
+          const pulseY = from.sy + (to.sy - from.sy) * phase;
+          const pulseScale = from.depthScale + (to.depthScale - from.depthScale) * phase;
           const pulseAlpha = Math.sin(phase * Math.PI) * 0.9 * ev.highlight * introAlpha;
 
           ctx.beginPath();
-          ctx.arc(pulseX, pulseY, 2.2 / Math.sqrt(cam.zoom), 0, Math.PI * 2);
+          ctx.arc(pulseX, pulseY, Math.max(1.6, 2.3 * Math.min(1.5, pulseScale)), 0, Math.PI * 2);
           ctx.fillStyle = `rgba(186, 255, 231, ${pulseAlpha})`;
           ctx.fill();
         }
       }
 
-      // 5. Draw Nodes & Labels with Smooth Per-Node Easing
-      for (const n of nodes) {
+      // 5. Draw 3D Depth-Sorted Nodes & Labels (Farthest cz first -> Closest cz on top)
+      const sortedNodes = [...nodes].sort((a, b) => b.cz - a.cz);
+      for (const n of sortedNodes) {
         const isVisible = visible.has(n.id);
         const isFocusedStar = focusId === n.id;
         const isBoundNeighbor = activeContextId !== null && Boolean(connectedToActive?.has(n.id));
@@ -1309,15 +1611,30 @@ export function NeuralKnowledgeGraph({
             ? '#7C8594'
             : '#6E6B64';
 
-        const effectiveNodeAlpha = n.visualAlpha * introAlpha;
+        // Atmospheric 3D depth shading: deeper stars recede subtly, foreground stars stay bright & crisp
+        const normalizedDepth = n.depthScale / Math.max(0.35, cam.zoom);
+        const depthAlphaCue = isPartOfActiveCluster
+          ? 1
+          : Math.max(0.62, Math.min(1, 0.72 + (normalizedDepth - 0.74) * 0.75));
+        const effectiveNodeAlpha = n.visualAlpha * introAlpha * depthAlphaCue;
         if (effectiveNodeAlpha <= 0.004) continue;
         ctx.globalAlpha = effectiveNodeAlpha;
+
+        const visualScale = Math.max(0.58, Math.min(1.65, n.depthScale));
+        const scaledRadius = n.radius * visualScale;
 
         // Soft starlight corona in Fullscreen or on eased Hover/Focus
         const glowBoost = Math.max(n.hoverWeight, n.focusWeight);
         if (isFull || glowBoost > 0.05) {
-          const glowRadius = n.radius * (2.2 + glowBoost * 1.4);
-          const glow = ctx.createRadialGradient(n.px, n.py, n.radius * 0.2, n.px, n.py, glowRadius);
+          const glowRadius = scaledRadius * (2.2 + glowBoost * 1.4);
+          const glow = ctx.createRadialGradient(
+            n.sx,
+            n.sy,
+            scaledRadius * 0.2,
+            n.sx,
+            n.sy,
+            glowRadius
+          );
           const glowColor =
             n.group === 'nikki' || n.group === 'note'
               ? '52, 245, 181'
@@ -1329,25 +1646,25 @@ export function NeuralKnowledgeGraph({
           glow.addColorStop(0, `rgba(${glowColor}, ${(isFull ? 0.22 : 0.08) + glowBoost * 0.24})`);
           glow.addColorStop(1, `rgba(${glowColor}, 0)`);
           ctx.beginPath();
-          ctx.arc(n.px, n.py, glowRadius, 0, Math.PI * 2);
+          ctx.arc(n.sx, n.sy, glowRadius, 0, Math.PI * 2);
           ctx.fillStyle = glow;
           ctx.fill();
         }
 
         // Focused constellation celestial double-ring
         if (n.focusWeight > 0.05 && isFull) {
-          const breath = reducedMotion ? 0 : Math.sin(step * 0.04) * 1.6;
+          const breath = reducedMotion ? 0 : Math.sin(step * 0.04) * 1.6 * visualScale;
           ctx.beginPath();
-          ctx.arc(n.px, n.py, n.radius + 9 + breath, 0, Math.PI * 2);
+          ctx.arc(n.sx, n.sy, scaledRadius + 9 * visualScale + breath, 0, Math.PI * 2);
           ctx.strokeStyle = `rgba(52, 245, 181, ${0.42 * n.focusWeight})`;
-          ctx.lineWidth = 1.25 / Math.sqrt(cam.zoom);
+          ctx.lineWidth = Math.max(0.9, 1.2 * Math.sqrt(visualScale));
           ctx.stroke();
 
           ctx.beginPath();
           ctx.setLineDash([3, 4]);
-          ctx.arc(n.px, n.py, n.radius + 16, 0, Math.PI * 2);
+          ctx.arc(n.sx, n.sy, scaledRadius + 16 * visualScale, 0, Math.PI * 2);
           ctx.strokeStyle = `rgba(244, 241, 234, ${0.28 * n.focusWeight})`;
-          ctx.lineWidth = 0.9 / Math.sqrt(cam.zoom);
+          ctx.lineWidth = Math.max(0.75, 0.9 * Math.sqrt(visualScale));
           ctx.stroke();
           ctx.setLineDash([]);
         }
@@ -1360,9 +1677,9 @@ export function NeuralKnowledgeGraph({
           n.group === 'note' ||
           n.hoverWeight > 0.08
         ) {
-          const ringExtra = isBridge ? 5.2 : 3.8 + n.hoverWeight * 2.2;
+          const ringExtra = (isBridge ? 5.0 : 3.6 + n.hoverWeight * 2.0) * visualScale;
           ctx.beginPath();
-          ctx.arc(n.px, n.py, n.radius + ringExtra, 0, Math.PI * 2);
+          ctx.arc(n.sx, n.sy, scaledRadius + ringExtra, 0, Math.PI * 2);
           ctx.strokeStyle = isBridge
             ? dark
               ? 'rgba(52,245,181,0.78)'
@@ -1374,31 +1691,33 @@ export function NeuralKnowledgeGraph({
             : dark
             ? `rgba(244,124,60,${0.36 + n.hoverWeight * 0.35})`
             : `rgba(201,86,30,${0.34 + n.hoverWeight * 0.35})`;
-          ctx.lineWidth = (isBridge ? 1.55 : 1.15) / Math.sqrt(cam.zoom);
+          ctx.lineWidth = Math.max(0.85, (isBridge ? 1.5 : 1.1) * Math.sqrt(visualScale));
           ctx.stroke();
         }
 
-        // Core star body (slight smooth expansion on hover/focus)
-        const drawRadius = n.radius * (1 + n.hoverWeight * 0.14 + n.focusWeight * 0.18);
+        // Core 3D star body (depth-scaled + smooth expansion on hover/focus)
+        const drawRadius = scaledRadius * (1 + n.hoverWeight * 0.14 + n.focusWeight * 0.18);
         ctx.beginPath();
-        ctx.arc(n.px, n.py, drawRadius, 0, Math.PI * 2);
+        ctx.arc(n.sx, n.sy, drawRadius, 0, Math.PI * 2);
         ctx.fillStyle = fill;
         ctx.fill();
 
         // Crisp center pinpoint starlight in fullscreen
         if (isFull) {
           ctx.beginPath();
-          ctx.arc(n.px, n.py, Math.max(1.8, drawRadius * 0.32), 0, Math.PI * 2);
+          ctx.arc(n.sx, n.sy, Math.max(1.5, drawRadius * 0.32), 0, Math.PI * 2);
           ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
           ctx.fill();
         }
 
-        // Label (fades smoothly with node alpha; keeps crisp readability at all zooms)
+        // Label (depth-scaled font size for natural 3D hierarchy, always crisp & legible)
         const labelAlpha =
-          (focusId && !isPartOfActiveCluster ? n.visualAlpha * 0.35 : n.visualAlpha) * introAlpha;
+          (focusId && !isPartOfActiveCluster ? n.visualAlpha * 0.35 : n.visualAlpha) *
+          introAlpha *
+          depthAlphaCue;
         if (labelAlpha > 0.06) {
           ctx.globalAlpha = labelAlpha;
-          const fontSize = Math.max(9.5, Math.min(12.5, 11 / Math.pow(cam.zoom, 0.35)));
+          const fontSize = Math.max(9.2, Math.min(13.2, 10.6 * Math.pow(visualScale, 0.35)));
           ctx.font = `${
             n.group === 'hub' ||
             n.group === 'core' ||
@@ -1411,7 +1730,7 @@ export function NeuralKnowledgeGraph({
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
           ctx.fillStyle = dark ? '#EAE6DD' : '#141413';
-          ctx.fillText(n.label, n.px, n.py + drawRadius + 7);
+          ctx.fillText(n.label, n.sx, n.sy + drawRadius + 6);
         }
       }
 
