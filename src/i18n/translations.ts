@@ -227,6 +227,7 @@ export interface TranslationPack {
     whiteBoneMode: string;
     darkObsidianMode: string;
     replayBoot: string;
+    archiveLabel: string;
   };
 }
 
@@ -489,6 +490,7 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
       whiteBoneMode: 'White Bone',
       darkObsidianMode: 'Dark Obsidian',
       replayBoot: 'Replay Boot',
+      archiveLabel: 'UI Version Archive',
     },
   },
 
@@ -750,6 +752,7 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
       whiteBoneMode: 'Putih Tulang',
       darkObsidianMode: 'Obsidian Gelap',
       replayBoot: 'Ulangi Boot',
+      archiveLabel: 'UI Version Archive',
     },
   },
 
@@ -1011,6 +1014,7 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
       whiteBoneMode: 'ボーンホワイト',
       darkObsidianMode: 'ダークオブシディアン',
       replayBoot: '起動画面再生',
+      archiveLabel: 'UI Version Archive',
     },
   },
 };

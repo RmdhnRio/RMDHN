@@ -34,7 +34,7 @@ const COPY: Record<
   en: {
     badge: 'Brief Reader Mode · 60-Second Scan · Zero Heavy WebGL',
     heading: 'Clear architecture, verifiable credentials, direct source links.',
-    lead: 'Designed for fast recruiter and engineering review. Switch to 3D Console Mode anytime for the interactive Three.js hardware console and ASCII sculptures.',
+    lead: 'Designed for fast recruiter and engineering review. Switch to 3D Console Mode anytime for the interactive Three.js hardware console and real-time glyph renderer.',
     switchConsole: 'Switch to 3D Console Mode',
     careerTitle: '01. Production Engineering Track Record',
     careerItems: [
@@ -58,7 +58,7 @@ const COPY: Record<
   id: {
     badge: 'Brief Reader Mode · Pindai 60 Detik · Tanpa Beban WebGL',
     heading: 'Arsitektur jelas, kredensial terverifikasi, tautan kode langsung.',
-    lead: 'Dirancang agar perekrut dan sesama engineer bisa meninjau profil secara instan. Kapan saja ingin mencoba konsol 3D Three.js dan patung ASCII, cukup beralih ke Console Mode.',
+    lead: 'Dirancang agar perekrut dan sesama engineer bisa meninjau profil secara instan. Kapan saja ingin mencoba konsol 3D Three.js dan real-time glyph renderer, cukup beralih ke Console Mode.',
     switchConsole: 'Beralih ke 3D Console Mode',
     careerTitle: '01. Rekam Jejak Rekayasa Produksi',
     careerItems: [
@@ -82,7 +82,7 @@ const COPY: Record<
   jp: {
     badge: 'Brief リーダーモード · 60秒スキャン最適化 · 軽量表示',
     heading: '明快な設計実績、確かな語学資格、コードへの直接アクセス。',
-    lead: '採用担当者・エンジニアが短時間で主要情報を確認できるよう整理した高コントラスト表示です。3DコンソールやASCII演出はいつでもワンクリックで切り替えられます。',
+    lead: '採用担当者・エンジニアが短時間で主要情報を確認できるよう整理した高コントラスト表示です。3DコンソールやリアルタイムGlyph表現はいつでもワンクリックで切り替えられます。',
     switchConsole: '3Dコンソールモードへ切替',
     careerTitle: '01. 実務開発・アーキテクチャ実績',
     careerItems: [
@@ -118,17 +118,17 @@ export function BriefModeOverview({
   const recentLogs = ENGINEERING_LOGS.slice(0, 3);
 
   return (
-    <div className="space-y-10 sm:space-y-12">
+    <div className="space-y-12 sm:space-y-16">
       {/* Brief Header Intro + 1-Click Return to 3D Console */}
-      <section className="flex flex-col justify-between gap-5 border-b border-[#141413]/10 pb-8 md:flex-row md:items-end dark:border-white/10">
+      <section className="flex flex-col justify-between gap-6 border-b border-[#141413]/22 pb-10 md:flex-row md:items-end dark:border-white/18">
         <div className="max-w-2xl">
-          <p className="font-mono text-xs font-medium text-[#008A60] dark:text-[#34F5B5]">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#008A60] dark:text-[#34F5B5]">
             {c.badge}
           </p>
-          <h1 className="mt-2.5 font-display text-[clamp(1.95rem,3.6vw,3.1rem)] font-extrabold leading-[1.08] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
+          <h1 className="mt-3 font-display text-[clamp(2rem,3.8vw,3.3rem)] font-extrabold leading-[1.04] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
             {c.heading}
           </h1>
-          <p className="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+          <p className="mt-4 max-w-[60ch] text-[15px] leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
             {c.lead}
           </p>
         </div>
@@ -139,9 +139,9 @@ export function BriefModeOverview({
             playKeyClick(soundEnabled);
             onSwitchToConsole();
           }}
-          className="press-scale subtle-neon-ring inline-flex items-center gap-2 self-start rounded-xl border border-[#141413]/16 bg-[#FAF8F3] px-4 py-2.5 text-xs font-semibold text-[#141413] hover:border-[#008A60] md:self-auto dark:border-white/16 dark:bg-[#11141A] dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] whitespace-nowrap cursor-pointer"
+          className="press-scale subtle-neon-ring inline-flex items-center gap-2 self-start rounded-none border border-[#141413] bg-[#141413] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#F4F1EA] transition-colors hover:bg-[#008A60] hover:border-[#008A60] md:self-auto dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#F4F1EA] dark:hover:border-[#F4F1EA] whitespace-nowrap cursor-pointer"
         >
-          <Monitor className="h-3.5 w-3.5 text-[#008A60] dark:text-[#34F5B5]" strokeWidth={1.75} />
+          <Monitor className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span>{c.switchConsole}</span>
         </button>
       </section>
@@ -155,30 +155,30 @@ export function BriefModeOverview({
         onOpenAbout={() => onNavigate('about')}
       />
 
-      {/* Bento Row 1: Production Track Record & Japan/Global Readiness */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <article className="frosted-panel rounded-[24px] p-6 sm:p-7">
-          <h2 className="font-display text-lg font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+      {/* Hairline Matrix Row 1: Production Track Record & Japan/Global Readiness */}
+      <section className="grid grid-cols-1 gap-px border border-[#141413]/22 bg-[#141413]/22 lg:grid-cols-2 dark:border-white/18 dark:bg-white/18">
+        <article className="bg-[#F4F1EA] p-6 sm:p-8 dark:bg-[#0B0D12]">
+          <h2 className="font-display text-lg font-extrabold uppercase tracking-tight text-[#141413] dark:text-[#F4F1EA]">
             {c.careerTitle}
           </h2>
-          <ul className="mt-4 space-y-3 text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+          <ul className="mt-5 space-y-3.5 text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
             {c.careerItems.map((item) => (
-              <li key={item} className="flex items-start gap-2.5">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#008A60] dark:bg-[#34F5B5]" />
+              <li key={item} className="flex items-start gap-3">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-none bg-[#008A60] dark:bg-[#34F5B5]" />
                 <span>{item}</span>
               </li>
             ))}
           </ul>
         </article>
 
-        <article className="frosted-panel rounded-[24px] p-6 sm:p-7">
-          <h2 className="font-display text-lg font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+        <article className="bg-[#F4F1EA] p-6 sm:p-8 dark:bg-[#0B0D12]">
+          <h2 className="font-display text-lg font-extrabold uppercase tracking-tight text-[#141413] dark:text-[#F4F1EA]">
             {c.langTitle}
           </h2>
-          <ul className="mt-4 space-y-3 text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+          <ul className="mt-5 space-y-3.5 text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
             {c.langItems.map((item) => (
-              <li key={item} className="flex items-start gap-2.5">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#C9561E] dark:bg-[#F47C3C]" />
+              <li key={item} className="flex items-start gap-3">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-none bg-[#C9561E] dark:bg-[#F47C3C]" />
                 <span>{item}</span>
               </li>
             ))}
@@ -186,10 +186,10 @@ export function BriefModeOverview({
         </article>
       </section>
 
-      {/* Bento Row 2: Direct GitHub Shortcuts */}
-      <section className="space-y-4">
+      {/* Hairline Matrix Row 2: Direct GitHub Shortcuts */}
+      <section className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+          <h2 className="font-display text-lg font-extrabold uppercase tracking-tight text-[#141413] dark:text-[#F4F1EA]">
             {c.reposTitle}
           </h2>
           <button
@@ -198,14 +198,14 @@ export function BriefModeOverview({
               playHoverTick(soundEnabled);
               onNavigate('projects');
             }}
-            className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#008A60] hover:underline dark:text-[#34F5B5] cursor-pointer"
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#008A60] hover:underline dark:text-[#34F5B5] cursor-pointer"
           >
             <span>{c.reposAll}</span>
             <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-px border border-[#141413]/22 bg-[#141413]/22 sm:grid-cols-2 dark:border-white/18 dark:bg-white/18">
           {topRepos.map((repo) => (
             <a
               key={repo.id}
@@ -213,24 +213,24 @@ export function BriefModeOverview({
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => playHoverTick(soundEnabled)}
-              className="frosted-panel frosted-panel-interactive flex flex-col justify-between rounded-[20px] p-5"
+              className="group flex flex-col justify-between bg-[#FAF8F3] p-6 transition-colors hover:bg-[#141413] hover:text-[#F4F1EA] dark:bg-[#0B0D12] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B]"
             >
               <div>
-                <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#76736B] dark:text-[#848179]">
-                  <span className="inline-flex items-center gap-1.5 text-[#008A60] dark:text-[#34F5B5]">
+                <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#76736B] group-hover:text-[#34F5B5] dark:text-[#848179] dark:group-hover:text-[#008A60]">
+                  <span className="inline-flex items-center gap-1.5 text-[#008A60] group-hover:text-[#34F5B5] dark:text-[#34F5B5] dark:group-hover:text-[#008A60]">
                     <FolderGit2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>{repo.repoName}</span>
                   </span>
                   <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                 </div>
-                <h3 className="mt-2 font-display text-base font-bold text-[#141413] dark:text-[#F4F1EA]">
+                <h3 className="mt-2.5 font-display text-base font-bold text-[#141413] group-hover:text-[#F4F1EA] dark:text-[#F4F1EA] dark:group-hover:text-[#08090B]">
                   {repo.title[locale]}
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                <p className="mt-1.5 text-xs leading-relaxed text-[#52504A] group-hover:text-[#B9B5AA] dark:text-[#B9B5AA] dark:group-hover:text-[#52504A]">
                   {repo.summary[locale]}
                 </p>
               </div>
-              <div className="mt-3 font-mono text-[11px] text-[#76736B] dark:text-[#848179]">
+              <div className="mt-4 font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] group-hover:text-[#9A9891] dark:text-[#848179] dark:group-hover:text-[#52504A]">
                 {repo.stack.join(' · ')}
               </div>
             </a>
@@ -238,10 +238,10 @@ export function BriefModeOverview({
         </div>
       </section>
 
-      {/* Bento Row 3: Latest Engineering Logs */}
-      <section className="frosted-panel rounded-[24px] p-6 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/10 pb-4 dark:border-white/10">
-          <h2 className="font-display text-lg font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+      {/* Hairline Matrix Row 3: Latest Engineering Logs */}
+      <section className="rounded-none border border-[#141413]/22 bg-[#FAF8F3] p-6 sm:p-8 dark:border-white/18 dark:bg-[#0B0D12]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/18 pb-4 dark:border-white/16">
+          <h2 className="font-display text-lg font-extrabold uppercase tracking-tight text-[#141413] dark:text-[#F4F1EA]">
             {c.logsTitle}
           </h2>
           <button
@@ -250,7 +250,7 @@ export function BriefModeOverview({
               playHoverTick(soundEnabled);
               onNavigate('notes');
             }}
-            className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-[#C9561E] hover:underline dark:text-[#F47C3C] cursor-pointer"
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#C9561E] hover:underline dark:text-[#F47C3C] cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
             <span>{c.logsAll}</span>
@@ -258,10 +258,10 @@ export function BriefModeOverview({
           </button>
         </div>
 
-        <ul className="divide-y divide-[#141413]/8 dark:divide-white/8">
+        <ul className="divide-y divide-[#141413]/15 dark:divide-white/12">
           {recentLogs.map((log) => (
             <li key={log.id} className="flex flex-col gap-1.5 py-4 sm:flex-row sm:items-baseline sm:gap-5">
-              <div className="shrink-0 font-mono text-xs tabular-nums text-[#76736B] dark:text-[#848179]">
+              <div className="shrink-0 font-mono text-[11px] uppercase tabular-nums text-[#76736B] dark:text-[#848179]">
                 {log.date} · {log.category}
               </div>
               <div className="min-w-0">

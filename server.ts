@@ -94,7 +94,7 @@ async function startServer() {
 
     app.get('*', (req, res) => {
       const cleanRoute = req.path.replace(/^\/+|\/+$/g, '').toLowerCase();
-      const allowedRoutes = new Set(['projects', 'social', 'notes', 'notes/graph', 'about']);
+      const allowedRoutes = new Set(['projects', 'archive', 'social', 'notes', 'notes/graph', 'about']);
       if (cleanRoute && allowedRoutes.has(cleanRoute)) {
         const prerendered = path.resolve(distDir, `${cleanRoute}.html`);
         if (prerendered.startsWith(distDir + path.sep) && fs.existsSync(prerendered)) {

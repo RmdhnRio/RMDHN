@@ -432,22 +432,23 @@ export function AsciiSculptureCard({
   }, [scrollVelocityRef]);
 
   return (
-    <div className="frosted-panel frosted-panel-interactive flex h-full flex-col justify-between rounded-[24px] p-6 sm:p-7">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="flex h-full flex-col justify-between border border-[#141413]/22 bg-[#FAF8F3] dark:border-white/18 dark:bg-[#0D1014]">
+      {/* Architectural Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#141413]/15 px-5 py-4 sm:px-6 dark:border-white/12">
         <div>
-          <p className="text-xs font-medium text-[#76736B] dark:text-[#9A9891]">
-            Interactive ASCII Projection · Pointer Reactive
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-[#008A60] dark:text-[#34F5B5]">
+            INTERACTIVE ASCII PROJECTION // POINTER REACTIVE
           </p>
-          <h3 className="mt-1 font-display text-xl font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+          <h3 className="mt-1 font-display text-xl font-extrabold uppercase tracking-[-0.02em] text-[#141413] dark:text-[#F4F1EA]">
             Real-Time Glyph Renderer
           </h3>
         </div>
 
-        {/* Interactive Mode Segmented Controls */}
+        {/* Sharp 0px Mode Segmented Controls */}
         <div
           role="group"
           aria-label="3D glyph mode"
-          className="flex flex-wrap items-center gap-1 rounded-xl bg-[#E5E0D5] p-1 dark:bg-[#0B0D10]"
+          className="inline-flex flex-wrap gap-px border border-[#141413]/20 bg-[#141413]/20 dark:border-white/18 dark:bg-white/18"
         >
           {MODES.map((m) => (
             <button
@@ -458,12 +459,12 @@ export function AsciiSculptureCard({
                 playKeyClick(soundEnabled);
                 setMode(m.id);
               }}
-              className={`press-scale subtle-neon-ring rounded-lg px-3 py-1.5 font-mono text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`press-scale subtle-neon-ring px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] whitespace-nowrap shrink-0 transition-[background-color,color] duration-150 cursor-pointer ${
                 mode === m.id
                   ? m.id === 'duck'
                     ? 'bg-[#C9561E] text-[#F4F1EA] dark:bg-[#F47C3C] dark:text-[#08090B]'
                     : 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                  : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                  : 'bg-[#FAF8F3] text-[#52504A] hover:bg-[#141413] hover:text-[#F4F1EA] dark:bg-[#0D1014] dark:text-[#9A9891] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B]'
               }`}
             >
               {m.label}
@@ -472,44 +473,56 @@ export function AsciiSculptureCard({
         </div>
       </div>
 
-      {/* High-Resolution 96×46 Interactive Monospace ASCII Viewport (Auto-fitted so zero clipping occurs) */}
-      <div
-        ref={stageRef}
-        onPointerMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          pointerRef.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-          pointerRef.current.y = ((e.clientY - rect.top) / rect.height) * 2 - 1;
-          pointerRef.current.inside = true;
-        }}
-        onPointerLeave={() => {
-          pointerRef.current.inside = false;
-        }}
-        className="lcd-grid-bg mt-6 flex min-h-[340px] sm:min-h-[380px] items-center justify-center overflow-hidden rounded-[14px] border border-[#141413]/12 bg-[#E8EBE7] p-3 shadow-[inset_0_2px_12px_rgba(20,20,19,0.08)] dark:border-[#34F5B5]/18 dark:bg-[#0B1010] dark:shadow-[inset_0_2px_18px_rgba(0,0,0,0.72)]"
-      >
-        <pre
-          ref={preRef}
-          aria-label={`Interactive 3D ASCII projection of ${mode}`}
-          style={{
-            fontSize: `${Math.max(
-              3.4,
-              Math.min(7.8, stageWidth > 0 ? (stageWidth - 24) / (96 * 0.625) : 6.4)
-            ).toFixed(2)}px`,
+      {/* High-Resolution 96×46 Interactive Monospace ASCII Viewport (Sharp 0px Monolith Frame) */}
+      <div className="p-5 sm:p-6">
+        <div
+          ref={stageRef}
+          onPointerMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            pointerRef.current.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            pointerRef.current.y = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+            pointerRef.current.inside = true;
           }}
-          className={`select-none whitespace-pre font-mono leading-[1.04] ${
-            mode === 'duck'
-              ? isDark
-                ? 'text-[#F59E56]'
-                : 'text-[#9C3F14]'
-              : isDark
-              ? 'text-[#34F5B5]'
-              : 'text-[#0E5C43]'
-          }`}
-        />
-      </div>
+          onPointerLeave={() => {
+            pointerRef.current.inside = false;
+          }}
+          className="lcd-grid-bg relative flex min-h-[340px] sm:min-h-[380px] items-center justify-center overflow-hidden border border-[#141413]/20 bg-[#ECEAE3] p-3 dark:border-[#34F5B5]/24 dark:bg-[#07090B]"
+        >
+          {/* Corner Calibration Marks */}
+          <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 h-2 w-2 bg-[#008A60] dark:bg-[#34F5B5]" />
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-2 right-2 h-2 w-2 bg-[#C9561E] dark:bg-[#F47C3C]" />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-3 top-2.5 font-mono text-[9px] uppercase tracking-[0.16em] text-[#76736B] dark:text-[#848179]"
+          >
+            GRID 96×46 // {mode.toUpperCase()}
+          </span>
 
-      <p className="mt-4 text-xs leading-relaxed text-[#52504A] [text-wrap:pretty] dark:text-[#B9B5AA]">
-        Move your pointer across the glyph stage to rotate the non-orientable 3D Möbius strip, detailed rigged 3D duck mesh, or geometric forms.
-      </p>
+          <pre
+            ref={preRef}
+            aria-label={`Interactive 3D ASCII projection of ${mode}`}
+            style={{
+              fontSize: `${Math.max(
+                3.4,
+                Math.min(7.8, stageWidth > 0 ? (stageWidth - 24) / (96 * 0.625) : 6.4)
+              ).toFixed(2)}px`,
+            }}
+            className={`select-none whitespace-pre font-mono leading-[1.04] ${
+              mode === 'duck'
+                ? isDark
+                  ? 'text-[#F59E56]'
+                  : 'text-[#9C3F14]'
+                : isDark
+                ? 'text-[#34F5B5]'
+                : 'text-[#0E5C43]'
+            }`}
+          />
+        </div>
+
+        <p className="mt-4 font-mono text-[11px] leading-relaxed text-[#52504A] [text-wrap:pretty] dark:text-[#B9B5AA]">
+          Move your pointer across the glyph stage to rotate the non-orientable 3D Möbius strip, detailed rigged 3D duck mesh, or geometric forms.
+        </p>
+      </div>
     </div>
   );
 }

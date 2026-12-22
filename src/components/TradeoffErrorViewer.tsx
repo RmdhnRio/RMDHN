@@ -159,20 +159,20 @@ export function TradeoffErrorViewer({ locale, soundEnabled }: TradeoffErrorViewe
   const isErrorSim = simState !== 'healthy';
 
   return (
-    <div className="mt-6 space-y-6 border-t border-[#141413]/10 pt-6 dark:border-white/10">
+    <div className="mt-8 space-y-6 border-t border-[#141413]/18 pt-7 dark:border-white/14">
       {/* Header + Decision Tabs */}
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div>
-          <p className="font-mono text-[11px] font-medium text-[#008A60] dark:text-[#34F5B5]">
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#008A60] dark:text-[#34F5B5]">
             {c.sectionLabel}
           </p>
-          <h4 className="mt-1 flex items-center gap-2 font-display text-lg font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+          <h4 className="mt-1.5 flex items-center gap-2 font-display text-lg font-extrabold uppercase tracking-[-0.02em] text-[#141413] dark:text-[#F4F1EA]">
             <SlidersHorizontal className="h-4 w-4 text-[#C9561E] dark:text-[#F47C3C]" strokeWidth={1.75} />
             <span>{c.sectionTitle}</span>
           </h4>
         </div>
 
-        <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-[#E5E0D5]/80 p-1 dark:bg-[#0D1015]">
+        <div className="inline-flex flex-wrap gap-px border border-[#141413]/20 bg-[#141413]/20 dark:border-white/18 dark:bg-white/18">
           {FEATURED_TRADEOFFS.map((item, idx) => {
             const active = idx === decisionIdx;
             return (
@@ -184,10 +184,10 @@ export function TradeoffErrorViewer({ locale, soundEnabled }: TradeoffErrorViewe
                   setDecisionIdx(idx);
                   setSelectedApproach('A');
                 }}
-                className={`press-scale rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer ${
+                className={`press-scale px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] whitespace-nowrap transition-[background-color,color] duration-150 cursor-pointer ${
                   active
                     ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                    : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                    : 'bg-[#FAF8F3] text-[#52504A] hover:bg-[#141413] hover:text-[#F4F1EA] dark:bg-[#0D1014] dark:text-[#9A9891] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B]'
                 }`}
               >
                 0{idx + 1}. {item.id === 'seo-prerender-vs-ssr' ? 'SEO Prerender' : 'Dual-Mode 3D'}
@@ -198,39 +198,39 @@ export function TradeoffErrorViewer({ locale, soundEnabled }: TradeoffErrorViewe
       </div>
 
       {/* Context & Honest Ownership Strip */}
-      <div className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
-        <div>
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[#76736B] dark:text-[#848179]">
+      <div className="grid grid-cols-1 gap-px border border-[#141413]/15 bg-[#141413]/15 text-xs sm:grid-cols-2 dark:border-white/14 dark:bg-white/14">
+        <div className="bg-[#FAF8F3] p-4 dark:bg-[#0D1014]">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#76736B] dark:text-[#848179]">
             {c.contextLabel}
           </span>
-          <p className="mt-1 leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+          <p className="mt-1.5 leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
             {decision.context[locale]}
           </p>
         </div>
-        <div>
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.08em] text-[#76736B] dark:text-[#848179]">
+        <div className="bg-[#FAF8F3] p-4 dark:bg-[#0D1014]">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#76736B] dark:text-[#848179]">
             {c.ownerLabel}
           </span>
-          <p className="mt-1 leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+          <p className="mt-1.5 leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
             {decision.responsibility[locale]}
           </p>
         </div>
       </div>
 
       {/* Approach A vs. Approach B Interactive Toggle */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-7">
-          <div className="inline-flex flex-wrap gap-1.5 rounded-xl border border-[#141413]/12 bg-[#FAF8F3]/80 p-1 dark:border-white/12 dark:bg-[#0D1015]/85">
+          <div className="inline-flex flex-wrap gap-px border border-[#141413]/20 bg-[#141413]/20 dark:border-white/18 dark:bg-white/18">
             <button
               type="button"
               onClick={() => {
                 playHoverTick(soundEnabled);
                 setSelectedApproach('A');
               }}
-              className={`press-scale rounded-lg px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+              className={`press-scale px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] whitespace-nowrap transition-[background-color,color] duration-150 cursor-pointer ${
                 selectedApproach === 'A'
-                  ? 'bg-[#008A60] text-white dark:bg-[#34F5B5] dark:text-[#08090B]'
-                  : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                  ? 'bg-[#008A60] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                  : 'bg-[#FAF8F3] text-[#52504A] hover:text-[#141413] dark:bg-[#0D1014] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
               }`}
             >
               {c.approachA}
@@ -241,10 +241,10 @@ export function TradeoffErrorViewer({ locale, soundEnabled }: TradeoffErrorViewe
                 playHoverTick(soundEnabled);
                 setSelectedApproach('B');
               }}
-              className={`press-scale rounded-lg px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer ${
+              className={`press-scale px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] whitespace-nowrap transition-[background-color,color] duration-150 cursor-pointer ${
                 selectedApproach === 'B'
-                  ? 'bg-[#C9561E] text-white dark:bg-[#F47C3C] dark:text-[#08090B]'
-                  : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                  ? 'bg-[#C9561E] text-[#F4F1EA] dark:bg-[#F47C3C] dark:text-[#08090B]'
+                  : 'bg-[#FAF8F3] text-[#52504A] hover:text-[#141413] dark:bg-[#0D1014] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
               }`}
             >
               {c.approachB}
@@ -252,10 +252,10 @@ export function TradeoffErrorViewer({ locale, soundEnabled }: TradeoffErrorViewe
           </div>
 
           <div>
-            <div className="font-display text-base font-bold text-[#141413] dark:text-[#F4F1EA]">
+            <div className="font-display text-base font-extrabold text-[#141413] dark:text-[#F4F1EA]">
               {activeOption.label[locale]}
             </div>
-            <p className="mt-1 font-mono text-[11px] text-[#008A60] dark:text-[#34F5B5]">
+            <p className="mt-1 font-mono text-[11px] font-semibold text-[#008A60] dark:text-[#34F5B5]">
               {activeOption.verdict[locale]}
             </p>
             <p className="mt-2 text-xs leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
@@ -265,7 +265,7 @@ export function TradeoffErrorViewer({ locale, soundEnabled }: TradeoffErrorViewe
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#008A60] dark:text-[#34F5B5]">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#008A60] dark:text-[#34F5B5]">
                 {c.prosLabel}
               </div>
               <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
@@ -279,7 +279,7 @@ export function TradeoffErrorViewer({ locale, soundEnabled }: TradeoffErrorViewe
             </div>
 
             <div>
-              <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#C9561E] dark:text-[#F47C3C]">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#C9561E] dark:text-[#F47C3C]">
                 {c.constraintsLabel}
               </div>
               <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
@@ -295,31 +295,31 @@ export function TradeoffErrorViewer({ locale, soundEnabled }: TradeoffErrorViewe
         </div>
 
         {/* Static Readable Architecture Diagram Plate */}
-        <div className="lcd-grid-bg flex flex-col justify-between rounded-[18px] border border-[#141413]/12 bg-[#ECE7DC]/75 p-4 dark:border-white/10 dark:bg-[#0B0E12]/90 lg:col-span-5">
-          <div className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
+        <div className="lcd-grid-bg flex flex-col justify-between border border-[#141413]/20 bg-[#ECE7DC]/80 p-4 dark:border-white/15 dark:bg-[#080A0D] lg:col-span-5">
+          <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#76736B] dark:text-[#848179]">
             {decision.title[locale]}
           </div>
           <pre className="my-3 overflow-x-auto font-mono text-[10.5px] leading-[1.42] text-[#141413] dark:text-[#D9D5CA]">
             {activeOption.diagram}
           </pre>
-          <div className="font-mono text-[10px] text-[#76736B] dark:text-[#848179]">
-            Static Diagram · Zero Video Required
+          <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#76736B] dark:text-[#848179]">
+            STATIC DIAGRAM // ZERO VIDEO REQUIRED
           </div>
         </div>
       </div>
 
       {/* Interactive Error-State Simulator */}
-      <div className="rounded-[18px] border border-[#141413]/12 bg-[#FAF8F3]/75 p-4 sm:p-5 dark:border-white/10 dark:bg-[#0D1015]/85">
+      <div className="border border-[#141413]/20 bg-[#ECE7DC]/45 p-4 sm:p-5 dark:border-white/15 dark:bg-[#0B0E12]">
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
           <div>
-            <div className="flex items-center gap-2 font-display text-sm font-bold text-[#141413] dark:text-[#F4F1EA]">
+            <div className="flex items-center gap-2 font-display text-sm font-extrabold uppercase tracking-[-0.01em] text-[#141413] dark:text-[#F4F1EA]">
               <ShieldAlert className="h-4 w-4 text-[#C9561E] dark:text-[#F47C3C]" strokeWidth={1.75} />
               <span>{c.errorTitle}</span>
             </div>
             <p className="mt-0.5 text-xs text-[#52504A] dark:text-[#9A9891]">{c.errorHint}</p>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="inline-flex flex-wrap gap-px border border-[#141413]/20 bg-[#141413]/20 dark:border-white/18 dark:bg-white/18">
             {(
               [
                 { id: 'healthy', label: c.btnHealthy },
@@ -336,12 +336,12 @@ export function TradeoffErrorViewer({ locale, soundEnabled }: TradeoffErrorViewe
                     playKeyClick(soundEnabled);
                     setSimState(btn.id);
                   }}
-                  className={`press-scale rounded-lg border px-3 py-1.5 font-mono text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                  className={`press-scale px-3 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.08em] whitespace-nowrap transition-[background-color,color] duration-150 cursor-pointer ${
                     active
                       ? btn.id === 'healthy'
-                        ? 'border-[#008A60] bg-[#008A60] text-white dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                        : 'border-[#C9561E] bg-[#C9561E] text-white dark:border-[#F47C3C] dark:bg-[#F47C3C] dark:text-[#08090B]'
-                      : 'border-[#141413]/14 text-[#52504A] hover:text-[#141413] dark:border-white/14 dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                        ? 'bg-[#008A60] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                        : 'bg-[#C9561E] text-[#F4F1EA] dark:bg-[#F47C3C] dark:text-[#08090B]'
+                      : 'bg-[#FAF8F3] text-[#52504A] hover:text-[#141413] dark:bg-[#0D1014] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
                   }`}
                 >
                   {btn.label}
@@ -351,19 +351,19 @@ export function TradeoffErrorViewer({ locale, soundEnabled }: TradeoffErrorViewe
           </div>
         </div>
 
-        {/* Simulated Fault Response Box (Color + Explicit Text Label for Accessibility) */}
+        {/* Simulated Fault Response Box */}
         <div
           role="status"
           aria-live="polite"
-          className={`mt-4 flex flex-col justify-between gap-4 rounded-[14px] border p-4 sm:flex-row sm:items-center ${
+          className={`mt-4 flex flex-col justify-between gap-4 border p-4 sm:flex-row sm:items-center ${
             isErrorSim
-              ? 'border-[#C9561E]/35 bg-[#C9561E]/[0.06] dark:border-[#F47C3C]/35 dark:bg-[#F47C3C]/[0.08]'
-              : 'border-[#008A60]/25 bg-[#008A60]/[0.05] dark:border-[#34F5B5]/25 dark:bg-[#34F5B5]/[0.06]'
+              ? 'border-[#C9561E]/45 bg-[#C9561E]/[0.07] dark:border-[#F47C3C]/45 dark:bg-[#F47C3C]/[0.09]'
+              : 'border-[#008A60]/35 bg-[#008A60]/[0.06] dark:border-[#34F5B5]/35 dark:bg-[#34F5B5]/[0.07]'
           }`}
         >
           <div className="space-y-1">
             <div
-              className={`font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] ${
+              className={`font-mono text-[10.5px] font-bold uppercase tracking-[0.12em] ${
                 isErrorSim
                   ? 'text-[#C9561E] dark:text-[#F47C3C]'
                   : 'text-[#008A60] dark:text-[#34F5B5]'
@@ -389,7 +389,7 @@ export function TradeoffErrorViewer({ locale, soundEnabled }: TradeoffErrorViewe
                 playKeyClick(soundEnabled);
                 setSimState('healthy');
               }}
-              className="press-scale subtle-neon-ring inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg bg-[#141413] px-3.5 py-2 text-xs font-semibold text-[#F4F1EA] hover:bg-[#242422] sm:self-center dark:bg-[#F4F1EA] dark:text-[#08090B] whitespace-nowrap cursor-pointer"
+              className="press-scale subtle-neon-ring inline-flex shrink-0 items-center gap-1.5 self-start border border-[#141413] bg-[#141413] px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F1EA] hover:bg-[#008A60] hover:border-[#008A60] sm:self-center dark:border-[#F4F1EA] dark:bg-[#F4F1EA] dark:text-[#08090B] dark:hover:bg-[#34F5B5] dark:hover:border-[#34F5B5] whitespace-nowrap cursor-pointer"
             >
               <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
               <span>{c.recoverBtn}</span>

@@ -1,7 +1,7 @@
 // Shared zero-dependency SEO metadata & build-time prerender registry
 // Consumed by both Vite build-time prerendering and runtime React head sync.
 
-export type SeoRouteId = 'overview' | 'projects' | 'social' | 'notes' | 'graph' | 'about' | 'notFound';
+export type SeoRouteId = 'overview' | 'projects' | 'social' | 'notes' | 'graph' | 'about' | 'archive' | 'notFound';
 
 export const SITE_URL = 'https://rmdhn.vercel.app';
 export const SITE_NAME = 'RMDHN — Rio Ramadhan Portfolio';
@@ -53,8 +53,8 @@ export const ENGINEERING_LOG_SCHEMA_ITEMS = [
 const NAV_LINKS_HTML = `
   <nav aria-label="Primary Navigation">
     <ul>
-      <li><a href="/">Overview — Digital Meishi &amp; Spatial Console</a></li>
-      <li><a href="/projects">Projects — 8 GitHub Repositories &amp; Architecture Tradeoffs</a></li>
+      <li><a href="/">Overview — V2 Bold-Square Console &amp; Digital Meishi</a></li>
+      <li><a href="/projects">Projects — 8 GitHub Repositories &amp; Cycle Metric Visualizations</a></li>
       <li><a href="/notes">Notes — Neural Knowledge Graph &amp; Engineering Logs</a></li>
       <li><a href="/social">Social — GitHub, LinkedIn, Dribbble, Figma, Threads, Instagram</a></li>
       <li><a href="/about">About Me — Japanese JIS Rirekisho &amp; Shokumukeirekisho (PDF)</a></li>
@@ -117,6 +117,24 @@ export const ROUTE_SEO_SPECS: Record<SeoRouteId, RouteSeoSpec> = {
           <li><a href="https://github.com/RmdhnRio/Skinyeobo">RmdhnRio/Skinyeobo</a> — Skincare Catalog &amp; Routine Web Platform</li>
           <li><a href="https://github.com/RmdhnRio/JJLC">RmdhnRio/JJLC</a> — Japanese Language &amp; Learning Center Project</li>
         </ul>
+      </main>
+    `,
+  },
+  archive: {
+    id: 'archive',
+    path: '/archive',
+    outFile: 'archive.html',
+    priority: '0.6',
+    robots: 'index, follow',
+    title: 'UI Version Archive (V1 Frosted Console) — Rio Ramadhan (RMDHN)',
+    description:
+      'Interactive UI Version Archive preserving RMDHN V1 (frosted-glass rounded spatial console, procedural ASCII hardware plates, and classic cards) alongside the V2 Bold-Square release.',
+    ogType: 'website',
+    noscriptHtml: `
+      <main>
+        <h1>UI Version Archive — RMDHN V1 Preserved Design System</h1>
+        <p>Historical UI time capsule preserving the original V1 frosted-glass rounded spatial console, procedural ASCII hardware blueprints, and V1 project plates.</p>
+        ${NAV_LINKS_HTML}
       </main>
     `,
   },

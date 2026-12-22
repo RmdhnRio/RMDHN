@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Copy,
   FileText,
+  History,
   Mail,
   Monitor,
   Moon,
@@ -17,7 +18,6 @@ import {
 } from 'lucide-react';
 import { AsciiInteractiveField } from './components/AsciiInteractiveField';
 import { AsciiHoverText } from './components/AsciiHoverText';
-import { HardwareShowcase } from './components/HardwareShowcase';
 import { AsciiSculptureCard } from './components/AsciiSculptureCard';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
 import { ScrollReveal } from './components/ScrollReveal';
@@ -29,9 +29,18 @@ import { AboutMePage } from './components/AboutMePage';
 import { DigitalMeishiCard } from './components/DigitalMeishiCard';
 import { BriefModeOverview } from './components/BriefModeOverview';
 import { NotFoundPage } from './components/NotFoundPage';
+import { UiVersionArchivePage } from './components/UiVersionArchivePage';
 import { ResumePrintMode, ResumePrintSheet } from './components/ResumePrintSheet';
 import { StartProjectModal } from './components/StartProjectModal';
 import { PixelDuckEasterEgg } from './components/PixelDuckEasterEgg';
+import { GlyphInvertedCursor } from './components/GlyphInvertedCursor';
+import {
+  NEGATIVE_SPACE_GLYPHS,
+  OffCanvasWireframeOrb,
+  TechnicalLeaderCallout,
+} from './components/NegativeSpaceGlyphs';
+import { V2_GRAIN_PALETTES, V2PaletteId } from './data/v2Atmospheres';
+import { GLYPH_CATALOG, LedLevel } from './utils/glyphEngine';
 import { Locale, LOCALE_OPTIONS, PageId, TRANSLATIONS } from './i18n/translations';
 import {
   buildProjectInquiryEmail,
@@ -87,9 +96,18 @@ function resolveRouteFromLocation(): { route: SeoRouteId; rawPath: string } {
     return { route: 'graph', rawPath: '/notes/graph' };
   }
 
+  // Footer-only UI Version Archive (V1 preservation)
+  if (cleanPath === '/archive') {
+    return { route: 'archive', rawPath: '/archive' };
+  }
+
   // Support legacy #hash links seamlessly on root path
   if (cleanPath === '' || cleanPath === '/index') {
     const hashRaw = window.location.hash.replace('#', '').trim().toLowerCase();
+    if (hashRaw === 'archive') {
+      window.history.replaceState(null, '', '/archive');
+      return { route: 'archive', rawPath: '/archive' };
+    }
     if (hashRaw && PAGE_IDS.includes(hashRaw as PageId)) {
       const upgraded = pageToPath(hashRaw as PageId);
       window.history.replaceState(null, '', upgraded);
@@ -141,6 +159,33 @@ function resolveEmbedConfig(): {
   return { isNotionEmbed, embedTheme, embedToken };
 }
 
+function ledCellStyle(level: LedLevel, accentHex: string) {
+  if (level === 3) {
+    return {
+      backgroundColor: '#FAF8F3',
+      boxShadow: `0 0 12px ${accentHex}AA`,
+      opacity: 1,
+    };
+  }
+  if (level === 2) {
+    return {
+      backgroundColor: accentHex,
+      boxShadow: `0 0 8px ${accentHex}66`,
+      opacity: 0.92,
+    };
+  }
+  if (level === 1) {
+    return {
+      backgroundColor: '#FAF8F3',
+      opacity: 0.28,
+    };
+  }
+  return {
+    backgroundColor: 'rgba(244,241,234,0.08)',
+    opacity: 1,
+  };
+}
+
 export default function App() {
   const initialLocation = useMemo(() => resolveRouteFromLocation(), []);
   const initialMode = useMemo(() => getInitialViewMode(), []);
@@ -167,6 +212,13 @@ export default function App() {
   const [graphTopicFilter, setGraphTopicFilter] = useState<string>('all');
   const [graphTransition, setGraphTransition] = useState<GraphTransitionPhase>('idle');
   const [activeGraphNote, setActiveGraphNote] = useState<LearningNote | null>(null);
+
+  // V2 Overview Glyph Monolith & Optical Negative-Space State
+  const [heroPaletteId, setHeroPaletteId] = useState<V2PaletteId>('emerald-obsidian');
+  const [grainEnabled, setGrainEnabled] = useState(true);
+  const [activeGlyphIdx, setActiveGlyphIdx] = useState(0);
+  const [activeNegMarkIdx, setActiveNegMarkIdx] = useState(0);
+  const [glyphTick, setGlyphTick] = useState(0);
 
   // Keep <title>, OpenGraph, Twitter Card, canonical URL, and JSON-LD synced per route & locale
   usePageMeta(activeRoute, locale);
@@ -196,6 +248,30 @@ export default function App() {
 
   const t = TRANSLATIONS[locale];
 
+  const activeHeroPalette = useMemo(
+    () => V2_GRAIN_PALETTES.find((p) => p.id === heroPaletteId) ?? V2_GRAIN_PALETTES[0],
+    [heroPaletteId]
+  );
+
+  const activeGlyphItem = GLYPH_CATALOG[activeGlyphIdx] ?? GLYPH_CATALOG[0];
+  const activeNegMark = NEGATIVE_SPACE_GLYPHS[activeNegMarkIdx] ?? NEGATIVE_SPACE_GLYPHS[0];
+
+  // Live 5x5 mini-LED glyph matrix animation cadence (pauses cleanly under reduced motion or when not on V2 overview)
+  useEffect(() => {
+    if (activeRoute !== 'overview' || viewMode !== 'console' || showOnboarding) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setGlyphTick((prev) => (prev + 1) % 120);
+    }, activeGlyphItem.cadenceMs);
+    return () => window.clearInterval(timer);
+  }, [activeRoute, viewMode, showOnboarding, activeGlyphItem.cadenceMs]);
+
+  const liveGrid5x5 = useMemo(() => activeGlyphItem.getFrame5x5(glyphTick), [activeGlyphItem, glyphTick]);
+  const liveBar7 = useMemo(() => activeGlyphItem.getBar7(glyphTick), [activeGlyphItem, glyphTick]);
+
+  // Primary navigation strictly has 5 pages (NO /glyph, NO /archive in navbar)
   const navItems: Array<{ id: PageId; label: string }> = [
     { id: 'overview', label: t.nav.overview },
     { id: 'projects', label: t.nav.projects },
@@ -352,7 +428,7 @@ export default function App() {
       // Beat 1 (0ms -> 600ms): Dim current Notes screen smoothly into deep obsidian darkness
       setGraphTransition('dimming');
 
-      // Beat 2 (620ms -> 1180ms): Quiet anticipation pause in darkness while Space View mounts in standby (0.36x pulled-back camera)
+      // Beat 2 (620ms -> 1180ms): Quiet anticipation pause in darkness while Space View mounts in standby
       const commitTimer = window.setTimeout(() => {
         setGraphDataset(dataset);
         setGraphTopicFilter('all');
@@ -368,7 +444,7 @@ export default function App() {
         }
       }, 620);
 
-      // Beat 3 (1180ms -> 2600ms): Dissolve dark veil slowly while launching 60fps camera zoom-in dive into the node constellation
+      // Beat 3 (1180ms -> 2600ms): Dissolve dark veil slowly while launching camera zoom-in dive into the node constellation
       const zoomRevealTimer = window.setTimeout(() => {
         setGraphTransition('zooming-in');
       }, 1180);
@@ -437,6 +513,21 @@ export default function App() {
     },
     [soundEnabled]
   );
+
+  const navigateToArchive = useCallback(() => {
+    playKeyClick(soundEnabled);
+    setActiveRoute('archive');
+    setAttemptedPath('/archive');
+    if (window.location.pathname !== '/archive' || window.location.hash) {
+      window.history.pushState(null, '', '/archive');
+    }
+    setScrollPct(0);
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(0, { immediate: true });
+    } else {
+      window.scrollTo({ top: 0 });
+    }
+  }, [soundEnabled]);
 
   const handleSetViewMode = useCallback(
     (nextMode: ViewMode) => {
@@ -577,19 +668,20 @@ export default function App() {
   };
 
   const isRecessedUnderOnboarding = showOnboarding && !onboardingExiting;
+  const isV2InteractiveSurface = !showOnboarding && activeRoute !== 'graph' && activeRoute !== 'archive';
 
   if (embedConfig.isNotionEmbed && activeRoute === 'notes') {
     return (
       <div className="min-h-screen overscroll-contain bg-[#F4F1EA] p-4 text-[#141413] dark:bg-[#08090B] dark:text-[#F4F1EA]">
-        <div className="frosted-panel mx-auto max-w-[1100px] rounded-[24px] p-4 sm:p-5">
-          <div className="mb-3 flex items-center justify-between border-b border-[#141413]/10 pb-3 dark:border-white/10">
-            <div className="font-mono text-xs font-semibold text-[#008A60] dark:text-[#34F5B5]">
+        <div className="mx-auto max-w-[1100px] rounded-none border border-[#141413]/22 bg-[#FAF8F3] p-4 sm:p-5 dark:border-white/18 dark:bg-[#0B0D12]">
+          <div className="mb-3 flex items-center justify-between border-b border-[#141413]/18 pb-3 dark:border-white/15">
+            <div className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#008A60] dark:text-[#34F5B5]">
               RMDHN · ~日記毎日 Neural Knowledge Graph
             </div>
             <button
               type="button"
               onClick={handleToggleTheme}
-              className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-lg border border-[#141413]/14 px-2.5 py-1 font-mono text-[11px] dark:border-white/14 cursor-pointer"
+              className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-[#141413]/22 px-2.5 py-1 font-mono text-[11px] uppercase dark:border-white/20 cursor-pointer"
             >
               {isDark ? (
                 <Sun className="h-3.5 w-3.5 text-[#F47C3C]" strokeWidth={1.75} />
@@ -658,7 +750,7 @@ export default function App() {
           showHoldCaption ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-1.5 scale-95 opacity-0'
         }`}
       >
-        <span className="h-2 w-2 rounded-full bg-[#34F5B5] shadow-[0_0_22px_rgba(52,245,181,0.85)]" />
+        <span className="h-2 w-2 rounded-none bg-[#34F5B5] shadow-[0_0_22px_rgba(52,245,181,0.85)]" />
         <span className="font-mono text-[11px] tracking-[0.18em] text-[#B9B5AA] uppercase">
           {veilCaption}
         </span>
@@ -703,11 +795,11 @@ export default function App() {
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-[24px] border border-white/12 bg-[#07090F]/95 p-6 text-[#F4F1EA] shadow-[0_24px_80px_rgba(0,0,0,0.75)] sm:p-8"
+                className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-none border border-white/20 bg-[#07090F]/96 p-6 text-[#F4F1EA] shadow-[0_24px_80px_rgba(0,0,0,0.75)] sm:p-8"
               >
-                <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+                <div className="flex items-start justify-between gap-4 border-b border-white/15 pb-4">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#34F5B5]">
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase text-[#34F5B5]">
                       <span>{activeGraphNote.code}</span>
                       <span>·</span>
                       <span>{activeGraphNote.topic}</span>
@@ -731,7 +823,7 @@ export default function App() {
                       setActiveGraphNote(null);
                     }}
                     aria-label={t.notes.closeNote}
-                    className="press-scale subtle-neon-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/14 text-[#9A9891] transition-colors hover:text-[#F4F1EA] cursor-pointer"
+                    className="press-scale subtle-neon-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-white/20 text-[#9A9891] transition-colors hover:bg-[#F4F1EA] hover:text-[#08090B] cursor-pointer"
                   >
                     <X className="h-4 w-4" strokeWidth={1.75} />
                   </button>
@@ -742,7 +834,7 @@ export default function App() {
                     {activeGraphNote.body[locale]}
                   </p>
 
-                  <div className="rounded-[18px] border border-white/10 bg-white/[0.04] p-5">
+                  <div className="rounded-none border border-white/15 bg-white/[0.04] p-5">
                     <h3 className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#F47C3C]">
                       {t.notes.keyTakeaways}
                     </h3>
@@ -774,12 +866,15 @@ export default function App() {
     <>
       {transitionVeilOverlay}
 
+      {/* V2 Inverted-Dot Cursor (Portaled to document.body; active on V2 pages, disabled on CRT boot, Space Graph & V1 Archive) */}
+      {isV2InteractiveSurface && <GlyphInvertedCursor />}
+
       {/* Official JIS A4 Printable Resume Document (Hidden on screen, crisp vector in PDF export) */}
       <ResumePrintSheet mode={printMode} asOfDate={printDate} />
 
       {/* Interactive Web Shell (Hidden during PDF print export) */}
       <div
-        className={`no-print relative min-h-screen bg-[#F4F1EA] text-[#141413] transition-[transform,opacity,filter] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#08090B] dark:text-[#F4F1EA] ${
+        className={`no-print relative min-h-screen overflow-x-clip bg-[#F4F1EA] text-[#141413] transition-[transform,opacity,filter] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#08090B] dark:text-[#F4F1EA] ${
           graphTransition === 'dimming' || graphTransition === 'holding-dark'
             ? 'scale-[0.985] opacity-35 blur-[2px]'
             : 'scale-100 opacity-100 blur-0'
@@ -824,8 +919,28 @@ export default function App() {
 
         {/* Subtle Ambient Interactive ASCII Layer Behind Content (Console Mode) */}
         {viewMode === 'console' && (
-          <div className="pointer-events-none fixed inset-0 z-[1] opacity-75">
-            <AsciiInteractiveField isDark={isDark} density={34} intensity={0.85} />
+          <div className="pointer-events-none fixed inset-0 z-[1] opacity-60">
+            <AsciiInteractiveField isDark={isDark} density={34} intensity={0.75} />
+          </div>
+        )}
+
+        {/* V2 Negative-Space Background Voids & Off-Canvas Futuristic Wireframes (Active on V2 Pages) */}
+        {viewMode === 'console' && activeRoute !== 'archive' && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-[2] overflow-hidden"
+          >
+            {/* Large Architectural Negative-Space Square & Circle Cutouts */}
+            <div className="absolute -left-24 top-16 h-[340px] w-[340px] border border-[#141413]/[0.06] dark:border-white/[0.06]" />
+            <div className="absolute right-[8%] top-[44%] h-[420px] w-[420px] rounded-full border border-[#141413]/[0.05] dark:border-white/[0.05]" />
+
+            {/* Off-Canvas Geodesic Wireframe Orbs Bleeding Past Viewport Margins */}
+            <OffCanvasWireframeOrb className="absolute -right-52 top-24 h-[460px] w-[460px] text-[#141413]/[0.08] dark:text-white/[0.08]" />
+            <OffCanvasWireframeOrb className="absolute -left-56 bottom-12 h-[420px] w-[420px] text-[#008A60]/[0.1] dark:text-[#34F5B5]/[0.09]" />
+
+            {/* Edge Registration Hairline Rails */}
+            <div className="absolute inset-y-0 left-3 hidden w-px bg-[#141413]/[0.06] xl:block dark:bg-white/[0.06]" />
+            <div className="absolute inset-y-0 right-3 hidden w-px bg-[#141413]/[0.06] xl:block dark:bg-white/[0.06]" />
           </div>
         )}
 
@@ -840,15 +955,15 @@ export default function App() {
         >
           <a
             href="#main-content"
-            className="subtle-neon-ring sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#141413] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#F4F1EA] dark:focus:bg-[#F4F1EA] dark:focus:text-[#08090B]"
+            className="subtle-neon-ring sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-none focus:bg-[#141413] focus:px-4 focus:py-2 focus:font-mono focus:text-xs focus:font-semibold focus:text-[#F4F1EA] dark:focus:bg-[#F4F1EA] dark:focus:text-[#08090B]"
           >
             {t.nav.skipToContent}
           </a>
 
-          {/* Frosted Sticky Top Navigation Bar with Quick Language Text Switcher */}
-          <header className="sticky top-0 z-40 border-b border-[#141413]/9 bg-[#F4F1EA]/80 backdrop-blur-xl dark:border-white/9 dark:bg-[#08090B]/76">
-            <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-5 lg:px-10">
-              {/* Zone 1: Brand Wordmark */}
+          {/* V2 Bold-Square Sticky Top Navigation Bar */}
+          <header className="sticky top-0 z-40 border-b border-[#141413]/20 bg-[#F4F1EA]/90 backdrop-blur-md dark:border-white/16 dark:bg-[#08090B]/88">
+            <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-4 px-5 lg:px-10">
+              {/* Zone 1: Brand Wordmark with Sharp 0px Square Emblem */}
               <a
                 href="/"
                 onClick={(e) => {
@@ -856,13 +971,19 @@ export default function App() {
                   e.preventDefault();
                   navigateToPage('overview');
                 }}
-                className="font-display text-lg font-extrabold tracking-tight text-[#141413] dark:text-[#F4F1EA] whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2.5 font-display text-lg font-extrabold tracking-tight text-[#141413] dark:text-[#F4F1EA] whitespace-nowrap shrink-0"
               >
-                RMDHN
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-none bg-[#141413] font-mono text-xs font-bold text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]">
+                  ^
+                </span>
+                <span>RMDHN</span>
+                <span className="hidden border border-[#141413]/22 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#52504A] sm:inline-block dark:border-white/20 dark:text-[#9A9891]">
+                  V2
+                </span>
               </a>
 
-              {/* Zone 2: Clean Desktop Page Navigation */}
-              <nav aria-label="Primary navigation" className="hidden items-center gap-6 md:flex">
+              {/* Zone 2: Clean Desktop Page Navigation (5 Core Pages — Archive is strictly Footer-only) */}
+              <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
                 {navItems.map((item) => {
                   const isActive = activeRoute === item.id;
                   const href = pageToPath(item.id);
@@ -876,7 +997,7 @@ export default function App() {
                         navigateToPage(item.id);
                       }}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`relative py-1 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                      className={`relative py-1 font-mono text-xs font-semibold uppercase tracking-[0.12em] transition-colors whitespace-nowrap shrink-0 ${
                         isActive
                           ? 'text-[#141413] dark:text-[#F4F1EA]'
                           : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
@@ -885,7 +1006,7 @@ export default function App() {
                       <AsciiHoverText text={item.label} />
                       <span
                         aria-hidden="true"
-                        className={`absolute inset-x-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-[#008A60] to-[#C9561E] dark:from-[#34F5B5] dark:to-[#F47C3C] transition-transform duration-200 origin-left ${
+                        className={`absolute inset-x-0 -bottom-1 h-[2px] rounded-none bg-[#008A60] dark:bg-[#34F5B5] transition-transform duration-200 origin-left ${
                           isActive ? 'scale-x-100' : 'scale-x-0'
                         }`}
                       />
@@ -894,7 +1015,7 @@ export default function App() {
                 })}
               </nav>
 
-              {/* Zone 3: Quick Language Text Buttons (EN / ID / JP) + Start Project Email CTA */}
+              {/* Zone 3: Quick Language Text Buttons (EN / ID / JP) + Sharp 0px Start Project CTA */}
               <div className="flex items-center gap-3 sm:gap-4 shrink-0">
                 <div
                   role="group"
@@ -904,7 +1025,7 @@ export default function App() {
                   {LOCALE_OPTIONS.map((opt, idx) => (
                     <span key={opt.code} className="inline-flex items-center gap-1">
                       {idx > 0 && (
-                        <span aria-hidden="true" className="text-[#141413]/20 dark:text-white/20">
+                        <span aria-hidden="true" className="text-[#141413]/25 dark:text-white/25">
                           /
                         </span>
                       )}
@@ -913,7 +1034,7 @@ export default function App() {
                         onClick={() => handleChangeLocale(opt.code)}
                         aria-pressed={locale === opt.code}
                         title={opt.native}
-                        className={`subtle-neon-ring rounded px-1 py-0.5 transition-colors cursor-pointer ${
+                        className={`subtle-neon-ring rounded-none px-1 py-0.5 transition-colors cursor-pointer ${
                           locale === opt.code
                             ? 'font-bold text-[#008A60] dark:text-[#34F5B5]'
                             : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
@@ -931,17 +1052,17 @@ export default function App() {
                     playKeyClick(soundEnabled);
                     setInquiryModalOpen(true);
                   }}
-                  className="press-scale subtle-neon-ring rounded-xl bg-[#141413] px-3.5 py-2 text-xs font-semibold text-[#F4F1EA] hover:bg-[#252523] dark:bg-[#F4F1EA] dark:text-[#08090B] dark:hover:bg-[#E5E1D8] whitespace-nowrap shrink-0 cursor-pointer"
+                  className="press-scale subtle-neon-ring rounded-none border border-[#141413] bg-[#141413] px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#F4F1EA] transition-colors hover:bg-[#008A60] hover:border-[#008A60] dark:border-[#F4F1EA] dark:bg-[#F4F1EA] dark:text-[#08090B] dark:hover:bg-[#34F5B5] dark:hover:border-[#34F5B5] whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {t.nav.startProject}
                 </button>
               </div>
             </div>
 
-            {/* Mobile Horizontal Quick Navigation Strip (md:hidden) */}
+            {/* Mobile Horizontal Quick Navigation Strip (md:hidden — Archive strictly Footer-only) */}
             <nav
               aria-label="Mobile navigation"
-              className="flex items-center gap-1 overflow-x-auto border-t border-[#141413]/8 px-4 py-2 md:hidden dark:border-white/8"
+              className="flex items-center gap-1 overflow-x-auto border-t border-[#141413]/15 px-4 py-2 md:hidden dark:border-white/12"
             >
               {navItems.map((item) => {
                 const isActive = activeRoute === item.id;
@@ -951,10 +1072,10 @@ export default function App() {
                     type="button"
                     onClick={() => navigateToPage(item.id)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`press-scale rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`press-scale rounded-none border px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] whitespace-nowrap shrink-0 cursor-pointer ${
                       isActive
-                        ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                        : 'text-[#52504A] dark:text-[#9A9891]'
+                        ? 'border-[#141413] bg-[#141413] text-[#F4F1EA] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                        : 'border-transparent text-[#52504A] dark:text-[#9A9891]'
                     }`}
                   >
                     {item.label}
@@ -973,74 +1094,76 @@ export default function App() {
           </header>
 
           {/* Main Content Router */}
-          <main id="main-content" className="relative mx-auto max-w-[1280px] px-5 pb-24 pt-7 sm:px-6 lg:px-10 lg:pt-10">
-            {/* Workspace Dual-Mode Bar (Console Mode <-> Brief Reader Mode + Theme Quick Toggle) */}
-            <div className="mb-7 flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/8 pb-4 dark:border-white/8">
-              <div
-                role="group"
-                aria-label="Display mode switch"
-                className="inline-flex items-center gap-1 rounded-xl bg-[#E5E0D5]/85 p-1 dark:bg-[#101318]"
-              >
-                <button
-                  type="button"
-                  aria-pressed={viewMode === 'console'}
-                  onClick={() => handleSetViewMode('console')}
-                  className={`press-scale inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                    viewMode === 'console'
-                      ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                      : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
-                  }`}
+          <main id="main-content" className="relative mx-auto max-w-[1320px] px-5 pb-28 pt-8 sm:px-6 lg:px-10 lg:pt-12">
+            {/* Workspace Dual-Mode Bar (Hidden inside /archive so V1 Archive stands cleanly) */}
+            {activeRoute !== 'archive' && (
+              <div className="mb-10 flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/18 pb-4 dark:border-white/15">
+                <div
+                  role="group"
+                  aria-label="Display mode switch"
+                  className="inline-flex items-center border border-[#141413]/22 bg-[#FAF8F3] dark:border-white/18 dark:bg-[#0B0D12]"
                 >
-                  <Monitor className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  <span>{locale === 'jp' ? 'Consoleモード (3D)' : 'Console Mode'}</span>
-                </button>
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === 'console'}
+                    onClick={() => handleSetViewMode('console')}
+                    className={`press-scale inline-flex items-center gap-1.5 rounded-none px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors whitespace-nowrap cursor-pointer ${
+                      viewMode === 'console'
+                        ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                        : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                    }`}
+                  >
+                    <Monitor className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>{locale === 'jp' ? 'Consoleモード (3D)' : 'Console Mode'}</span>
+                  </button>
 
-                <button
-                  type="button"
-                  aria-pressed={viewMode === 'brief'}
-                  onClick={() => handleSetViewMode('brief')}
-                  className={`press-scale inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer ${
-                    viewMode === 'brief'
-                      ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                      : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
-                  }`}
-                >
-                  <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  <span>{locale === 'jp' ? 'Briefモード (60秒)' : 'Brief Mode'}</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === 'brief'}
+                    onClick={() => handleSetViewMode('brief')}
+                    className={`press-scale inline-flex items-center gap-1.5 rounded-none border-l border-[#141413]/22 px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors whitespace-nowrap cursor-pointer dark:border-white/18 ${
+                      viewMode === 'brief'
+                        ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                        : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                    }`}
+                  >
+                    <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>{locale === 'jp' ? 'Briefモード (60秒)' : 'Brief Mode'}</span>
+                  </button>
+                </div>
 
-              <div className="flex items-center gap-4 font-mono text-[11px] text-[#76736B] dark:text-[#848179]">
-                <span className="hidden sm:inline">
-                  {viewMode === 'brief'
-                    ? locale === 'jp'
-                      ? '軽量リーダー表示 · WebGLオフ'
+                <div className="flex items-center gap-4 font-mono text-[11px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
+                  <span className="hidden sm:inline">
+                    {viewMode === 'brief'
+                      ? locale === 'jp'
+                        ? '軽量リーダー表示 · WebGLオフ'
+                        : locale === 'id'
+                        ? 'Mode Ringkas · Tanpa WebGL Berat'
+                        : '60s Scannable Reader · Zero WebGL'
+                      : locale === 'jp'
+                      ? 'RMDHN V2 · Bold Square システム'
                       : locale === 'id'
-                      ? 'Mode Ringkas · Tanpa WebGL Berat'
-                      : '60s Scannable Reader · Zero WebGL'
-                    : locale === 'jp'
-                    ? '3D空間コンソール有効'
-                    : locale === 'id'
-                    ? 'Konsol 3D Interaktif Aktif'
-                    : 'Interactive 3D Spatial Console'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playHoverTick(soundEnabled);
-                    handleToggleTheme();
-                  }}
-                  className="inline-flex items-center gap-1.5 font-medium text-[#52504A] hover:text-[#141413] dark:text-[#B9B5AA] dark:hover:text-[#F4F1EA] whitespace-nowrap cursor-pointer"
-                >
-                  {isDark ? (
-                    <Sun className="h-3.5 w-3.5 text-[#F47C3C]" />
-                  ) : (
-                    <Moon className="h-3.5 w-3.5 text-[#008A60]" />
-                  )}
-                  <span>{isDark ? t.footer.whiteBoneMode : t.footer.darkObsidianMode}</span>
-                </button>
+                      ? 'RMDHN V2 · Sistem Bold Square'
+                      : 'RMDHN V2 · Bold Square System'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playHoverTick(soundEnabled);
+                      handleToggleTheme();
+                    }}
+                    className="press-scale inline-flex items-center gap-1.5 border border-[#141413]/20 px-2.5 py-1.5 font-semibold text-[#141413] transition-colors hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/18 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] whitespace-nowrap cursor-pointer"
+                  >
+                    {isDark ? (
+                      <Sun className="h-3.5 w-3.5 text-[#F47C3C]" />
+                    ) : (
+                      <Moon className="h-3.5 w-3.5 text-[#008A60]" />
+                    )}
+                    <span>{isDark ? t.footer.whiteBoneMode : t.footer.darkObsidianMode}</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {activeRoute === 'overview' && viewMode === 'brief' && (
               <BriefModeOverview
@@ -1055,33 +1178,56 @@ export default function App() {
 
             {activeRoute === 'overview' && viewMode === 'console' && (
               <>
-                {/* SECTION 1: Hero Architectural Split & Live Three.js 3D Console */}
+                {/* ===================================================================== */}
+                {/* SECTION 1: RMDHN V2 Bold-Square Hero + Grainy-Gradient Glyph Monolith */}
+                {/* ===================================================================== */}
                 <section
                   id="overview"
-                  className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-10"
+                  className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-12"
                 >
-                  {/* Left Narrative Anchor */}
-                  <div className="frosted-panel frosted-panel-interactive flex flex-col justify-between rounded-[26px] p-7 sm:p-10 lg:col-span-5">
+                  {/* Left Editorial Column — Expansive Whitespace & Bold Display Type */}
+                  <div className="flex flex-col justify-between py-2 lg:col-span-7">
                     <div>
-                      <p className="text-xs font-medium text-[#52504A] dark:text-[#9A9891]">
-                        {t.overview.eyebrow}
-                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#141413]/20 pb-4 dark:border-white/16">
+                        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#008A60] dark:text-[#34F5B5]">
+                          {t.overview.eyebrow}
+                        </p>
+                        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#76736B] dark:text-[#848179]">
+                          SYS // RMDHN-V2.0
+                        </span>
+                      </div>
 
-                      <h1 className="mt-5 font-display text-[clamp(2.2rem,3.8vw,3.45rem)] font-extrabold leading-[1.06] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
+                      <h1
+                        data-cursor="large"
+                        className="mt-8 font-display text-[clamp(2.65rem,5.4vw,4.9rem)] font-extrabold uppercase leading-[0.96] tracking-[-0.03em] text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]"
+                      >
                         {t.overview.headline}
                       </h1>
 
-                      <p className="mt-5 max-w-[52ch] text-[15px] leading-relaxed text-[#52504A] [text-wrap:pretty] dark:text-[#B9B5AA]">
-                        {t.overview.descriptionPrefix}{' '}
-                        <span className="font-mono font-semibold text-[#C9561E] dark:text-[#F47C3C]">^</span>{' '}
-                        {t.overview.descriptionSuffix}
-                      </p>
+                      <div className="mt-8 grid grid-cols-1 items-start gap-6 sm:grid-cols-12">
+                        <p className="text-[15px] leading-relaxed text-[#52504A] [text-wrap:pretty] sm:col-span-8 dark:text-[#B9B5AA]">
+                          {t.overview.descriptionPrefix}{' '}
+                          <span className="font-mono font-bold text-[#C9561E] dark:text-[#F47C3C]">
+                            ^
+                          </span>{' '}
+                          {t.overview.descriptionSuffix}
+                        </p>
 
-                      <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                        <div className="sm:col-span-4 sm:flex sm:justify-end">
+                          <TechnicalLeaderCallout
+                            label="GLYPH MATRIX"
+                            sublabel="5×5 · REAL-TIME"
+                            direction="left"
+                            className="text-[#141413]/75 dark:text-[#F4F1EA]/75"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="mt-10 flex flex-wrap items-center gap-3">
                         <button
                           type="button"
                           onClick={() => navigateToPage('projects')}
-                          className="press-scale subtle-neon-ring inline-flex items-center gap-2.5 rounded-xl bg-[#141413] px-5 py-3 text-sm font-semibold text-[#F4F1EA] hover:bg-[#232321] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#57F9C4] whitespace-nowrap cursor-pointer"
+                          className="press-scale subtle-neon-ring inline-flex items-center gap-2.5 rounded-none border border-[#141413] bg-[#141413] px-6 py-3.5 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#F4F1EA] transition-colors hover:bg-[#008A60] hover:border-[#008A60] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#F4F1EA] dark:hover:border-[#F4F1EA] whitespace-nowrap cursor-pointer"
                         >
                           <AsciiHoverText text={t.overview.exploreProjects} />
                           <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
@@ -1090,7 +1236,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => scrollToOverviewSection('console')}
-                          className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-xl border border-[#141413]/14 px-4 py-3 text-sm font-medium text-[#141413] hover:border-[#008A60]/45 dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5]/45 whitespace-nowrap cursor-pointer"
+                          className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-none border border-[#141413]/25 bg-transparent px-5 py-3.5 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#141413] transition-colors hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/22 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] whitespace-nowrap cursor-pointer"
                         >
                           <span>{t.overview.exploreHardware}</span>
                           <ArrowDownRight className="h-4 w-4" strokeWidth={1.75} />
@@ -1098,67 +1244,193 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Clean Architectural Specs Strip (JLPT N3 & TOEIC 840 Clarified Separately) */}
-                    <div className="mt-10 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-[#141413]/10 pt-6 sm:grid-cols-4 dark:border-white/10">
-                      <div>
-                        <div className="font-mono text-base font-semibold text-[#141413] tabular-nums dark:text-[#F4F1EA]">
-                          5+ Yrs
+                    {/* 4-Cell Hairline Specs Matrix */}
+                    <div className="mt-12 grid grid-cols-2 gap-px border border-[#141413]/22 bg-[#141413]/22 sm:grid-cols-4 dark:border-white/18 dark:bg-white/18">
+                      <div className="bg-[#F4F1EA] p-4 dark:bg-[#0B0D12]">
+                        <div className="font-mono text-lg font-bold text-[#141413] tabular-nums dark:text-[#F4F1EA]">
+                          5+ YRS
                         </div>
-                        <div className="mt-0.5 text-[11px] leading-snug text-[#76736B] dark:text-[#848179]">
+                        <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
                           {t.overview.specs.meshParts}
                         </div>
                       </div>
-                      <div>
-                        <div className="font-mono text-base font-semibold text-[#008A60] tabular-nums dark:text-[#34F5B5]">
+                      <div className="bg-[#F4F1EA] p-4 dark:bg-[#0B0D12]">
+                        <div className="font-mono text-lg font-bold text-[#008A60] tabular-nums dark:text-[#34F5B5]">
                           JLPT N3
                         </div>
-                        <div className="mt-0.5 text-[11px] leading-snug text-[#76736B] dark:text-[#848179]">
+                        <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
                           {t.overview.specs.inertia}
                         </div>
                       </div>
-                      <div>
-                        <div className="font-mono text-base font-semibold text-[#008A60] tabular-nums dark:text-[#34F5B5]">
+                      <div className="bg-[#F4F1EA] p-4 dark:bg-[#0B0D12]">
+                        <div className="font-mono text-lg font-bold text-[#008A60] tabular-nums dark:text-[#34F5B5]">
                           TOEIC 840
                         </div>
-                        <div className="mt-0.5 text-[11px] leading-snug text-[#76736B] dark:text-[#848179]">
+                        <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
                           {t.overview.specs.toeic}
                         </div>
                       </div>
-                      <div>
-                        <div className="font-mono text-base font-semibold text-[#C9561E] tabular-nums dark:text-[#F47C3C]">
+                      <div className="bg-[#F4F1EA] p-4 dark:bg-[#0B0D12]">
+                        <div className="font-mono text-lg font-bold text-[#C9561E] tabular-nums dark:text-[#F47C3C]">
                           {String(scrollPct).padStart(2, '0')}%
                         </div>
-                        <div className="mt-0.5 text-[11px] leading-snug text-[#76736B] dark:text-[#848179]">
+                        <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
                           {t.overview.specs.scrollDepth}
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Right Focal Lazy-Loaded 3D Three.js Console Stage */}
-                  <div className="lg:col-span-7">
-                    <Suspense
-                      fallback={
-                        <div className="frosted-panel flex h-[480px] items-center justify-center rounded-[26px] font-mono text-xs text-[#76736B] lg:h-[580px] dark:text-[#848179]">
-                          Loading 3D Spatial Console…
-                        </div>
-                      }
+                  {/* Right Focal Column: V2 Grainy-Gradient + Halftone + Live 5×5 Mini-LED Glyph Monolith */}
+                  <div className="lg:col-span-5">
+                    <div
+                      className="relative flex h-full min-h-[470px] flex-col justify-between overflow-hidden rounded-none border border-[#141413]/25 p-6 text-[#FAF8F3] sm:p-7 dark:border-white/22"
+                      style={{ backgroundImage: activeHeroPalette.heroBg }}
                     >
-                      <ConsoleViewport3D
-                        isDark={isDark}
-                        onToggleTheme={handleToggleTheme}
-                        soundEnabled={soundEnabled}
-                        onToggleSound={handleToggleSound}
-                        scrollProgressRef={scrollProgressRef}
-                        scrollVelocityRef={scrollVelocityRef}
-                        onReplayOnboarding={handleReplayOnboarding}
-                      />
-                    </Suspense>
+                      {/* Halftone Dither & Analog Grain Layers */}
+                      {grainEnabled && (
+                        <>
+                          <div
+                            aria-hidden="true"
+                            className="glyph-dither-overlay pointer-events-none absolute inset-0"
+                            style={{ opacity: activeHeroPalette.ditherOpacity }}
+                          />
+                          <div
+                            aria-hidden="true"
+                            className="glyph-analog-grain pointer-events-none absolute inset-0 opacity-45"
+                          />
+                        </>
+                      )}
+
+                      {/* Oversized Background Negative-Space Geometric Mark */}
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -right-10 -bottom-10 text-white/[0.11]"
+                      >
+                        {activeNegMark.renderSvg('h-64 w-64')}
+                      </div>
+
+                      {/* Top Plate Telemetry & Grain Switch */}
+                      <div className="relative z-10 flex items-center justify-between gap-2 border-b border-white/20 pb-3.5 font-mono text-[10px] uppercase tracking-[0.16em]">
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className="inline-block h-2 w-2 rounded-none"
+                            style={{
+                              backgroundColor: activeGlyphItem.redLatch
+                                ? '#E52521'
+                                : activeHeroPalette.accentHex,
+                            }}
+                          />
+                          <span>
+                            GLYPH // {activeGlyphItem.code} · {activeGlyphItem.name[locale]}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playHoverTick(soundEnabled);
+                            setGrainEnabled((prev) => !prev);
+                          }}
+                          className="press-scale border border-white/30 bg-black/35 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-white hover:text-[#08090B] cursor-pointer"
+                        >
+                          GRAIN: {grainEnabled ? 'ON' : 'OFF'}
+                        </button>
+                      </div>
+
+                      {/* Center Interactive Live 5×5 Mini-LED Matrix + 7-Segment Glyph Bar */}
+                      <div className="relative z-10 my-6 flex items-center justify-between gap-5">
+                        <button
+                          type="button"
+                          data-cursor="large"
+                          onClick={() => {
+                            playKeyClick(soundEnabled);
+                            setActiveGlyphIdx((prev) => (prev + 1) % GLYPH_CATALOG.length);
+                          }}
+                          aria-label="Cycle live 5x5 glyph matrix pattern"
+                          className="press-scale group relative border border-white/25 bg-[#08090B]/82 p-5 backdrop-blur-sm transition-colors hover:border-white cursor-pointer"
+                        >
+                          <div className="grid grid-cols-5 gap-2">
+                            {liveGrid5x5.flatMap((row, rIdx) =>
+                              row.map((lvl, cIdx) => (
+                                <span
+                                  key={`${rIdx}-${cIdx}`}
+                                  className="block h-5 w-5 rounded-none transition-[opacity,background-color] duration-100 sm:h-6 sm:w-6"
+                                  style={ledCellStyle(lvl, activeHeroPalette.accentHex)}
+                                />
+                              ))
+                            )}
+                          </div>
+                          <div className="mt-3.5 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-white/70 group-hover:text-white">
+                            <span>CLICK TO CYCLE</span>
+                            <span className="tabular-nums">
+                              {String(activeGlyphIdx + 1).padStart(2, '0')}/
+                              {String(GLYPH_CATALOG.length).padStart(2, '0')}
+                            </span>
+                          </div>
+                        </button>
+
+                        {/* Vertical 7-Segment Glyph Bar + Essential Red Cue */}
+                        <div className="flex flex-col items-center gap-2 border border-white/25 bg-[#08090B]/78 px-3 py-4">
+                          {liveBar7.map((lvl, idx) => (
+                            <span
+                              key={idx}
+                              className="block h-2.5 w-6 rounded-none transition-[opacity,background-color] duration-100"
+                              style={ledCellStyle(lvl, activeHeroPalette.accentHex)}
+                            />
+                          ))}
+                          <span
+                            className="mt-1.5 block h-2.5 w-2.5 rounded-none"
+                            style={{
+                              backgroundColor: '#E52521',
+                              boxShadow: '0 0 10px rgba(229,37,33,0.85)',
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Bottom Switchable Atmosphere Palette Strip */}
+                      <div className="relative z-10 border-t border-white/20 pt-3.5">
+                        <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-white/75">
+                          <span>ATMOSPHERE // {activeHeroPalette.label}</span>
+                          <span>{activeNegMark.code}</span>
+                        </div>
+                        <div className="grid grid-cols-5 gap-1.5">
+                          {V2_GRAIN_PALETTES.map((pal) => {
+                            const selected = pal.id === heroPaletteId;
+                            return (
+                              <button
+                                key={pal.id}
+                                type="button"
+                                onClick={() => {
+                                  playKeyClick(soundEnabled);
+                                  setHeroPaletteId(pal.id);
+                                }}
+                                aria-pressed={selected}
+                                title={pal.label}
+                                className={`press-scale flex items-center justify-center gap-1.5 border py-1.5 font-mono text-[10px] font-bold transition-colors cursor-pointer ${
+                                  selected
+                                    ? 'border-white bg-white text-[#08090B]'
+                                    : 'border-white/25 bg-black/40 text-white/85 hover:border-white hover:bg-black/65'
+                                }`}
+                              >
+                                <span
+                                  className="h-2 w-2 rounded-none"
+                                  style={{ backgroundColor: pal.accentHex }}
+                                />
+                                <span>{pal.code}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </section>
 
-                {/* Digital Meishi (名刺) Identity Block Directly Below Hero for Instant 60-Second Scannability */}
-                <section className="mt-8">
+                {/* ===================================================================== */}
+                {/* SECTION 2: Digital Meishi (名刺) — Preserved in V2 Bold-Square Style  */}
+                {/* ===================================================================== */}
+                <section className="mt-16 lg:mt-20">
                   <DigitalMeishiCard
                     locale={locale}
                     soundEnabled={soundEnabled}
@@ -1169,53 +1441,32 @@ export default function App() {
                   />
                 </section>
 
-                {/* Subtle Downward Scroll Hint */}
-                <div className="mt-10 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => scrollToOverviewSection('console')}
-                    className="subtle-neon-ring group inline-flex items-center gap-3 rounded-xl px-4 py-2 text-xs font-mono text-[#76736B] transition-colors hover:text-[#141413] dark:text-[#848179] dark:hover:text-[#F4F1EA] cursor-pointer"
-                  >
-                    <span className="h-px w-8 bg-[#141413]/15 transition-colors group-hover:bg-[#008A60] dark:bg-white/15 dark:group-hover:bg-[#34F5B5]" />
-                    <AsciiHoverText text={t.overview.scrollHint} />
-                    <ArrowDownRight className="h-3.5 w-3.5 text-[#C9561E] transition-transform duration-200 group-hover:translate-y-0.5 dark:text-[#F47C3C]" />
-                    <span className="h-px w-8 bg-[#141413]/15 transition-colors group-hover:bg-[#C9561E] dark:bg-white/15 dark:group-hover:bg-[#F47C3C]" />
-                  </button>
-                </div>
-
-                {/* SECTION 2: Hardware & Form Factor Concept Gallery */}
-                <section id="console" className="mt-16 lg:mt-24">
-                  <ScrollReveal className="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+                {/* ===================================================================== */}
+                {/* SECTION 3: Real-Time Glyph Renderer & Optical Negative-Space Matrix   */}
+                {/* (Procedural ASCII Blueprint Cards removed from V2; saved in /archive) */}
+                {/* ===================================================================== */}
+                <section id="playground" className="mt-24 lg:mt-32">
+                  <ScrollReveal className="mb-10 flex flex-col justify-between gap-4 border-b border-[#141413]/20 pb-6 md:flex-row md:items-end dark:border-white/16">
                     <div className="max-w-2xl">
-                      <p className="text-xs font-medium text-[#008A60] dark:text-[#34F5B5]">
-                        {t.overview.hardwareEyebrow}
+                      <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#C9561E] dark:text-[#F47C3C]">
+                        {t.overview.playgroundEyebrow}
                       </p>
-                      <h2 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.6rem)] font-bold leading-tight tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
-                        {t.overview.hardwareTitle}
+                      <h2 className="mt-2.5 font-display text-[clamp(1.85rem,3.4vw,3rem)] font-extrabold uppercase leading-[1.04] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
+                        {t.overview.playgroundTitle}
                       </h2>
                     </div>
 
-                    <p className="max-w-sm text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
-                      {t.overview.hardwareBody}
-                    </p>
-                  </ScrollReveal>
-
-                  <HardwareShowcase soundEnabled={soundEnabled} />
-                </section>
-
-                {/* SECTION 3: Playful ASCII Projection & Spatial Architecture */}
-                <section id="playground" className="mt-24 lg:mt-32">
-                  <ScrollReveal className="mb-10 max-w-2xl">
-                    <p className="text-xs font-medium text-[#C9561E] dark:text-[#F47C3C]">
-                      {t.overview.playgroundEyebrow}
-                    </p>
-                    <h2 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.6rem)] font-bold leading-tight tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
-                      {t.overview.playgroundTitle}
-                    </h2>
+                    <TechnicalLeaderCallout
+                      label="OPTICAL GLYPH ENGINE"
+                      sublabel="ASCII 3D + NEGATIVE SPACE"
+                      direction="left"
+                      className="text-[#141413]/75 dark:text-[#F4F1EA]/75"
+                    />
                   </ScrollReveal>
 
                   <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
-                    <ScrollReveal className="lg:col-span-7" delayMs={60}>
+                    {/* Left 7 cols: Real-Time 3D Glyph / ASCII Renderer */}
+                    <ScrollReveal className="lg:col-span-7" delayMs={50}>
                       <AsciiSculptureCard
                         isDark={isDark}
                         soundEnabled={soundEnabled}
@@ -1223,14 +1474,53 @@ export default function App() {
                       />
                     </ScrollReveal>
 
-                    <ScrollReveal className="lg:col-span-5" delayMs={150}>
-                      <div className="frosted-panel frosted-panel-interactive frosted-amber-hover flex h-full flex-col justify-between rounded-[24px] p-6 sm:p-8">
-                        <div className="divide-y divide-[#141413]/9 dark:divide-white/9">
+                    {/* Right 5 cols: Optical Negative-Space Mark Switcher + Capabilities Matrix */}
+                    <ScrollReveal className="flex flex-col gap-6 lg:col-span-5" delayMs={120}>
+                      {/* Interactive Negative-Space Mark Selector */}
+                      <div className="rounded-none border border-[#141413]/22 bg-[#FAF8F3] p-5 dark:border-white/18 dark:bg-[#0B0D12]">
+                        <div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#76736B] dark:text-[#848179]">
+                          <span>NEGATIVE SPACE MARKS</span>
+                          <span className="text-[#008A60] dark:text-[#34F5B5]">
+                            {activeNegMark.code} · {activeNegMark.name}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-px border border-[#141413]/20 bg-[#141413]/20 dark:border-white/16 dark:bg-white/16">
+                          {NEGATIVE_SPACE_GLYPHS.slice(0, 6).map((mark, idx) => {
+                            const isSelected = idx === activeNegMarkIdx;
+                            return (
+                              <button
+                                key={mark.id}
+                                type="button"
+                                onClick={() => {
+                                  playKeyClick(soundEnabled);
+                                  setActiveNegMarkIdx(idx);
+                                }}
+                                aria-pressed={isSelected}
+                                title={mark.name}
+                                className={`press-scale flex flex-col items-center justify-center gap-1.5 py-4 transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-[#141413] text-[#34F5B5] dark:bg-[#F4F1EA] dark:text-[#08090B]'
+                                    : 'bg-[#F4F1EA] text-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:bg-[#08090B] dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B]'
+                                }`}
+                              >
+                                {mark.renderSvg('h-8 w-8')}
+                                <span className="font-mono text-[9px] uppercase tracking-[0.12em]">
+                                  {mark.code}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Capabilities Hairline List */}
+                      <div className="flex flex-1 flex-col justify-between rounded-none border border-[#141413]/22 bg-[#FAF8F3] p-6 dark:border-white/18 dark:bg-[#0B0D12]">
+                        <div className="divide-y divide-[#141413]/15 dark:divide-white/12">
                           {t.overview.capabilities.map((cap) => (
-                            <div key={cap.num} className="py-5 first:pt-0 last:pb-0">
-                              <h3 className="font-display text-lg font-bold tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+                            <div key={cap.num} className="py-4 first:pt-0 last:pb-0">
+                              <h3 className="font-display text-base font-extrabold uppercase tracking-tight text-[#141413] dark:text-[#F4F1EA]">
                                 <span
-                                  className={`mr-2 font-mono text-xs font-semibold tabular-nums ${
+                                  className={`mr-2 font-mono text-xs font-bold tabular-nums ${
                                     cap.accent === 'amber'
                                       ? 'text-[#C9561E] dark:text-[#F47C3C]'
                                       : 'text-[#008A60] dark:text-[#34F5B5]'
@@ -1240,7 +1530,7 @@ export default function App() {
                                 </span>
                                 {cap.title}
                               </h3>
-                              <p className="mt-2 text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                              <p className="mt-1.5 text-xs leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
                                 {cap.detail}
                               </p>
                             </div>
@@ -1251,16 +1541,60 @@ export default function App() {
                   </div>
                 </section>
 
-                {/* SECTION 4: Automated Email Studio Brief (Target: mailrioramadhan@gmail.com) */}
+                {/* ===================================================================== */}
+                {/* SECTION 4: 3D Spatial Console — Positioned near the BOTTOM            */}
+                {/* ===================================================================== */}
+                <section id="console" className="mt-24 lg:mt-32">
+                  <ScrollReveal className="mb-8 flex flex-col justify-between gap-4 border-b border-[#141413]/20 pb-6 md:flex-row md:items-end dark:border-white/16">
+                    <div className="max-w-2xl">
+                      <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#008A60] dark:text-[#34F5B5]">
+                        03 // INTERACTIVE 3D HARDWARE STAGE · THREE.JS
+                      </p>
+                      <h2 className="mt-2.5 font-display text-[clamp(1.85rem,3.4vw,3rem)] font-extrabold uppercase leading-[1.04] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
+                        {t.overview.hardwareTitle}
+                      </h2>
+                    </div>
+
+                    <p className="max-w-sm text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                      {t.overview.hardwareBody}
+                    </p>
+                  </ScrollReveal>
+
+                  <ScrollReveal delayMs={60}>
+                    <div className="rounded-none border border-[#141413]/25 bg-[#FAF8F3] p-2 sm:p-3 dark:border-white/20 dark:bg-[#0B0D12]">
+                      <Suspense
+                        fallback={
+                          <div className="flex h-[480px] items-center justify-center rounded-none bg-[#ECE7DC] font-mono text-xs uppercase tracking-[0.14em] text-[#76736B] lg:h-[560px] dark:bg-[#08090B] dark:text-[#848179]">
+                            Loading 3D Spatial Console…
+                          </div>
+                        }
+                      >
+                        <ConsoleViewport3D
+                          isDark={isDark}
+                          onToggleTheme={handleToggleTheme}
+                          soundEnabled={soundEnabled}
+                          onToggleSound={handleToggleSound}
+                          scrollProgressRef={scrollProgressRef}
+                          scrollVelocityRef={scrollVelocityRef}
+                          onReplayOnboarding={handleReplayOnboarding}
+                        />
+                      </Suspense>
+                    </div>
+                  </ScrollReveal>
+                </section>
+
+                {/* ===================================================================== */}
+                {/* SECTION 5: Collaboration · Automated Mail Dispatch (V2 Bold-Square)   */}
+                {/* ===================================================================== */}
                 <section id="studio" className="mt-24 lg:mt-32">
                   <ScrollReveal>
-                    <div className="frosted-panel frosted-panel-interactive grid grid-cols-1 gap-10 rounded-[28px] p-7 sm:p-10 lg:grid-cols-12 lg:p-12">
+                    <div className="grid grid-cols-1 gap-10 rounded-none border border-[#141413]/25 bg-[#FAF8F3] p-7 sm:p-10 lg:grid-cols-12 lg:p-12 dark:border-white/20 dark:bg-[#0B0D12]">
                       <div className="flex flex-col justify-between lg:col-span-5">
                         <div>
-                          <p className="text-xs font-medium text-[#008A60] dark:text-[#34F5B5]">
+                          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#008A60] dark:text-[#34F5B5]">
                             {t.overview.studioEyebrow}
                           </p>
-                          <h2 className="mt-2.5 font-display text-[clamp(1.75rem,3vw,2.5rem)] font-bold leading-tight tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
+                          <h2 className="mt-3 font-display text-[clamp(1.85rem,3vw,2.65rem)] font-extrabold uppercase leading-[1.06] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
                             {t.overview.studioTitle}
                           </h2>
                           <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
@@ -1273,15 +1607,15 @@ export default function App() {
                               playKeyClick(soundEnabled);
                               setInquiryModalOpen(true);
                             }}
-                            className="press-scale subtle-neon-ring mt-6 inline-flex items-center gap-2 rounded-xl border border-[#141413]/14 px-4 py-2.5 text-xs font-semibold text-[#141413] hover:border-[#008A60] dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] cursor-pointer"
+                            className="press-scale subtle-neon-ring mt-7 inline-flex items-center gap-2 rounded-none border border-[#141413]/25 px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#141413] transition-colors hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/22 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] cursor-pointer"
                           >
                             <Mail className="h-3.5 w-3.5 text-[#008A60] dark:text-[#34F5B5]" strokeWidth={1.75} />
                             <span>{t.overview.openMailAutomation}</span>
                           </button>
                         </div>
 
-                        <div className="mt-8 space-y-2 border-t border-[#141413]/10 pt-6 text-xs text-[#76736B] dark:border-white/10 dark:text-[#848179]">
-                          <div className="font-mono font-semibold text-[#141413] dark:text-[#F4F1EA]">
+                        <div className="mt-8 space-y-1.5 border-t border-[#141413]/18 pt-6 text-xs text-[#76736B] dark:border-white/15 dark:text-[#848179]">
+                          <div className="font-mono font-bold text-[#141413] dark:text-[#F4F1EA]">
                             {SOCIAL_LINKS.email}
                           </div>
                           <div>{t.overview.studioMeta}</div>
@@ -1290,26 +1624,26 @@ export default function App() {
 
                       <div className="lg:col-span-7">
                         {formSubmitted ? (
-                          <div className="flex h-full min-h-[290px] flex-col items-start justify-between rounded-[20px] border border-[#008A60]/25 bg-[#008A60]/[0.06] p-6 sm:p-8 dark:border-[#34F5B5]/25 dark:bg-[#34F5B5]/[0.07]">
-                            <div>
-                              <CheckCircle2 className="h-8 w-8 text-[#008A60] dark:text-[#34F5B5]" />
-                              <h3 className="mt-4 font-display text-2xl font-bold text-[#141413] dark:text-[#F4F1EA]">
+                          <div className="flex h-full min-h-[290px] flex-col items-start justify-between rounded-none border border-[#008A60] bg-[#008A60]/[0.06] p-6 sm:p-8 dark:border-[#34F5B5] dark:bg-[#34F5B5]/[0.07]">
+                            <div className="w-full">
+                              <CheckCircle2 className="h-7 w-7 text-[#008A60] dark:text-[#34F5B5]" />
+                              <h3 className="mt-4 font-display text-2xl font-extrabold uppercase text-[#141413] dark:text-[#F4F1EA]">
                                 {t.inquiry.sentTitle} {name}.
                               </h3>
                               <p className="mt-2 max-w-[50ch] text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
                                 {t.inquiry.sentBody}
                               </p>
 
-                              <pre className="mt-4 max-h-[140px] overflow-y-auto rounded-xl border border-[#141413]/10 bg-[#FAF8F3]/85 p-3 font-mono text-[11px] leading-relaxed text-[#141413] whitespace-pre-wrap dark:border-white/10 dark:bg-[#0B0E12]/90 dark:text-[#D9D5CA]">
+                              <pre className="mt-4 max-h-[150px] overflow-y-auto rounded-none border border-[#141413]/20 bg-[#F4F1EA] p-3 font-mono text-[11px] leading-relaxed text-[#141413] whitespace-pre-wrap dark:border-white/18 dark:bg-[#08090B] dark:text-[#D9D5CA]">
                                 {`Subject: ${inlineEmailPackage.subject}\n\n${inlineEmailPackage.body}`}
                               </pre>
                             </div>
 
-                            <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                            <div className="mt-5 flex flex-wrap items-center gap-2">
                               <a
                                 href={inlineEmailPackage.mailtoHref}
                                 onClick={() => playKeyClick(soundEnabled)}
-                                className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-xl bg-[#141413] px-4 py-2.5 text-xs font-semibold text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]"
+                                className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-none border border-[#141413] bg-[#141413] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F1EA] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B]"
                               >
                                 <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
                                 <span>{t.inquiry.launchMailApp}</span>
@@ -1320,7 +1654,7 @@ export default function App() {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={() => playKeyClick(soundEnabled)}
-                                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl border border-[#C9561E]/35 bg-[#C9561E]/10 px-4 py-2.5 text-xs font-semibold text-[#C9561E] dark:border-[#F47C3C]/40 dark:text-[#F47C3C]"
+                                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-[#C9561E] bg-[#C9561E]/10 px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#C9561E] transition-colors hover:bg-[#C9561E] hover:text-[#F4F1EA] dark:border-[#F47C3C] dark:text-[#F47C3C] dark:hover:bg-[#F47C3C] dark:hover:text-[#08090B]"
                               >
                                 <span>{t.inquiry.openGmail}</span>
                                 <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -1329,7 +1663,7 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={handleCopyInlineMail}
-                                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl border border-[#141413]/15 px-3.5 py-2.5 text-xs font-semibold text-[#141413] dark:border-white/15 dark:text-[#F4F1EA] cursor-pointer"
+                                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-[#141413]/24 px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#141413] dark:border-white/22 dark:text-[#F4F1EA] cursor-pointer"
                               >
                                 {copiedInlineMail ? (
                                   <Check className="h-3.5 w-3.5 text-[#008A60] dark:text-[#34F5B5]" />
@@ -1345,7 +1679,7 @@ export default function App() {
                                   playKeyClick(soundEnabled);
                                   setFormSubmitted(false);
                                 }}
-                                className="rounded-xl px-3 py-2 text-xs font-medium text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA] cursor-pointer"
+                                className="rounded-none px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA] cursor-pointer"
                               >
                                 {t.inquiry.sendAnother}
                               </button>
@@ -1354,10 +1688,10 @@ export default function App() {
                         ) : (
                           <form onSubmit={handleBriefSubmit} noValidate className="space-y-5">
                             <div>
-                              <label className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]">
+                              <label className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#52504A] dark:text-[#B9B5AA]">
                                 {t.inquiry.focusLabel}
                               </label>
-                              <div className="mt-2 inline-flex flex-wrap gap-1.5 rounded-xl bg-[#E5E0D5] p-1 dark:bg-[#0B0D10]">
+                              <div className="mt-2 flex flex-wrap gap-1.5">
                                 {t.inquiry.focusOptions.map((opt, idx) => (
                                   <button
                                     key={opt}
@@ -1366,10 +1700,10 @@ export default function App() {
                                       playHoverTick(soundEnabled);
                                       setSelectedFocusIdx(idx);
                                     }}
-                                    className={`rounded-lg px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                                    className={`press-scale rounded-none border px-3.5 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                                       selectedFocusIdx === idx
-                                        ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#F47C3C] dark:text-[#08090B]'
-                                        : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                                        ? 'border-[#141413] bg-[#141413] text-[#F4F1EA] dark:border-[#F47C3C] dark:bg-[#F47C3C] dark:text-[#08090B]'
+                                        : 'border-[#141413]/20 bg-[#F4F1EA] text-[#52504A] hover:border-[#141413] hover:text-[#141413] dark:border-white/18 dark:bg-[#08090B] dark:text-[#9A9891] dark:hover:border-white dark:hover:text-[#F4F1EA]'
                                     }`}
                                   >
                                     {opt}
@@ -1382,7 +1716,7 @@ export default function App() {
                               <div>
                                 <label
                                   htmlFor="brief-name"
-                                  className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]"
+                                  className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#52504A] dark:text-[#B9B5AA]"
                                 >
                                   {t.inquiry.nameLabel}
                                 </label>
@@ -1396,14 +1730,14 @@ export default function App() {
                                   aria-invalid={Boolean(formError && !name.trim())}
                                   aria-describedby={formError ? 'brief-form-error' : undefined}
                                   placeholder={t.inquiry.namePlaceholder}
-                                  className="subtle-neon-ring mt-1.5 w-full rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/80 px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#0E1014]/90 dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+                                  className="subtle-neon-ring mt-1.5 w-full rounded-none border border-[#141413]/24 bg-[#F4F1EA] px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
                                 />
                               </div>
 
                               <div>
                                 <label
                                   htmlFor="brief-email"
-                                  className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]"
+                                  className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#52504A] dark:text-[#B9B5AA]"
                                 >
                                   {t.inquiry.emailLabel}
                                 </label>
@@ -1420,7 +1754,7 @@ export default function App() {
                                   )}
                                   aria-describedby={formError ? 'brief-form-error' : undefined}
                                   placeholder={t.inquiry.emailPlaceholder}
-                                  className="subtle-neon-ring mt-1.5 w-full rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/80 px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#0E1014]/90 dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+                                  className="subtle-neon-ring mt-1.5 w-full rounded-none border border-[#141413]/24 bg-[#F4F1EA] px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
                                 />
                               </div>
                             </div>
@@ -1428,7 +1762,7 @@ export default function App() {
                             <div>
                               <label
                                 htmlFor="brief-details"
-                                className="block text-xs font-medium text-[#52504A] dark:text-[#B9B5AA]"
+                                className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#52504A] dark:text-[#B9B5AA]"
                               >
                                 {t.inquiry.outlineLabel}
                               </label>
@@ -1441,7 +1775,7 @@ export default function App() {
                                 aria-invalid={Boolean(formError && brief.trim().length < 10)}
                                 aria-describedby={formError ? 'brief-form-error' : undefined}
                                 placeholder={t.inquiry.outlinePlaceholder}
-                                className="subtle-neon-ring mt-1.5 w-full resize-none rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/80 px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/12 dark:bg-[#0E1014]/90 dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+                                className="subtle-neon-ring mt-1.5 w-full resize-none rounded-none border border-[#141413]/24 bg-[#F4F1EA] px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
                               />
                             </div>
 
@@ -1449,19 +1783,19 @@ export default function App() {
                               <p
                                 id="brief-form-error"
                                 role="alert"
-                                className="text-xs font-medium text-[#B91C1C] dark:text-[#F87171]"
+                                className="font-mono text-xs font-semibold text-[#B91C1C] dark:text-[#F87171]"
                               >
                                 {formError}
                               </p>
                             )}
 
                             <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-                              <span className="text-xs text-[#76736B] dark:text-[#848179]">
+                              <span className="font-mono text-[11px] text-[#76736B] dark:text-[#848179]">
                                 {t.inquiry.noSpamNote}
                               </span>
                               <button
                                 type="submit"
-                                className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-xl bg-[#141413] px-5 py-3 text-sm font-semibold text-[#F4F1EA] hover:bg-[#232321] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#57F9C4] whitespace-nowrap cursor-pointer"
+                                className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-none border border-[#141413] bg-[#141413] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#F4F1EA] transition-colors hover:bg-[#008A60] hover:border-[#008A60] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#F4F1EA] dark:hover:border-[#F4F1EA] whitespace-nowrap cursor-pointer"
                               >
                                 <AsciiHoverText text={t.inquiry.sendBrief} />
                                 <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
@@ -1504,6 +1838,15 @@ export default function App() {
               />
             )}
 
+            {activeRoute === 'archive' && (
+              <UiVersionArchivePage
+                locale={locale}
+                soundEnabled={soundEnabled}
+                onNavigate={navigateToPage}
+                onExportCv={() => handleExportPdf('rirekisho')}
+              />
+            )}
+
             {activeRoute === 'notFound' && (
               <NotFoundPage
                 locale={locale}
@@ -1514,24 +1857,24 @@ export default function App() {
             )}
           </main>
 
-          {/* Editorial Footer with Quick Page Nav + Quick Language Switcher + Pixel Duck Easter Egg */}
-          <footer className="relative border-t border-[#141413]/9 bg-[#F4F1EA]/74 backdrop-blur-md dark:border-white/9 dark:bg-[#08090B]/78">
+          {/* V2 Editorial Footer with Sunglasses Pixel Duck + Strictly Footer-Only UI Version Archive Link */}
+          <footer className="relative border-t border-[#141413]/20 bg-[#F4F1EA]/92 backdrop-blur-md dark:border-white/16 dark:bg-[#08090B]/92">
             <PixelDuckEasterEgg locale={locale} soundEnabled={soundEnabled} />
-            <div className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 py-8 lg:px-10">
+            <div className="mx-auto flex max-w-[1320px] flex-col gap-6 px-6 py-9 lg:px-10">
               <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-[#141413] font-mono text-xs font-semibold text-[#F4F1EA] dark:bg-[#F4F1EA] dark:text-[#08090B]">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-none bg-[#141413] font-mono text-xs font-bold text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]">
                     ^
                   </span>
-                  <span className="font-display text-sm font-bold tracking-tight">RMDHN</span>
+                  <span className="font-display text-sm font-extrabold tracking-tight">RMDHN V2</span>
                   <span className="text-xs text-[#76736B] dark:text-[#848179]">·</span>
-                  <span className="text-xs text-[#76736B] dark:text-[#848179]">
+                  <span className="font-mono text-xs text-[#76736B] dark:text-[#848179]">
                     © {new Date().getFullYear()} {t.footer.tagline}
                   </span>
                 </div>
 
                 {/* Footer Quick Page Links */}
-                <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#52504A] dark:text-[#9A9891]">
+                <div className="flex flex-wrap items-center gap-5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#52504A] dark:text-[#9A9891]">
                   {navItems.map((item) => (
                     <a
                       key={item.id}
@@ -1543,7 +1886,7 @@ export default function App() {
                       }}
                       className={`transition-colors cursor-pointer ${
                         activeRoute === item.id
-                          ? 'font-semibold text-[#008A60] dark:text-[#34F5B5]'
+                          ? 'text-[#008A60] dark:text-[#34F5B5]'
                           : 'hover:text-[#141413] dark:hover:text-[#F4F1EA]'
                       }`}
                     >
@@ -1553,17 +1896,17 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="flex flex-col items-start justify-between gap-4 border-t border-[#141413]/8 pt-5 sm:flex-row sm:items-center dark:border-white/8">
+              <div className="flex flex-col items-start justify-between gap-4 border-t border-[#141413]/15 pt-5 sm:flex-row sm:items-center dark:border-white/14">
                 {/* Bottom Footer Quick Language Switcher Text Buttons */}
                 <div className="flex flex-wrap items-center gap-3 text-xs">
-                  <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-[#76736B] dark:text-[#848179]">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#76736B] dark:text-[#848179]">
                     {t.footer.language}:
                   </span>
                   <div className="inline-flex items-center gap-2 font-mono text-xs">
                     {LOCALE_OPTIONS.map((opt, idx) => (
                       <span key={opt.code} className="inline-flex items-center gap-2">
                         {idx > 0 && (
-                          <span aria-hidden="true" className="text-[#141413]/20 dark:text-white/20">
+                          <span aria-hidden="true" className="text-[#141413]/25 dark:text-white/25">
                             ·
                           </span>
                         )}
@@ -1571,7 +1914,7 @@ export default function App() {
                           type="button"
                           onClick={() => handleChangeLocale(opt.code)}
                           aria-pressed={locale === opt.code}
-                          className={`subtle-neon-ring rounded px-1 py-0.5 transition-colors cursor-pointer ${
+                          className={`subtle-neon-ring rounded-none px-1 py-0.5 transition-colors cursor-pointer ${
                             locale === opt.code
                               ? 'font-bold text-[#008A60] underline underline-offset-4 dark:text-[#34F5B5]'
                               : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
@@ -1584,7 +1927,26 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-[#52504A] dark:text-[#9A9891]">
+                {/* Footer Utility Actions + Strictly Footer-Only UI Version Archive (V1) */}
+                <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#52504A] dark:text-[#9A9891]">
+                  <a
+                    href="/archive"
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                      e.preventDefault();
+                      navigateToArchive();
+                    }}
+                    className={`press-scale inline-flex items-center gap-1.5 rounded-none border px-2.5 py-1 transition-colors whitespace-nowrap cursor-pointer ${
+                      activeRoute === 'archive'
+                        ? 'border-[#C9561E] bg-[#C9561E] text-[#F4F1EA] dark:border-[#F47C3C] dark:bg-[#F47C3C] dark:text-[#08090B]'
+                        : 'border-[#141413]/22 text-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/20 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B]'
+                    }`}
+                  >
+                    <History className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>{t.footer.archiveLabel}</span>
+                    <span className="opacity-70">[V1]</span>
+                  </a>
+
                   <button
                     type="button"
                     onClick={() => {

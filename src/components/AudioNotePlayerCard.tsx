@@ -376,7 +376,7 @@ function SpeedPicker({ playbackRate, onSelect, label, soundEnabled }: SpeedPicke
           playHoverTick(soundEnabled);
           setOpen((prev) => !prev);
         }}
-        className="press-scale subtle-neon-ring inline-flex h-10 min-w-[46px] items-center justify-center rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/80 px-2.5 font-mono text-xs font-semibold tabular-nums text-[#141413] hover:border-[#008A60] hover:text-[#008A60] dark:border-white/14 dark:bg-[#141820]/85 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] dark:hover:text-[#34F5B5] cursor-pointer"
+        className="press-scale subtle-neon-ring inline-flex h-10 min-w-[46px] items-center justify-center border border-[#141413]/25 bg-[#FAF8F3] px-2.5 font-mono text-xs font-bold tabular-nums text-[#141413] transition-[background-color,color,border-color] duration-150 hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/20 dark:bg-[#141820] dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] dark:hover:bg-[#34F5B5] dark:hover:text-[#08090B] cursor-pointer"
       >
         {playbackRate}x
       </button>
@@ -385,7 +385,7 @@ function SpeedPicker({ playbackRate, onSelect, label, soundEnabled }: SpeedPicke
         <div
           role="menu"
           aria-label={label}
-          className="absolute bottom-full left-0 z-30 mb-2 w-24 origin-bottom-left rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/98 p-1 shadow-[0_14px_32px_-8px_rgba(20,20,19,0.22)] backdrop-blur-md dark:border-white/15 dark:bg-[#11151B]/98 dark:shadow-[0_18px_38px_-8px_rgba(0,0,0,0.72)]"
+          className="absolute bottom-full left-0 z-30 mb-2 w-24 origin-bottom-left border border-[#141413]/25 bg-[#FAF8F3] p-1 shadow-[0_14px_32px_-8px_rgba(20,20,19,0.22)] dark:border-white/20 dark:bg-[#11151B] dark:shadow-[0_18px_38px_-8px_rgba(0,0,0,0.72)]"
         >
           {SPEED_OPTIONS.map((rate) => {
             const selected = Math.abs(playbackRate - rate) < 0.01;
@@ -400,14 +400,14 @@ function SpeedPicker({ playbackRate, onSelect, label, soundEnabled }: SpeedPicke
                   onSelect(rate);
                   setOpen(false);
                 }}
-                className={`press-scale flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 font-mono text-xs font-medium tabular-nums cursor-pointer ${
+                className={`press-scale flex w-full items-center justify-between px-2.5 py-1.5 font-mono text-xs font-bold tabular-nums cursor-pointer ${
                   selected
                     ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
                     : 'text-[#52504A] hover:bg-[#141413]/[0.06] hover:text-[#141413] dark:text-[#B9B5AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F4F1EA]'
                 }`}
               >
                 <span>{rate}x</span>
-                {selected && <span aria-hidden="true">●</span>}
+                {selected && <span aria-hidden="true">■</span>}
               </button>
             );
           })}
@@ -496,14 +496,14 @@ function ReadAlongTranscript({
               aria-current={isActive ? 'true' : undefined}
               className={`subtle-neon-ring group relative block w-full text-start transition-[background-color,border-color,opacity,transform] duration-200 ease-out cursor-pointer ${
                 fullscreen
-                  ? `rounded-2xl border-l-2 px-4 py-3.5 sm:px-6 sm:py-4 ${
+                  ? `border-l-2 px-4 py-3.5 sm:px-6 sm:py-4 ${
                       isActive
                         ? isInterviewer
                           ? 'border-l-[#C9561E] bg-[#C9561E]/[0.07] dark:border-l-[#F47C3C] dark:bg-[#F47C3C]/[0.09]'
                           : 'border-l-[#008A60] bg-[#008A60]/[0.07] dark:border-l-[#34F5B5] dark:bg-[#34F5B5]/[0.09]'
                         : 'border-l-transparent hover:bg-[#141413]/[0.04] dark:hover:bg-white/[0.04]'
                     }`
-                  : `rounded-xl border-l-2 px-3.5 py-3 ${
+                  : `border-l-2 px-3.5 py-3 ${
                       isActive
                         ? isInterviewer
                           ? 'border-l-[#C9561E] bg-[#C9561E]/[0.08] dark:border-l-[#F47C3C] dark:bg-[#F47C3C]/[0.1]'
@@ -803,16 +803,16 @@ export function AudioNotePlayerCard({
       {/* Precision Scrubbable Progress Bar */}
       <div className="space-y-1.5">
         <div className="group relative flex h-6 items-center">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#141413]/12 transition-[height] duration-150 group-hover:h-2 dark:bg-white/12">
+          <div className="h-1.5 w-full overflow-hidden bg-[#141413]/14 transition-[height] duration-150 group-hover:h-2 dark:bg-white/14">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#008A60] via-[#10B981] to-[#C9561E] dark:from-[#34F5B5] dark:via-[#10B981] dark:to-[#F47C3C]"
+              className="h-full bg-gradient-to-r from-[#008A60] via-[#10B981] to-[#C9561E] dark:from-[#34F5B5] dark:via-[#10B981] dark:to-[#F47C3C]"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
-          {/* Visual Scrubber Thumb */}
+          {/* Visual Scrubber Thumb (Sharp Square) */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#F4F1EA] bg-[#141413] shadow-sm transition-transform duration-150 group-hover:scale-110 dark:border-[#08090B] dark:bg-[#34F5B5]"
+            className="pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 border-2 border-[#F4F1EA] bg-[#141413] transition-transform duration-150 group-hover:scale-110 dark:border-[#08090B] dark:bg-[#34F5B5]"
             style={{ left: `${progressPercent}%` }}
           />
           <input
@@ -836,7 +836,7 @@ export function AudioNotePlayerCard({
               playHoverTick(soundEnabled);
               setShowRemaining((prev) => !prev);
             }}
-            className="subtle-neon-ring rounded px-1 py-0.5 text-[#76736B] hover:text-[#141413] dark:text-[#848179] dark:hover:text-[#F4F1EA] cursor-pointer"
+            className="subtle-neon-ring px-1 py-0.5 text-[#76736B] hover:text-[#141413] dark:text-[#848179] dark:hover:text-[#F4F1EA] cursor-pointer"
           >
             {showRemaining ? `-${formatAudioTime(remainingTime)}` : formatAudioTime(duration)}
           </button>
@@ -861,7 +861,7 @@ export function AudioNotePlayerCard({
             type="button"
             onClick={() => skipBy(-15)}
             aria-label={copy.rewind15}
-            className="press-scale subtle-neon-ring inline-flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border border-[#141413]/12 text-[#52504A] hover:border-[#141413]/28 hover:text-[#141413] dark:border-white/12 dark:text-[#B9B5AA] dark:hover:border-white/28 dark:hover:text-[#F4F1EA] cursor-pointer"
+            className="press-scale subtle-neon-ring inline-flex h-11 w-11 flex-col items-center justify-center gap-0.5 border border-[#141413]/22 text-[#52504A] hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/18 dark:text-[#B9B5AA] dark:hover:border-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] cursor-pointer"
           >
             <RotateCcw className="h-4 w-4" strokeWidth={1.75} />
             <span className="font-mono text-[9px] font-bold tabular-nums leading-none">
@@ -873,7 +873,7 @@ export function AudioNotePlayerCard({
             type="button"
             onClick={() => void togglePlayPause()}
             aria-label={isPlaying ? copy.pause : copy.play}
-            className={`press-scale subtle-neon-ring inline-flex items-center justify-center rounded-full bg-[#141413] text-[#F4F1EA] shadow-[0_10px_24px_-8px_rgba(20,20,19,0.42)] hover:bg-[#262624] dark:bg-[#34F5B5] dark:text-[#08090B] dark:shadow-[0_10px_26px_-8px_rgba(52,245,181,0.45)] dark:hover:bg-[#52F8C1] cursor-pointer ${
+            className={`press-scale subtle-neon-ring inline-flex items-center justify-center border border-[#141413] bg-[#141413] text-[#F4F1EA] hover:border-[#008A60] hover:bg-[#008A60] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:border-[#F4F1EA] dark:hover:bg-[#F4F1EA] cursor-pointer ${
               compactLayout ? 'h-12 w-12' : 'h-13 w-13'
             }`}
           >
@@ -888,7 +888,7 @@ export function AudioNotePlayerCard({
             type="button"
             onClick={() => skipBy(15)}
             aria-label={copy.forward15}
-            className="press-scale subtle-neon-ring inline-flex h-11 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border border-[#141413]/12 text-[#52504A] hover:border-[#141413]/28 hover:text-[#141413] dark:border-white/12 dark:text-[#B9B5AA] dark:hover:border-white/28 dark:hover:text-[#F4F1EA] cursor-pointer"
+            className="press-scale subtle-neon-ring inline-flex h-11 w-11 flex-col items-center justify-center gap-0.5 border border-[#141413]/22 text-[#52504A] hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/18 dark:text-[#B9B5AA] dark:hover:border-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] cursor-pointer"
           >
             <RotateCw className="h-4 w-4" strokeWidth={1.75} />
             <span className="font-mono text-[9px] font-bold tabular-nums leading-none">
@@ -907,7 +907,7 @@ export function AudioNotePlayerCard({
                 setAutoFollow(true);
               }}
               aria-label={copy.syncToAudio}
-              className="press-scale subtle-neon-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#008A60]/40 bg-[#008A60]/10 px-2.5 font-mono text-[11px] font-semibold text-[#008A60] hover:bg-[#008A60]/16 dark:border-[#34F5B5]/40 dark:bg-[#34F5B5]/12 dark:text-[#34F5B5] dark:hover:bg-[#34F5B5]/20 cursor-pointer"
+              className="press-scale subtle-neon-ring inline-flex h-10 items-center gap-1.5 border border-[#008A60] bg-[#008A60]/12 px-2.5 font-mono text-[11px] font-bold uppercase text-[#008A60] hover:bg-[#008A60] hover:text-[#F4F1EA] dark:border-[#34F5B5] dark:bg-[#34F5B5]/12 dark:text-[#34F5B5] dark:hover:bg-[#34F5B5] dark:hover:text-[#08090B] cursor-pointer"
             >
               <Crosshair className="h-3.5 w-3.5" strokeWidth={1.75} />
               <span className="hidden sm:inline">{copy.syncToAudio}</span>
@@ -918,7 +918,7 @@ export function AudioNotePlayerCard({
             type="button"
             onClick={toggleMute}
             aria-label={isMuted ? copy.unmute : copy.mute}
-            className="press-scale subtle-neon-ring inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#141413]/12 text-[#52504A] hover:border-[#141413]/28 hover:text-[#141413] dark:border-white/12 dark:text-[#B9B5AA] dark:hover:border-white/28 dark:hover:text-[#F4F1EA] cursor-pointer"
+            className="press-scale subtle-neon-ring inline-flex h-10 w-10 items-center justify-center border border-[#141413]/22 text-[#52504A] hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/18 dark:text-[#B9B5AA] dark:hover:border-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] cursor-pointer"
           >
             {isMuted ? (
               <VolumeX className="h-4 w-4 text-[#C9561E] dark:text-[#F47C3C]" strokeWidth={1.75} />
@@ -955,30 +955,30 @@ export function AudioNotePlayerCard({
       />
 
       {/* Dedicated Audio Note Card on Notes Page */}
-      <article className="frosted-panel rounded-[26px] p-5 sm:p-7">
+      <article className="border border-[#141413]/22 bg-[#FAF8F3] p-5 sm:p-7 dark:border-white/18 dark:bg-[#0D1014]">
         {/* Top Metadata & Fullscreen Action Header */}
-        <div className="flex flex-col justify-between gap-4 border-b border-[#141413]/10 pb-5 sm:flex-row sm:items-start dark:border-white/10">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#141413]/15 pb-5 sm:flex-row sm:items-start dark:border-white/12">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-[#008A60] dark:text-[#34F5B5]">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[#008A60] dark:text-[#34F5B5]">
                 <Headphones className="h-3.5 w-3.5" strokeWidth={1.75} />
                 <span>{note.code}</span>
               </span>
               <span aria-hidden="true" className="text-[#76736B] dark:text-[#848179]">
-                ·
+                //
               </span>
-              <span className="font-medium text-[#C9561E] dark:text-[#F47C3C]">
+              <span className="font-semibold text-[#C9561E] dark:text-[#F47C3C]">
                 {note.language}
               </span>
               <span aria-hidden="true" className="text-[#76736B] dark:text-[#848179]">
-                ·
+                //
               </span>
               <span className="tabular-nums text-[#76736B] dark:text-[#848179]">
                 {formatAudioTime(duration)} · {note.cues.length} {copy.turnLabel.toLowerCase()}
               </span>
             </div>
 
-            <h3 className="font-display text-xl font-bold leading-snug tracking-tight text-[#141413] [text-wrap:balance] sm:text-2xl dark:text-[#F4F1EA]">
+            <h3 className="font-display text-xl font-extrabold leading-snug tracking-[-0.02em] text-[#141413] [text-wrap:balance] sm:text-2xl dark:text-[#F4F1EA]">
               {note.title[locale]}
             </h3>
 
@@ -992,7 +992,7 @@ export function AudioNotePlayerCard({
             type="button"
             onClick={openFullscreen}
             aria-label={copy.expandFullscreen}
-            className="press-scale subtle-neon-ring inline-flex shrink-0 items-center gap-2 self-start rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/85 px-3.5 py-2 font-mono text-xs font-semibold text-[#141413] hover:border-[#008A60] hover:text-[#008A60] dark:border-white/14 dark:bg-[#11151B]/90 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] dark:hover:text-[#34F5B5] cursor-pointer"
+            className="press-scale subtle-neon-ring inline-flex shrink-0 items-center gap-2 self-start border border-[#141413]/25 bg-transparent px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#141413] transition-[background-color,color,border-color] duration-150 hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/20 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] dark:hover:bg-[#34F5B5] dark:hover:text-[#08090B] cursor-pointer"
           >
             <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.75} />
             <span>Fullscreen</span>
@@ -1002,7 +1002,7 @@ export function AudioNotePlayerCard({
         {/* Two-Column Responsive Layout: Console & Visualizer (Left) + Read Along Transcript (Right) */}
         <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
           {/* Left Console Column */}
-          <div className="flex flex-col justify-between gap-5 rounded-[18px] border border-[#141413]/10 bg-[#ECE7DC]/62 p-4 sm:p-5 lg:col-span-5 dark:border-white/10 dark:bg-[#0D1015]/82">
+          <div className="flex flex-col justify-between gap-5 border border-[#141413]/18 bg-[#ECE7DC]/65 p-4 sm:p-5 lg:col-span-5 dark:border-white/14 dark:bg-[#080A0D]">
             {/* Live Audio Bar Visualizer Panel */}
             <div className="space-y-3">
               <div className="flex items-center justify-between font-mono text-[11px] text-[#76736B] dark:text-[#848179]">
@@ -1012,7 +1012,7 @@ export function AudioNotePlayerCard({
                     : `${copy.turnLabel} 01 / ${note.cues.length}`}
                 </span>
                 <span
-                  className={`font-medium ${
+                  className={`font-bold ${
                     isPlaying
                       ? 'text-[#008A60] dark:text-[#34F5B5]'
                       : 'text-[#76736B] dark:text-[#848179]'
@@ -1022,7 +1022,7 @@ export function AudioNotePlayerCard({
                 </span>
               </div>
 
-              <div className="lcd-grid-bg overflow-hidden rounded-xl border border-[#141413]/10 bg-[#F4F1EA]/85 px-3 py-3 dark:border-white/10 dark:bg-[#08090B]/88">
+              <div className="lcd-grid-bg overflow-hidden border border-[#141413]/18 bg-[#F4F1EA] px-3 py-3 dark:border-white/14 dark:bg-[#050608]">
                 <AudioBarVisualizer
                   analyserRef={analyserRef}
                   audioRef={audioRef}
@@ -1038,8 +1038,8 @@ export function AudioNotePlayerCard({
                   <span
                     className={
                       note.cues[activeCueIndex].speaker === 'interviewer'
-                        ? 'font-semibold text-[#C9561E] dark:text-[#F47C3C]'
-                        : 'font-semibold text-[#008A60] dark:text-[#34F5B5]'
+                        ? 'font-bold text-[#C9561E] dark:text-[#F47C3C]'
+                        : 'font-bold text-[#008A60] dark:text-[#34F5B5]'
                     }
                   >
                     {note.speakerLabels[locale][note.cues[activeCueIndex].speaker]}
@@ -1055,7 +1055,7 @@ export function AudioNotePlayerCard({
             {loadError && (
               <p
                 role="alert"
-                className="rounded-lg border border-[#C9561E]/35 bg-[#C9561E]/10 px-3 py-2 text-xs text-[#C9561E] dark:border-[#F47C3C]/35 dark:bg-[#F47C3C]/12 dark:text-[#F47C3C]"
+                className="border border-[#C9561E]/45 bg-[#C9561E]/10 px-3 py-2 text-xs text-[#C9561E] dark:border-[#F47C3C]/45 dark:bg-[#F47C3C]/12 dark:text-[#F47C3C]"
               >
                 {copy.audioError}
               </p>
@@ -1066,10 +1066,10 @@ export function AudioNotePlayerCard({
           </div>
 
           {/* Right Read-Along Synchronized Transcript Panel */}
-          <div className="flex flex-col overflow-hidden rounded-[18px] border border-[#141413]/10 bg-[#FAF8F3]/75 lg:col-span-7 dark:border-white/10 dark:bg-[#0D1015]/78">
-            <div className="flex items-center justify-between gap-3 border-b border-[#141413]/10 px-4 py-3 dark:border-white/10">
+          <div className="flex flex-col overflow-hidden border border-[#141413]/18 bg-[#F4F1EA] lg:col-span-7 dark:border-white/14 dark:bg-[#090B0E]">
+            <div className="flex items-center justify-between gap-3 border-b border-[#141413]/15 px-4 py-3 dark:border-white/12">
               <div className="min-w-0">
-                <p className="truncate font-mono text-xs font-semibold text-[#141413] dark:text-[#F4F1EA]">
+                <p className="truncate font-mono text-xs font-bold uppercase tracking-[0.06em] text-[#141413] dark:text-[#F4F1EA]">
                   {copy.readAlongTitle}
                 </p>
                 <p className="truncate text-[11px] text-[#76736B] dark:text-[#848179]">
@@ -1082,7 +1082,7 @@ export function AudioNotePlayerCard({
                 onClick={openFullscreen}
                 aria-label={copy.expandFullscreen}
                 title={copy.expandFullscreen}
-                className="press-scale subtle-neon-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#141413]/12 text-[#52504A] hover:border-[#008A60] hover:text-[#008A60] dark:border-white/12 dark:text-[#B9B5AA] dark:hover:border-[#34F5B5] dark:hover:text-[#34F5B5] cursor-pointer"
+                className="press-scale subtle-neon-ring inline-flex h-8 w-8 shrink-0 items-center justify-center border border-[#141413]/20 text-[#52504A] hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/18 dark:text-[#B9B5AA] dark:hover:border-[#34F5B5] dark:hover:bg-[#34F5B5] dark:hover:text-[#08090B] cursor-pointer"
               >
                 <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.75} />
               </button>
@@ -1110,27 +1110,18 @@ export function AudioNotePlayerCard({
             aria-labelledby="audio-fullscreen-title"
             className="fixed inset-0 z-[80] flex flex-col bg-[#F4F1EA] text-[#141413] dark:bg-[#08090B] dark:text-[#F4F1EA]"
           >
-            {/* Subtle theme-matched ambient gradient glow */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 overflow-hidden"
-            >
-              <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#008A60]/12 blur-3xl dark:bg-[#34F5B5]/12" />
-              <div className="absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-[#C9561E]/10 blur-3xl dark:bg-[#F47C3C]/12" />
-            </div>
-
             {/* Sticky Top Bar */}
-            <header className="relative z-10 flex items-center justify-between gap-4 border-b border-[#141413]/10 bg-[#F4F1EA]/90 px-4 py-3.5 backdrop-blur-md sm:px-8 sm:py-4 dark:border-white/10 dark:bg-[#08090B]/90">
+            <header className="relative z-10 flex items-center justify-between gap-4 border-b border-[#141413]/18 bg-[#F4F1EA] px-4 py-3.5 sm:px-8 sm:py-4 dark:border-white/14 dark:bg-[#08090B]">
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2 font-mono text-[11px] text-[#008A60] dark:text-[#34F5B5]">
+                <div className="flex flex-wrap items-center gap-x-2 font-mono text-[11px] font-bold text-[#008A60] dark:text-[#34F5B5]">
                   <span>{note.code}</span>
-                  <span aria-hidden="true">·</span>
+                  <span aria-hidden="true">//</span>
                   <span className="tabular-nums text-[#76736B] dark:text-[#848179]">
                     {copy.turnLabel} {String(Math.max(1, activeCueIndex + 1)).padStart(2, '0')} /{' '}
                     {note.cues.length}
                   </span>
                   <span aria-hidden="true" className="hidden sm:inline">
-                    ·
+                    //
                   </span>
                   <span className="hidden text-[#C9561E] sm:inline dark:text-[#F47C3C]">
                     {note.language}
@@ -1138,7 +1129,7 @@ export function AudioNotePlayerCard({
                 </div>
                 <h2
                   id="audio-fullscreen-title"
-                  className="mt-0.5 truncate font-display text-base font-bold tracking-tight text-[#141413] sm:text-lg dark:text-[#F4F1EA]"
+                  className="mt-0.5 truncate font-display text-base font-extrabold tracking-tight text-[#141413] sm:text-lg dark:text-[#F4F1EA]"
                 >
                   {note.title[locale]}
                 </h2>
@@ -1150,7 +1141,7 @@ export function AudioNotePlayerCard({
                   type="button"
                   onClick={closeFullscreen}
                   aria-label={copy.exitFullscreen}
-                  className="press-scale subtle-neon-ring inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#141413]/14 bg-[#FAF8F3]/85 px-3 font-mono text-xs font-semibold text-[#141413] hover:border-[#008A60] hover:text-[#008A60] dark:border-white/14 dark:bg-[#12161C]/90 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] dark:hover:text-[#34F5B5] cursor-pointer"
+                  className="press-scale subtle-neon-ring inline-flex h-10 items-center gap-1.5 border border-[#141413]/25 bg-transparent px-3 font-mono text-xs font-bold uppercase text-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/20 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] cursor-pointer"
                 >
                   <Minimize2 className="h-4 w-4 sm:hidden" strokeWidth={1.75} />
                   <X className="hidden h-4 w-4 sm:inline" strokeWidth={1.75} />
@@ -1173,9 +1164,9 @@ export function AudioNotePlayerCard({
             </div>
 
             {/* Sticky Bottom Player Dock + Compact Live Visualizer */}
-            <footer className="relative z-20 border-t border-[#141413]/10 bg-[#ECE7DC]/92 px-4 pb-5 pt-3 backdrop-blur-lg sm:px-8 sm:pb-6 dark:border-white/10 dark:bg-[#0D1015]/94">
+            <footer className="relative z-20 border-t border-[#141413]/18 bg-[#ECE7DC] px-4 pb-5 pt-3 sm:px-8 sm:pb-6 dark:border-white/14 dark:bg-[#0D1014]">
               <div className="mx-auto w-full max-w-3xl space-y-2.5 lg:max-w-4xl">
-                <div className="overflow-hidden rounded-lg bg-[#F4F1EA]/70 px-2.5 py-1 dark:bg-[#08090B]/75">
+                <div className="overflow-hidden border border-[#141413]/15 bg-[#F4F1EA] px-2.5 py-1 dark:border-white/12 dark:bg-[#08090B]">
                   <AudioBarVisualizer
                     analyserRef={analyserRef}
                     audioRef={audioRef}
