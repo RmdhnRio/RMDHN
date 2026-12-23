@@ -1,15 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { ChevronDown, FileText, Moon, Sun, Volume2, VolumeX } from 'lucide-react';
-import { AsciiInteractiveField } from './AsciiInteractiveField';
-import { AsciiHoverText } from './AsciiHoverText';
-import { AmbientBackdrop } from './AmbientBackdrop';
-import { buildConsoleModel, drawConsoleScreen, ScreenMode } from '../three/buildConsoleModel';
-import { playBootChime, playHoverTick, playKeyClick } from '../utils/sound';
-
+import { ArrowDown, ArrowUpRight, FileText, Moon, Sun, Tv, Volume2, VolumeX } from 'lucide-react';
 import { Locale, LOCALE_OPTIONS, TRANSLATIONS } from '../i18n/translations';
+import { GLYPH_CATALOG, LedLevel } from '../utils/glyphEngine';
+import { OrganicBlobShaderCanvas } from './OrganicBlobShaderCanvas';
+import { AsciiInteractiveField } from './AsciiInteractiveField';
+import { playBootChime, playHoverTick, playKeyClick } from '../utils/sound';
 
 interface OnboardingConsoleProps {
   isDark: boolean;
@@ -23,27 +18,49 @@ interface OnboardingConsoleProps {
   onComplete: () => void;
 }
 
-// Pre-allocated math helpers outside render loop (zero GC)
-const _raycaster = new THREE.Raycaster();
-const _ndc = new THREE.Vector2();
-const _targetChassis = new THREE.Color();
-const _targetRear = new THREE.Color();
-const _targetBezel = new THREE.Color();
-const _targetPlinth = new THREE.Color();
-const _targetSeam = new THREE.Color();
-const _targetLed = new THREE.Color();
-const _camTargetPos = new THREE.Vector3();
-const _lookTarget = new THREE.Vector3();
+const TV_CHANNELS = [
+  { id: 'CH-01', label: 'GLYPH PULSE', glyphIdx: 0 },
+  { id: 'CH-02', label: 'ORBITAL SYNC', glyphIdx: 1 },
+  { id: 'CH-03', label: 'SIGNAL WAVE', glyphIdx: 2 },
+  { id: 'CH-04', label: 'MATRIX LOCK', glyphIdx: 3 },
+];
 
-// Resting 3/4 Vintage TV camera vs exact perpendicular dive directly INTO the curved CRT display
-// When assembly.root.rotation.x = +0.19 (cancelling the -0.19 front bezel lean),
-// the CRT glass center sits at world (0, 0.36, 0.93) with size 1.54 × 1.10.
-// At z = 1.34 with FOV 62°, the CRT screen expands cleanly past all 4 edges of the viewport!
-const REST_CAM_POS = new THREE.Vector3(1.55, 1.32, 4.82);
-const PORTAL_CAM_POS = new THREE.Vector3(0.0, 0.36, 1.32);
-const REST_LOOK_AT = new THREE.Vector3(0.0, 0.16, 0.0);
-const PORTAL_LOOK_AT = new THREE.Vector3(0.0, 0.36, 0.88);
+function getLedVisual(level: LedLevel, accent: 'emerald' | 'amber') {
+  const peak = accent === 'amber' ? '#F47C3C' : '#34F5B5';
+  if (level === 3) {
+    return {
+      backgroundColor: '#FAF8F3',
+      boxShadow: `0 0 16px ${peak}, 0 0 4px #FFFFFF`,
+      opacity: 1,
+    };
+  }
+  if (level === 2) {
+    return {
+      backgroundColor: peak,
+      boxShadow: `0 0 10px ${peak}99`,
+      opacity: 0.92,
+    };
+  }
+  if (level === 1) {
+    return {
+      backgroundColor: 'rgba(244,241,234,0.28)',
+      opacity: 1,
+    };
+  }
+  return {
+    backgroundColor: 'rgba(244,241,234,0.08)',
+    opacity: 1,
+  };
+}
 
+/**
+ * RMDHN V2 Liquid-Glass Frosted Glyph TV Loading Screen.
+ * Layered architecture:
+ *   1. Full-coverage fluid moving Emerald & Amber-Orange gradient with STATIC analog grain
+ *   2. Interactive mouse-reactive generated ASCII field rippling across the fluid gradient
+ *   3. Floating Liquid-Glass Frosted TV Console housing a curved CRT Glyph Display
+ * All controls strictly match RMDHN V2 primary bold-square button styling.
+ */
 export function OnboardingConsole({
   isDark,
   onToggleTheme,
@@ -56,130 +73,127 @@ export function OnboardingConsole({
   onComplete,
 }: OnboardingConsoleProps) {
   const t = TRANSLATIONS[locale].onboarding;
-  const mountRef = useRef<HTMLDivElement | null>(null);
+
   const [progress, setProgress] = useState(0);
-  const [phase, setPhase] = useState<'loading' | 'identity' | 'ready'>('loading');
+  const [ready, setReady] = useState(false);
   const [exiting, setExiting] = useState(false);
-  const [portalOpen, setPortalOpen] = useState(false);
-  const [hoveringConsole, setHoveringConsole] = useState(false);
+  const [tick, setTick] = useState(0);
+  const [channelIdx, setChannelIdx] = useState(0);
+  const [scrollPull, setScrollPull] = useState(0);
 
   const chimePlayedRef = useRef(false);
-  const portalTriggeredRef = useRef(false);
+  const exitingRef = useRef(false);
+  const exitStartTimerRef = useRef<number>(0);
   const completeTimerRef = useRef<number>(0);
   const wheelAccumRef = useRef(0);
-  const wheelDecayTimerRef = useRef<number>(0);
+  const wheelDecayRef = useRef<number>(0);
   const touchStartYRef = useRef<number | null>(null);
-
-  const liveRef = useRef({
-    isDark,
-    soundEnabled,
-    progress: 0,
-    phase: 'loading' as 'loading' | 'identity' | 'ready',
-    pointerX: 0,
-    pointerY: 0,
-    keyPressImpulse: 0,
-    zoomPreview: 0, // 0..0.42 progressive scroll-in approach toward CRT glass
-    exiting: false,
-    exitStartTime: 0,
-    reducedMotion: false,
-  });
-
-  liveRef.current.isDark = isDark;
-  liveRef.current.soundEnabled = soundEnabled;
-  liveRef.current.progress = progress;
-  liveRef.current.phase = phase;
-
-  const triggerPortalOpen = useCallback(() => {
-    if (portalTriggeredRef.current) return;
-    portalTriggeredRef.current = true;
-    setPortalOpen(true);
-    onExitStart?.();
-    completeTimerRef.current = window.setTimeout(() => {
-      onComplete();
-    }, 420);
-  }, [onComplete, onExitStart]);
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
 
   const handleEnter = useCallback(() => {
-    if (liveRef.current.exiting) return;
-    liveRef.current.exiting = true;
-    liveRef.current.exitStartTime = performance.now();
-    liveRef.current.keyPressImpulse = 1;
-    playKeyClick(liveRef.current.soundEnabled);
+    if (exitingRef.current) return;
+    exitingRef.current = true;
+    playKeyClick(soundEnabledRef.current);
     setExiting(true);
 
-    if (liveRef.current.reducedMotion) {
-      triggerPortalOpen();
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reducedMotion) {
+      onExitStart?.();
+      completeTimerRef.current = window.setTimeout(() => {
+        onComplete();
+      }, 90);
       return;
     }
 
-    // Safety fallback in case software WebGL frame pacing runs slightly slower than expected
-    window.setTimeout(() => {
-      triggerPortalOpen();
-    }, 1050);
-  }, [triggerPortalOpen]);
+    // Trigger Overview emergence right at the TV speed-bump crest (240ms) for a seamless continuous plunge
+    exitStartTimerRef.current = window.setTimeout(() => {
+      onExitStart?.();
+    }, 240);
+
+    completeTimerRef.current = window.setTimeout(() => {
+      onComplete();
+    }, 740);
+  }, [onComplete, onExitStart]);
+
+  const handleCycleChannel = useCallback(() => {
+    playKeyClick(soundEnabledRef.current);
+    setChannelIdx((prev) => (prev + 1) % TV_CHANNELS.length);
+  }, []);
 
   useEffect(() => {
     return () => {
+      window.clearTimeout(exitStartTimerRef.current);
       window.clearTimeout(completeTimerRef.current);
+      window.clearTimeout(wheelDecayRef.current);
     };
   }, []);
 
-  // Dynamic ASCII / CRT loading boot timeline (0 -> 100%)
+  // Fast ~1.1s smooth boot counter
   useEffect(() => {
-    liveRef.current.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      setProgress(100);
+      setReady(true);
+      return;
+    }
+
     const startTime = performance.now();
-    const totalMs = 1950;
+    const totalMs = 1100;
     let rafId = 0;
 
-    const tick = (now: number) => {
-      const t = Math.min((now - startTime) / totalMs, 1);
-      const eased = 1 - Math.pow(1 - t, 2.35);
-      const pct = Math.round(eased * 100);
-      setProgress(pct);
+    const step = (now: number) => {
+      const ratio = Math.min(1, (now - startTime) / totalMs);
+      const eased = 1 - Math.pow(1 - ratio, 2.3);
+      setProgress(Math.round(eased * 100));
 
-      if (t < 0.72) {
-        setPhase('loading');
-      } else if (t < 0.96) {
-        setPhase('identity');
-      } else {
-        setPhase('ready');
+      if (ratio >= 1) {
+        setReady(true);
         if (!chimePlayedRef.current) {
           chimePlayedRef.current = true;
-          playBootChime(liveRef.current.soundEnabled);
+          playBootChime(soundEnabledRef.current);
         }
         return;
       }
-
-      rafId = requestAnimationFrame(tick);
+      rafId = requestAnimationFrame(step);
     };
 
-    rafId = requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
   }, []);
 
-  // Progressive scroll-down physically pulls the 3D camera toward the Vintage TV glass before diving through
+  // 5x5 Glyph LED cadence
   useEffect(() => {
-    const onWheel = (e: WheelEvent) => {
-      if (liveRef.current.exiting) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => {
+      setTick((prev) => (prev + 1) % 120);
+    }, 150);
+    return () => window.clearInterval(id);
+  }, []);
 
+  // Gentle scroll down / swipe / keyboard enter triggers TV speed-bump zoom plunge
+  useEffect(() => {
+    const mountedAt = performance.now();
+
+    const onWheel = (e: WheelEvent) => {
+      if (exitingRef.current || performance.now() - mountedAt < 350) return;
       if (e.deltaY > 0) {
         wheelAccumRef.current += e.deltaY;
-        liveRef.current.zoomPreview = Math.min(0.42, wheelAccumRef.current / 240);
-
-        window.clearTimeout(wheelDecayTimerRef.current);
-        wheelDecayTimerRef.current = window.setTimeout(() => {
-          if (!liveRef.current.exiting) {
+        setScrollPull(Math.min(1, wheelAccumRef.current / 120));
+        window.clearTimeout(wheelDecayRef.current);
+        wheelDecayRef.current = window.setTimeout(() => {
+          if (!exitingRef.current) {
             wheelAccumRef.current = 0;
-            liveRef.current.zoomPreview = 0;
+            setScrollPull(0);
           }
-        }, 320);
+        }, 280);
 
-        if (wheelAccumRef.current > 86) {
+        if (wheelAccumRef.current > 92) {
           handleEnter();
         }
-      } else {
-        wheelAccumRef.current = Math.max(0, wheelAccumRef.current + e.deltaY);
-        liveRef.current.zoomPreview = Math.min(0.42, wheelAccumRef.current / 240);
       }
     };
 
@@ -188,13 +202,11 @@ export function OnboardingConsole({
     };
 
     const onTouchMove = (e: TouchEvent) => {
-      if (touchStartYRef.current === null || liveRef.current.exiting) return;
-      const currentY = e.touches[0]?.clientY ?? touchStartYRef.current;
-      const delta = touchStartYRef.current - currentY;
-      if (delta > 0) {
-        liveRef.current.zoomPreview = Math.min(0.42, delta / 160);
-      }
-      if (delta > 64) {
+      if (touchStartYRef.current === null || exitingRef.current || performance.now() - mountedAt < 350) return;
+      const y = e.touches[0]?.clientY ?? touchStartYRef.current;
+      const delta = touchStartYRef.current - y;
+      if (delta > 0) setScrollPull(Math.min(1, delta / 100));
+      if (delta > 60) {
         touchStartYRef.current = null;
         handleEnter();
       }
@@ -202,12 +214,11 @@ export function OnboardingConsole({
 
     const onTouchEnd = () => {
       touchStartYRef.current = null;
-      if (!liveRef.current.exiting) {
-        liveRef.current.zoomPreview = 0;
-      }
+      if (!exitingRef.current) setScrollPull(0);
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (performance.now() - mountedAt < 350) return;
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown' || e.key === 'PageDown') {
         e.preventDefault();
         handleEnter();
@@ -221,7 +232,6 @@ export function OnboardingConsole({
     window.addEventListener('keydown', onKeyDown);
 
     return () => {
-      window.clearTimeout(wheelDecayTimerRef.current);
       window.removeEventListener('wheel', onWheel);
       window.removeEventListener('touchstart', onTouchStart);
       window.removeEventListener('touchmove', onTouchMove);
@@ -230,411 +240,129 @@ export function OnboardingConsole({
     };
   }, [handleEnter]);
 
-  // Mount full-bleed real-time Three.js Vintage Television Console Stage
-  useEffect(() => {
-    const container = mountRef.current;
-    if (!container) return;
+  const activeChannel = TV_CHANNELS[channelIdx] ?? TV_CHANNELS[0];
+  const activeGlyph = useMemo(() => {
+    const idx = ready ? activeChannel.glyphIdx : 1;
+    return GLYPH_CATALOG[idx % GLYPH_CATALOG.length] ?? GLYPH_CATALOG[0];
+  }, [activeChannel.glyphIdx, ready]);
 
-    const isSoftwareGl = (() => {
-      const probe = document.createElement('canvas');
-      const gl = probe.getContext('webgl2');
-      if (!gl) return true;
-      const ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-      const gpu = String(gl.getParameter(param));
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-    })();
-
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
-        alpha: true,
-        powerPreference: 'high-performance',
+  const grid5x5 = useMemo(() => activeGlyph.getFrame5x5(tick), [activeGlyph, tick]);
+  const bar7 = useMemo(() => {
+    if (!ready) {
+      const lit = Math.ceil((progress / 100) * 7);
+      return Array.from({ length: 7 }, (_, idx) => {
+        const fromBottom = 6 - idx;
+        if (fromBottom < lit - 1) return 3 as LedLevel;
+        if (fromBottom === lit - 1) return 2 as LedLevel;
+        return 0 as LedLevel;
       });
-    } catch {
-      return;
     }
+    return activeGlyph.getBar7(tick);
+  }, [activeGlyph, tick, ready, progress]);
 
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
-    renderer.setClearColor(0x000000, 0);
-
-    const width = Math.max(1, container.clientWidth);
-    const height = Math.max(1, container.clientHeight);
-    renderer.setSize(width, height, false);
-    renderer.domElement.style.position = 'absolute';
-    renderer.domElement.style.inset = '0';
-    renderer.domElement.style.display = 'block';
-    renderer.domElement.style.width = '100%';
-    renderer.domElement.style.height = '100%';
-    container.appendChild(renderer.domElement);
-
-    const scene = new THREE.Scene();
-
-    const camera = new THREE.PerspectiveCamera(34, width / height, 0.05, 60);
-    camera.position.copy(REST_CAM_POS);
-    camera.lookAt(REST_LOOK_AT);
-
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    pmremGenerator.dispose();
-
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x9b958b, 0.85);
-    scene.add(hemiLight);
-
-    const keyLight = new THREE.DirectionalLight(0xfff4e2, 1.55);
-    keyLight.position.set(4.2, 6.0, 5.2);
-    keyLight.castShadow = !isSoftwareGl;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.camera.near = 1;
-    keyLight.shadow.camera.far = 18;
-    keyLight.shadow.camera.left = -3;
-    keyLight.shadow.camera.right = 3;
-    keyLight.shadow.camera.top = 3;
-    keyLight.shadow.camera.bottom = -3;
-    keyLight.shadow.bias = -0.0005;
-    keyLight.shadow.normalBias = 0.02;
-    scene.add(keyLight);
-
-    const emeraldRim = new THREE.DirectionalLight(0x34f5b5, 0.62);
-    emeraldRim.position.set(-4.2, 3.2, -3.4);
-    scene.add(emeraldRim);
-
-    const amberRim = new THREE.DirectionalLight(0xf47c3c, 0.48);
-    amberRim.position.set(4.0, 2.1, -3.2);
-    scene.add(amberRim);
-
-    if (!isSoftwareGl) {
-      RectAreaLightUniformsLib.init();
-      const softbox = new THREE.RectAreaLight(0xffffff, 2.2, 3.6, 2.4);
-      softbox.position.set(2.2, 3.6, 3.4);
-      softbox.lookAt(0, 1.2, 0);
-      scene.add(softbox);
-    }
-
-    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
-    const assembly = buildConsoleModel(maxAnisotropy, isSoftwareGl, {
-      showOrbitNodes: false,
-      initialMode: 'loading',
-    });
-    assembly.root.position.set(0, -1.16, 0);
-    assembly.root.rotation.y = -0.32;
-    scene.add(assembly.root);
-
-    if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
-    }
-
-    let lastRaycastMs = 0;
-    const onPointerMove = (e: PointerEvent) => {
-      const nx = (e.clientX / window.innerWidth) * 2 - 1;
-      const ny = (e.clientY / window.innerHeight) * 2 - 1;
-      liveRef.current.pointerX = nx;
-      liveRef.current.pointerY = ny;
-
-      const now = performance.now();
-      if (now - lastRaycastMs < 48 || liveRef.current.exiting) return;
-      lastRaycastMs = now;
-
-      const rect = renderer.domElement.getBoundingClientRect();
-      const rx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const ry = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-      _ndc.set(rx, ry);
-      _raycaster.setFromCamera(_ndc, camera);
-      const hits = _raycaster.intersectObjects(assembly.hitTargetGroup.children, true);
-      const hit = hits.length > 0;
-      renderer.domElement.style.cursor = hit ? 'pointer' : 'default';
-      setHoveringConsole(hit);
-    };
-
-    const onPointerDown = (e: PointerEvent) => {
-      if (liveRef.current.exiting) return;
-      const rect = renderer.domElement.getBoundingClientRect();
-      const rx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      const ry = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-      _ndc.set(rx, ry);
-      _raycaster.setFromCamera(_ndc, camera);
-      const hits = _raycaster.intersectObjects(assembly.hitTargetGroup.children, true);
-      if (hits.length > 0) {
-        handleEnter();
-      }
-    };
-
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
-    renderer.domElement.addEventListener('pointerdown', onPointerDown);
-
-    // rAF-deferred ResizeObserver with updateStyle=false (zero ResizeObserver loop)
-    let lastW = width;
-    let lastH = height;
-    let resizeRafId = 0;
-    const resizeObserver = new ResizeObserver(() => {
-      cancelAnimationFrame(resizeRafId);
-      resizeRafId = requestAnimationFrame(() => {
-        if (disposed) return;
-        const w = Math.max(1, container.clientWidth);
-        const h = Math.max(1, container.clientHeight);
-        if (w === lastW && h === lastH) return;
-        lastW = w;
-        lastH = h;
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h, false);
-      });
-    });
-    resizeObserver.observe(container);
-
-    let frameId = 0;
-    let disposed = false;
-    let lastScreenDrawMs = 0;
-    let smoothZoom = 0;
-    let diveStartZoom = 0;
-    let diveCaptured = false;
-    const timer = new THREE.Timer();
-
-    function afterDraw(cb: () => void) {
-      if (disposed) return;
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed) {
-          if (sync) gl.deleteSync(sync);
-          return;
-        }
-        const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (state === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
-        }
-      };
-      frameId = window.setTimeout(poll, 5);
-    }
-
-    function tick() {
-      if (disposed) return;
-      timer.update();
-      const delta = Math.min(timer.getDelta(), 0.05);
-      const elapsed = timer.getElapsed();
-      const st = liveRef.current;
-
-      // Smooth White Bone <-> Obsidian material colors
-      _targetChassis.setHex(st.isDark ? 0x1e2128 : 0xeae7e0);
-      _targetRear.setHex(st.isDark ? 0x171a20 : 0xe3e0d8);
-      _targetBezel.setHex(st.isDark ? 0x111418 : 0xc2c0b9);
-      _targetPlinth.setHex(st.isDark ? 0x15181e : 0xd9d6ce);
-      _targetSeam.setHex(st.isDark ? 0x0c0e12 : 0xb0aea8);
-      _targetLed.setHex(st.isDark ? 0x34f5b5 : 0x00b884);
-
-      const dampFactor = 1 - Math.exp(-7 * delta);
-      assembly.materials.chassis.color.lerp(_targetChassis, dampFactor);
-      assembly.materials.rearShell.color.lerp(_targetRear, dampFactor);
-      assembly.materials.innerBezel.color.lerp(_targetBezel, dampFactor);
-      assembly.materials.plinth.color.lerp(_targetPlinth, dampFactor);
-      assembly.materials.seam.color.lerp(_targetSeam, dampFactor);
-      assembly.materials.led.emissive.lerp(_targetLed, dampFactor);
-      assembly.materials.shadowMat.opacity = THREE.MathUtils.damp(
-        assembly.materials.shadowMat.opacity,
-        st.exiting ? 0 : st.isDark ? 0.78 : 0.44,
-        6,
-        delta
-      );
-
-      // Compute Vintage TV Camera Zoom progress (0 = studio 3/4 view, 1 = full-viewport inside CRT screen!)
-      if (st.exiting) {
-        if (!diveCaptured) {
-          diveCaptured = true;
-          diveStartZoom = smoothZoom;
-        }
-        const diveDuration = isSoftwareGl ? 620 : 780;
-        const t = Math.min(1, Math.max(0, (performance.now() - st.exitStartTime) / diveDuration));
-        // Smooth ease-in-out quintic surge straight into the glowing CRT screen
-        const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-        smoothZoom = THREE.MathUtils.lerp(diveStartZoom, 1, eased);
-
-        // Open the index page portal RIGHT when the CRT screen fills 100% of the viewport!
-        if (smoothZoom >= 0.88 && !portalTriggeredRef.current) {
-          triggerPortalOpen();
-        }
-      } else {
-        diveCaptured = false;
-        smoothZoom = THREE.MathUtils.damp(smoothZoom, st.zoomPreview, 8, delta);
-      }
-
-      // Square console dead-on perpendicular to camera early in the zoom so the bezel expands symmetrically off all 4 corners
-      const alignWeight = Math.min(1, smoothZoom * 1.65);
-      const idleRotY = -0.32 + st.pointerX * 0.32 + Math.sin(elapsed * 0.7) * 0.03;
-      const idleRotX = st.pointerY * 0.11;
-      const targetRotY = THREE.MathUtils.lerp(idleRotY, 0, alignWeight);
-      const targetRotX = THREE.MathUtils.lerp(idleRotX, 0.19, alignWeight);
-      const targetPosY = THREE.MathUtils.lerp(-1.16 + Math.sin(elapsed * 1.4) * 0.018, -1.16, alignWeight);
-
-      assembly.root.rotation.y = THREE.MathUtils.damp(assembly.root.rotation.y, targetRotY, 10, delta);
-      assembly.root.rotation.x = THREE.MathUtils.damp(assembly.root.rotation.x, targetRotX, 10, delta);
-      assembly.root.position.y = THREE.MathUtils.damp(assembly.root.position.y, targetPosY, 10, delta);
-
-      // Interpolate Camera Position, LookAt & FOV straight through the CRT aperture
-      _camTargetPos.lerpVectors(REST_CAM_POS, PORTAL_CAM_POS, smoothZoom);
-      _lookTarget.lerpVectors(REST_LOOK_AT, PORTAL_LOOK_AT, smoothZoom);
-      camera.position.copy(_camTargetPos);
-      camera.lookAt(_lookTarget);
-
-      const nextFov = THREE.MathUtils.lerp(34, 62, smoothZoom);
-      if (Math.abs(camera.fov - nextFov) > 0.02) {
-        camera.fov = nextFov;
-        camera.updateProjectionMatrix();
-      }
-
-      // Tactile ^ keycap recoil
-      st.keyPressImpulse = THREE.MathUtils.damp(st.keyPressImpulse, 0, 12, delta);
-      assembly.caretKeyGroup.position.z = 0.27 - st.keyPressImpulse * 0.085;
-
-      // Redraw live 3D CRT screen texture
-      const nowMs = performance.now();
-      const minInterval = isSoftwareGl ? 90 : 32;
-      if (nowMs - lastScreenDrawMs >= minInterval) {
-        lastScreenDrawMs = nowMs;
-        const activeScreenMode: ScreenMode = st.exiting
-          ? 'wave'
-          : st.phase === 'loading'
-          ? 'loading'
-          : st.phase === 'identity'
-          ? 'rmdhn'
-          : 'heart';
-
-        drawConsoleScreen(
-          assembly.screenCtx,
-          activeScreenMode,
-          st.isDark,
-          elapsed,
-          st.pointerX,
-          st.pointerY,
-          st.exiting ? 28 : 0,
-          st.progress / 100
-        );
-        assembly.screenTexture.needsUpdate = true;
-      }
-
-      renderer.render(scene, camera);
-
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        frameId = requestAnimationFrame(tick);
-      }
-    }
-
-    tick();
-
-    return () => {
-      disposed = true;
-      cancelAnimationFrame(frameId);
-      cancelAnimationFrame(resizeRafId);
-      clearTimeout(frameId);
-      resizeObserver.disconnect();
-      window.removeEventListener('pointermove', onPointerMove);
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      envTex.dispose();
-      assembly.dispose();
-      renderer.dispose();
-      if (renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
-      }
-    };
-  }, [handleEnter, triggerPortalOpen]);
-
-  const currentCaption = useMemo(() => {
-    let label = t.bootSteps[0].label;
-    for (const step of t.bootSteps) {
-      if (progress >= step.at) label = step.label;
+  const currentBootLabel = useMemo(() => {
+    const steps = t.bootSteps;
+    let label = steps[0]?.label ?? 'Tuning Glyph Signal';
+    for (const s of steps) {
+      if (progress >= s.at) label = s.label;
     }
     return label;
-  }, [progress, t.bootSteps]);
+  }, [t.bootSteps, progress]);
 
-  const asciiBar = useMemo(() => {
-    const total = 20;
-    const filled = Math.round((progress / 100) * total);
-    return `[${'█'.repeat(filled)}${'░'.repeat(total - filled)}]`;
-  }, [progress]);
+  const ledAccent: 'emerald' | 'amber' = channelIdx % 2 === 1 ? 'amber' : 'emerald';
 
   return (
-    /* Full-bleed edge-to-edge Vintage TV Zoom Portal Stage (NO card container) */
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="RMDHN Vintage Console TV Portal"
-      className={`fixed inset-0 z-50 flex h-[100dvh] w-full flex-col justify-between overflow-hidden overscroll-contain bg-[#F4F1EA] text-[#141413] dark:bg-[#08090B] dark:text-[#F4F1EA] transition-opacity duration-[420ms] ease-out ${
-        portalOpen ? 'pointer-events-none opacity-0' : 'opacity-100'
+      aria-label="RMDHN Liquid Glass Glyph TV Portal"
+      className={`fixed inset-0 z-[60] flex h-dvh w-screen flex-col justify-between overflow-hidden text-[#FAF8F3] ${
+        exiting ? 'pointer-events-none' : ''
       }`}
     >
-      {/* Solid Background + Hover-Activated Emerald-to-Amber Glow & Outer Micro-Grain (Light & Dark) */}
-      <AmbientBackdrop isDark={isDark} className="absolute inset-0 z-0" />
+      {/* Inline SVG Optical CRT Barrel/Wave Displacement Filter (mounted only during warp burst) */}
+      {exiting && (
+        <svg aria-hidden="true" className="pointer-events-none absolute h-0 w-0">
+          <defs>
+            <filter id="rmdhn-tv-crt-distort" x="-15%" y="-15%" width="130%" height="130%">
+              <feTurbulence
+                type="fractalNoise"
+                baseFrequency="0.014 0.16"
+                numOctaves="1"
+                seed="4"
+                result="warpNoise"
+              />
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="warpNoise"
+                scale="26"
+                xChannelSelector="R"
+                yChannelSelector="G"
+              />
+            </filter>
+          </defs>
+        </svg>
+      )}
 
-      {/* Full-bleed interactive Nous-style ASCII background field */}
-      <div
-        className={`absolute inset-0 transition-opacity duration-300 ease-out ${
-          exiting ? 'opacity-0' : 'opacity-100'
-        }`}
-      >
-        <AsciiInteractiveField isDark={isDark} density={28} intensity={1.05} />
-      </div>
-
-      {/* Full-viewport 3D WebGL Console Stage (expands edge-to-edge as camera dives into CRT glass) */}
-      <div ref={mountRef} className="absolute inset-0 z-10 h-full w-full" />
-
-      {/* Authentic Vintage CRT Phosphor Scanline + Iris Aperture Overlay during TV Zoom Dive */}
+      {/* LAYER 1 & 2: Full-Coverage Fluid Static-Grain Gradient + Mouse-Reactive ASCII (warps into vortex on exit) */}
       <div
         aria-hidden="true"
-        className={`crt-scanlines pointer-events-none absolute inset-0 z-20 transition-opacity duration-300 ease-out ${
-          exiting ? 'opacity-90' : 'opacity-0'
-        }`}
-        style={{
-          boxShadow: exiting
-            ? isDark
-              ? 'inset 0 0 120px rgba(52, 245, 181, 0.28)'
-              : 'inset 0 0 120px rgba(20, 20, 19, 0.22)'
-            : 'none',
-        }}
-      />
+        className={`pointer-events-none absolute inset-0 z-0 origin-center ${
+          isDark ? 'bg-[#08090B]' : 'bg-[#0D1A15]'
+        } ${exiting ? 'tv-bg-vortex-warp' : ''}`}
+      >
+        <div className="absolute inset-0">
+          <OrganicBlobShaderCanvas isDark={isDark} variant="hero" interactive paused={exiting} />
+        </div>
+        <div className="absolute inset-0">
+          <AsciiInteractiveField isDark={true} density={28} intensity={1.2} paused={exiting} />
+        </div>
+      </div>
 
-      {/* Minimal Top Bar Overlay (fades smoothly away as you dive into the CRT screen) */}
-      <div
-        className={`pointer-events-none relative z-30 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6 sm:px-10 transition-opacity duration-300 ease-out ${
-          exiting ? 'opacity-0' : 'opacity-100'
+      {/* Hyperspeed Radial Speed-Blur Tunnel Burst Overlay (Active strictly during TV plunge) */}
+      {exiting && (
+        <div
+          aria-hidden="true"
+          className="tv-radial-speed-burst pointer-events-none absolute inset-0 z-[15] origin-center"
+          style={{
+            background:
+              'repeating-conic-gradient(from 0deg at 50% 50%, rgba(52,245,181,0.18) 0deg 2deg, transparent 2deg 11deg, rgba(244,124,60,0.16) 11deg 13deg, transparent 13deg 24deg), radial-gradient(circle at 50% 50%, transparent 18%, rgba(8,9,11,0.58) 68%, rgba(8,9,11,0.92) 100%)',
+            filter: 'blur(3px)',
+          }}
+        />
+      )}
+
+      {/* Top Bold-Square V2 Utility Bar */}
+      <header
+        className={`relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-white/20 bg-[#08090B]/30 px-5 py-3.5 backdrop-blur-xl transition-[transform,opacity,filter] duration-300 ease-out sm:px-8 ${
+          exiting ? '-translate-y-6 opacity-0 blur-sm' : 'translate-y-0 opacity-100'
         }`}
       >
-        <div className="pointer-events-auto flex items-center gap-2.5">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#141413] font-mono text-xs font-semibold text-[#F4F1EA] dark:bg-[#F4F1EA] dark:text-[#08090B]">
+        <div className="inline-flex items-center gap-2.5">
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-none bg-[#34F5B5] font-mono text-xs font-bold text-[#08090B]">
             ^
           </span>
-          <span className="font-display text-base font-bold tracking-tight">RMDHN</span>
+          <span className="font-display text-sm font-extrabold uppercase tracking-tight text-[#FAF8F3]">
+            RMDHN
+          </span>
+          <span className="border border-white/25 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#FAF8F3]/85">
+            GLYPH TV · V2
+          </span>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2.5 sm:gap-3">
-          {/* Quick Language Text Buttons */}
-          <div className="inline-flex items-center gap-1 rounded-lg border border-[#141413]/12 bg-[#F4F1EA]/90 px-2 py-1.5 font-mono text-[11px] dark:border-white/12 dark:bg-[#14161A]/90">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          {/* Language Switcher — Bold-Square V2 Control */}
+          <div className="inline-flex items-center gap-1 rounded-none border border-white/25 bg-[#08090B]/35 px-2.5 py-1.5 font-mono text-[10px]">
             {LOCALE_OPTIONS.map((opt, idx) => (
               <span key={opt.code} className="inline-flex items-center gap-1">
-                {idx > 0 && <span className="text-[#141413]/20 dark:text-white/20">/</span>}
+                {idx > 0 && <span className="text-white/30">/</span>}
                 <button
                   type="button"
-                  onClick={() => {
-                    playHoverTick(soundEnabled);
-                    onChangeLocale(opt.code);
-                  }}
-                  aria-pressed={locale === opt.code}
-                  className={`px-1 transition-colors cursor-pointer ${
+                  onClick={() => onChangeLocale(opt.code)}
+                  className={`px-0.5 cursor-pointer transition-colors ${
                     locale === opt.code
-                      ? 'font-bold text-[#008A60] dark:text-[#34F5B5]'
-                      : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                      ? 'font-bold text-[#34F5B5]'
+                      : 'text-white/70 hover:text-white'
                   }`}
                 >
                   {opt.label}
@@ -643,22 +371,6 @@ export function OnboardingConsole({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              playHoverTick(soundEnabled);
-              onToggleSound();
-            }}
-            aria-label={soundEnabled ? t.muteAudio : t.enableAudio}
-            className="press-scale subtle-neon-ring inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#141413]/12 bg-[#F4F1EA]/90 text-[#52504A] hover:text-[#141413] dark:border-white/12 dark:bg-[#14161A]/90 dark:text-[#B5B1A6] dark:hover:text-[#F4F1EA] cursor-pointer"
-          >
-            {soundEnabled ? (
-              <Volume2 className="h-4 w-4" strokeWidth={1.75} />
-            ) : (
-              <VolumeX className="h-4 w-4" strokeWidth={1.75} />
-            )}
-          </button>
-
           {onSwitchToBrief && (
             <button
               type="button"
@@ -666,76 +378,272 @@ export function OnboardingConsole({
                 playKeyClick(soundEnabled);
                 onSwitchToBrief();
               }}
-              className="press-scale subtle-neon-ring inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#008A60]/35 bg-[#008A60]/[0.08] px-3 text-xs font-semibold text-[#008A60] hover:bg-[#008A60]/[0.14] dark:border-[#34F5B5]/35 dark:bg-[#34F5B5]/[0.1] dark:text-[#34F5B5] whitespace-nowrap shrink-0 cursor-pointer"
+              className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-white/28 bg-[#08090B]/35 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#FAF8F3] transition-colors hover:border-[#F4F1EA] hover:bg-[#F4F1EA] hover:text-[#08090B] cursor-pointer"
             >
-              <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>{locale === 'jp' ? 'Brief表示' : 'Brief Mode'}</span>
+              <FileText className="h-3 w-3" strokeWidth={1.75} />
+              <span className="hidden sm:inline">Brief Mode</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={() => {
-              playKeyClick(soundEnabled);
+              playHoverTick(!soundEnabled);
+              onToggleSound();
+            }}
+            aria-label={soundEnabled ? t.muteAudio : t.enableAudio}
+            className="press-scale subtle-neon-ring inline-flex h-[30px] w-[30px] items-center justify-center rounded-none border border-white/28 bg-[#08090B]/35 text-[#FAF8F3] transition-colors hover:border-[#F4F1EA] hover:bg-[#F4F1EA] hover:text-[#08090B] cursor-pointer"
+          >
+            {soundEnabled ? (
+              <Volume2 className="h-3.5 w-3.5 text-[#34F5B5]" strokeWidth={1.75} />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5 opacity-60" strokeWidth={1.75} />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              playHoverTick(soundEnabled);
               onToggleTheme();
             }}
-            className="press-scale subtle-neon-ring inline-flex h-10 items-center gap-2 rounded-lg border border-[#141413]/12 bg-[#F4F1EA]/90 px-3.5 text-xs font-medium text-[#141413] hover:border-[#008A60]/45 dark:border-white/12 dark:bg-[#14161A]/90 dark:text-[#F4F1EA] dark:hover:border-[#F47C3C]/50 whitespace-nowrap shrink-0 cursor-pointer"
+            className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-white/28 bg-[#08090B]/35 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#FAF8F3] transition-colors hover:border-[#F4F1EA] hover:bg-[#F4F1EA] hover:text-[#08090B] cursor-pointer"
           >
             {isDark ? (
-              <Sun className="h-3.5 w-3.5 text-[#F47C3C]" strokeWidth={1.75} />
+              <Sun className="h-3 w-3 text-[#F47C3C]" />
             ) : (
-              <Moon className="h-3.5 w-3.5 text-[#008A60]" strokeWidth={1.75} />
+              <Moon className="h-3 w-3 text-[#34F5B5]" />
             )}
-            <span>{isDark ? t.whiteBone : t.darkMode}</span>
+            <span className="hidden sm:inline">{isDark ? t.whiteBone : t.darkMode}</span>
           </button>
+        </div>
+      </header>
+
+      {/* LAYER 3: Floating Liquid-Glass Frosted Glyph TV Console with Speed-Bump Zoom & Chromatic Distortion */}
+      <div className="relative z-20 flex flex-1 flex-col items-center justify-center px-5 py-4">
+        <div className="relative w-full max-w-[650px]">
+          {/* Chromatic RGB Lens Split Ghost Layers (Emerald & Amber-Orange) During Warp */}
+          {exiting && (
+            <>
+              <div
+                aria-hidden="true"
+                className="tv-chromatic-emerald pointer-events-none absolute inset-0 rounded-[28px] border-2 border-[#34F5B5]/80 mix-blend-screen"
+                style={{ boxShadow: '0 0 42px rgba(52,245,181,0.55)' }}
+              />
+              <div
+                aria-hidden="true"
+                className="tv-chromatic-amber pointer-events-none absolute inset-0 rounded-[28px] border-2 border-[#F47C3C]/80 mix-blend-screen"
+                style={{ boxShadow: '0 0 42px rgba(244,124,60,0.55)' }}
+              />
+            </>
+          )}
+
+          {/* Main Sculptural Liquid-Glass TV Wrapper */}
+          <div
+            className={`relative origin-center ${
+              exiting
+                ? 'tv-portal-zoom-warp'
+                : 'transition-[transform] duration-200 ease-out'
+            }`}
+            style={
+              !exiting && scrollPull > 0
+                ? { transform: `scale3d(${(1 + scrollPull * 0.06).toFixed(3)}, ${(1 + scrollPull * 0.06).toFixed(3)}, 1)` }
+                : undefined
+            }
+          >
+            {/* Outer Sculptural Liquid-Glass Frosted TV Bezel */}
+            <div
+              className="relative overflow-hidden rounded-[28px] border border-white/45 bg-white/[0.15] p-4 backdrop-blur-[28px] backdrop-saturate-[175%] sm:p-5"
+              style={{
+                boxShadow:
+                  'inset 0 1.5px 1px rgba(255,255,255,0.52), inset 0 -2px 6px rgba(0,0,0,0.35), 0 32px 84px rgba(0,0,0,0.42)',
+              }}
+            >
+              {/* Diagonal Liquid-Glass Optical Specular Sheen */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 rounded-[28px]"
+                style={{
+                  background:
+                    'linear-gradient(132deg, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0.06) 36%, rgba(255,255,255,0.0) 58%, rgba(255,255,255,0.16) 100%)',
+                }}
+              />
+
+              {/* Top TV Bezel Trim: Speaker Slots + Channel Readout + Essential Red Power LED */}
+              <div className="relative z-10 mb-3 flex items-center justify-between px-2 text-[#FAF8F3]">
+                <div className="flex items-center gap-2.5">
+                  <div aria-hidden="true" className="flex items-center gap-1 opacity-65">
+                    <span className="h-2.5 w-[2px] bg-current" />
+                    <span className="h-2.5 w-[2px] bg-current" />
+                    <span className="h-2.5 w-[2px] bg-current" />
+                    <span className="h-2.5 w-[2px] bg-current" />
+                  </div>
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em]">
+                    {activeChannel.id} · {activeChannel.label}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[10px] tabular-nums text-white/85">
+                    {String(progress).padStart(3, '0')}%
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 w-2.5 rounded-none"
+                    style={{
+                      backgroundColor: '#E52521',
+                      boxShadow: '0 0 10px rgba(229,37,33,0.92)',
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Inner Curved CRT / Frosted Glass TV Screen Viewport (receives optical SVG displacement distortion during warp!) */}
+              <div
+                className="relative overflow-hidden rounded-[18px] border border-white/22 bg-[#07090D]/[0.76] p-6 text-[#FAF8F3] backdrop-blur-md sm:p-8"
+                style={{
+                  boxShadow:
+                    'inset 0 2px 18px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,255,255,0.14)',
+                  filter: exiting ? 'url(#rmdhn-tv-crt-distort)' : undefined,
+                }}
+              >
+                {/* Curved Glass CRT Top Reflection Arc */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-24 opacity-45"
+                  style={{
+                    background:
+                      'radial-gradient(ellipse 90% 60% at 50% 0%, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 75%)',
+                  }}
+                />
+
+                {/* Subtle Horizontal TV Phosphor Scanlines */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 opacity-20"
+                  style={{
+                    backgroundImage:
+                      'repeating-linear-gradient(0deg, rgba(255,255,255,0.08) 0px, rgba(255,255,255,0.08) 1px, transparent 1px, transparent 4px)',
+                  }}
+                />
+
+                {/* CRT Sync-Tear & Phosphor Surge Band on Warp Exit */}
+                {exiting && (
+                  <div
+                    aria-hidden="true"
+                    className="tv-crt-distort-flash pointer-events-none absolute inset-x-0 top-1/2 z-20 h-16 -translate-y-1/2"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, transparent 0%, rgba(52,245,181,0.38) 38%, rgba(250,248,243,0.72) 50%, rgba(244,124,60,0.38) 62%, transparent 100%)',
+                      mixBlendMode: 'screen',
+                    }}
+                  />
+                )}
+
+                {/* Main TV Glyph Content */}
+                <div className="relative z-10 flex flex-col items-center gap-7 sm:flex-row sm:items-center sm:justify-between">
+                  {/* Left: 5x5 Mini-LED Glyph Matrix + 7-Segment Phosphor Bar */}
+                  <div className="flex items-center gap-4 rounded-none border border-white/18 bg-white/[0.04] p-4 sm:p-5">
+                    <div className="grid grid-cols-5 gap-2.5">
+                      {grid5x5.flatMap((row, r) =>
+                        row.map((lvl, c) => (
+                          <span
+                            key={`${r}-${c}`}
+                            className="block h-5 w-5 rounded-none transition-[opacity,background-color] duration-100 sm:h-6 sm:w-6"
+                            style={getLedVisual(lvl, ledAccent)}
+                          />
+                        ))
+                      )}
+                    </div>
+
+                    <div className="flex flex-col items-center gap-1.5 border-l border-white/15 pl-3.5">
+                      {bar7.map((lvl, i) => (
+                        <span
+                          key={i}
+                          className="block h-2 w-5 rounded-none transition-[opacity,background-color] duration-100"
+                          style={getLedVisual(lvl, ledAccent === 'emerald' ? 'amber' : 'emerald')}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Right: Crisp Display Title + Signal Readout + Primary V2 Bold-Square Buttons */}
+                  <div className="flex flex-1 flex-col items-center text-center sm:items-start sm:text-left">
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#34F5B5]">
+                      RIO RAMADHAN · SPATIAL EDITION
+                    </span>
+                    <h1 className="mt-2 font-display text-4xl font-extrabold uppercase leading-none tracking-tight text-white sm:text-[42px]">
+                      RMDHN
+                    </h1>
+                    <p className="mt-2.5 max-w-[240px] font-mono text-[11px] leading-relaxed text-white/75">
+                      {currentBootLabel}
+                    </p>
+
+                    {/* Primary & Secondary Buttons Strictly Matching Current V2 Bold-Square Style */}
+                    <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
+                      <button
+                        type="button"
+                        onClick={handleEnter}
+                        aria-label={t.enterAria}
+                        className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-none border border-[#34F5B5] bg-[#34F5B5] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#08090B] transition-colors hover:border-[#F4F1EA] hover:bg-[#F4F1EA] hover:text-[#08090B] whitespace-nowrap cursor-pointer"
+                      >
+                        <span>{ready ? 'Open Portfolio' : 'Enter Now'}</span>
+                        <ArrowUpRight className="h-4 w-4" strokeWidth={2} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleCycleChannel}
+                        aria-label="Switch Glyph TV Channel"
+                        className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-none border border-white/28 bg-transparent px-4 py-3 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#FAF8F3] transition-colors hover:border-[#F4F1EA] hover:bg-[#F4F1EA] hover:text-[#08090B] whitespace-nowrap cursor-pointer"
+                      >
+                        <Tv className="h-3.5 w-3.5 text-[#F47C3C]" strokeWidth={1.75} />
+                        <span>CH +</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Inner Screen Bottom Phosphor Progress Hairline */}
+                <div className="relative z-10 mt-6 h-[3px] w-full overflow-hidden rounded-none bg-white/15">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#34F5B5] via-[#FAF8F3] to-[#F47C3C] transition-[width] duration-75 ease-out"
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
+              </div>
+
+              {/* Bottom Liquid-Glass TV Chin Hardware Strip */}
+              <div className="relative z-10 mt-3 flex items-center justify-between px-2 font-mono text-[10px] uppercase tracking-[0.14em] text-[#FAF8F3]/85">
+                <span>LIQUID GLASS // GLYPH CRT</span>
+                <span className="hidden sm:inline">MOVE POINTER FOR ASCII WAVE</span>
+              </div>
+            </div>
+
+            {/* Subtle Frosted Glass TV Pedestal Shadow Line */}
+            <div
+              aria-hidden="true"
+              className="mx-auto mt-3 h-2 w-48 bg-black/35 blur-md"
+            />
+          </div>
         </div>
       </div>
 
-      {/* Bottom Floating HUD Readout & Vintage TV Click / Scroll-In Portal Cue */}
-      <div
-        className={`pointer-events-none relative z-30 flex flex-col items-center pb-7 pt-2 transition-opacity duration-300 ease-out ${
-          exiting ? 'opacity-0' : 'opacity-100'
+      {/* Bottom V2 Bold-Square Scroll / Enter Control */}
+      <footer
+        className={`relative z-10 flex items-center justify-center border-t border-white/20 bg-[#08090B]/30 px-5 py-3.5 backdrop-blur-xl transition-[transform,opacity,filter] duration-300 ease-out ${
+          exiting ? 'translate-y-6 opacity-0 blur-sm' : 'translate-y-0 opacity-100'
         }`}
       >
-        <div className="mb-3 flex flex-wrap items-center justify-center gap-3 px-4 font-mono text-[11px] text-[#52504A] tabular-nums dark:text-[#B9B5AA]">
-          <span>{asciiBar}</span>
-          <span aria-hidden="true">·</span>
-          <span>{hoveringConsole ? t.hoverCue : currentCaption}</span>
-          <span aria-hidden="true">·</span>
-          <span className="font-semibold text-[#141413] dark:text-[#F4F1EA]">
-            {String(progress).padStart(3, '0')}%
-          </span>
-        </div>
-
         <button
           type="button"
           onClick={handleEnter}
-          onMouseEnter={() => playHoverTick(soundEnabled)}
-          aria-label={t.enterAria}
-          className="press-scale pointer-events-auto subtle-neon-ring group flex flex-col items-center gap-2 rounded-xl px-5 py-2 text-[#52504A] hover:text-[#141413] dark:text-[#B9B5AA] dark:hover:text-[#F4F1EA] cursor-pointer"
+          className="press-scale subtle-neon-ring inline-flex items-center gap-2.5 rounded-none border border-white/28 bg-transparent px-5 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#FAF8F3] transition-colors hover:border-[#F4F1EA] hover:bg-[#F4F1EA] hover:text-[#08090B] cursor-pointer"
         >
-          <span className="font-mono text-[11px] tracking-[0.14em] uppercase">
-            <AsciiHoverText text={t.enterCue} />
-          </span>
-
-          <span className="flex flex-col items-center gap-1">
-            <span className="flex h-6 w-4 items-start justify-center rounded-full border border-[#141413]/30 p-1 transition-colors group-hover:border-[#008A60] dark:border-white/30 dark:group-hover:border-[#F47C3C]">
-              <span className="h-1.5 w-0.5 rounded-full bg-[#008A60] transition-transform duration-300 group-hover:translate-y-1.5 dark:bg-[#34F5B5]" />
-            </span>
-            <ChevronDown
-              className="h-3.5 w-3.5 text-[#C9561E] transition-transform duration-200 group-hover:translate-y-0.5 dark:text-[#F47C3C]"
-              strokeWidth={1.75}
-            />
-          </span>
+          <span>{t.enterCue}</span>
+          <ArrowDown className="h-3.5 w-3.5 text-[#F47C3C]" strokeWidth={1.75} />
         </button>
-
-        <div className="mt-2.5 h-[2px] w-48 overflow-hidden rounded-full bg-[#141413]/10 dark:bg-white/10">
-          <div
-            className="h-full bg-gradient-to-r from-[#008A60] to-[#C9561E] dark:from-[#34F5B5] dark:to-[#F47C3C] transition-[width] duration-100 ease-out"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-      </div>
+      </footer>
     </div>
   );
 }

@@ -16,31 +16,26 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { AsciiInteractiveField } from './components/AsciiInteractiveField';
 import { AsciiHoverText } from './components/AsciiHoverText';
+import { AsciiInteractiveField } from './components/AsciiInteractiveField';
 import { AsciiSculptureCard } from './components/AsciiSculptureCard';
 import { AmbientBackdrop } from './components/AmbientBackdrop';
 import { ScrollReveal } from './components/ScrollReveal';
-import { ProjectsPage } from './components/ProjectsPage';
-import { SocialPage } from './components/SocialPage';
-import { NotesPage } from './components/NotesPage';
-import { GraphDataset, NeuralKnowledgeGraph } from './components/NeuralKnowledgeGraph';
-import { AboutMePage } from './components/AboutMePage';
+import type { GraphDataset } from './components/NeuralKnowledgeGraph';
 import { DigitalMeishiCard } from './components/DigitalMeishiCard';
-import { BriefModeOverview } from './components/BriefModeOverview';
 import { NotFoundPage } from './components/NotFoundPage';
-import { UiVersionArchivePage } from './components/UiVersionArchivePage';
 import { ResumePrintMode, ResumePrintSheet } from './components/ResumePrintSheet';
 import { StartProjectModal } from './components/StartProjectModal';
 import { PixelDuckEasterEgg } from './components/PixelDuckEasterEgg';
 import { GlyphInvertedCursor } from './components/GlyphInvertedCursor';
+import { OnboardingConsole } from './components/OnboardingConsole';
+import { HeroGlyphMonolith } from './components/HeroGlyphMonolith';
+import { OrganicBlobBanner } from './components/OrganicBlobBanner';
 import {
   NEGATIVE_SPACE_GLYPHS,
   OffCanvasWireframeOrb,
   TechnicalLeaderCallout,
 } from './components/NegativeSpaceGlyphs';
-import { V2_GRAIN_PALETTES, V2PaletteId } from './data/v2Atmospheres';
-import { GLYPH_CATALOG, LedLevel } from './utils/glyphEngine';
 import { Locale, LOCALE_OPTIONS, PageId, TRANSLATIONS } from './i18n/translations';
 import {
   buildProjectInquiryEmail,
@@ -52,12 +47,30 @@ import { SeoRouteId } from './seo/staticRoutes';
 import { usePageMeta } from './seo/usePageMeta';
 import { playHoverTick, playKeyClick } from './utils/sound';
 
-// Lazy-load Three.js WebGL bundles so Brief Mode & mobile devices never download 3D code unnecessarily
-const OnboardingConsole = lazy(() =>
-  import('./components/OnboardingConsole').then((m) => ({ default: m.OnboardingConsole }))
-);
+// Lazy-load Three.js WebGL and secondary route pages for fast initial load
 const ConsoleViewport3D = lazy(() =>
   import('./components/ConsoleViewport3D').then((m) => ({ default: m.ConsoleViewport3D }))
+);
+const ProjectsPage = lazy(() =>
+  import('./components/ProjectsPage').then((m) => ({ default: m.ProjectsPage }))
+);
+const SocialPage = lazy(() =>
+  import('./components/SocialPage').then((m) => ({ default: m.SocialPage }))
+);
+const NotesPage = lazy(() =>
+  import('./components/NotesPage').then((m) => ({ default: m.NotesPage }))
+);
+const AboutMePage = lazy(() =>
+  import('./components/AboutMePage').then((m) => ({ default: m.AboutMePage }))
+);
+const BriefModeOverview = lazy(() =>
+  import('./components/BriefModeOverview').then((m) => ({ default: m.BriefModeOverview }))
+);
+const UiVersionArchivePage = lazy(() =>
+  import('./components/UiVersionArchivePage').then((m) => ({ default: m.UiVersionArchivePage }))
+);
+const NeuralKnowledgeGraph = lazy(() =>
+  import('./components/NeuralKnowledgeGraph').then((m) => ({ default: m.NeuralKnowledgeGraph }))
 );
 
 type ViewMode = 'console' | 'brief';
@@ -96,7 +109,7 @@ function resolveRouteFromLocation(): { route: SeoRouteId; rawPath: string } {
     return { route: 'graph', rawPath: '/notes/graph' };
   }
 
-  // Footer-only UI Version Archive (V1 preservation)
+  // Footer-only full-page UI Version Archive (V1 preservation)
   if (cleanPath === '/archive') {
     return { route: 'archive', rawPath: '/archive' };
   }
@@ -126,7 +139,7 @@ function resolveRouteFromLocation(): { route: SeoRouteId; rawPath: string } {
 
 function getInitialViewMode(): ViewMode {
   if (typeof window === 'undefined') return 'console';
-  const isMobile = window.innerWidth < 768;
+  const isMobile = window.innerWidth < 640;
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return isMobile || reducedMotion ? 'brief' : 'console';
 }
@@ -159,33 +172,6 @@ function resolveEmbedConfig(): {
   return { isNotionEmbed, embedTheme, embedToken };
 }
 
-function ledCellStyle(level: LedLevel, accentHex: string) {
-  if (level === 3) {
-    return {
-      backgroundColor: '#FAF8F3',
-      boxShadow: `0 0 12px ${accentHex}AA`,
-      opacity: 1,
-    };
-  }
-  if (level === 2) {
-    return {
-      backgroundColor: accentHex,
-      boxShadow: `0 0 8px ${accentHex}66`,
-      opacity: 0.92,
-    };
-  }
-  if (level === 1) {
-    return {
-      backgroundColor: '#FAF8F3',
-      opacity: 0.28,
-    };
-  }
-  return {
-    backgroundColor: 'rgba(244,241,234,0.08)',
-    opacity: 1,
-  };
-}
-
 export default function App() {
   const initialLocation = useMemo(() => resolveRouteFromLocation(), []);
   const initialMode = useMemo(() => getInitialViewMode(), []);
@@ -197,7 +183,7 @@ export default function App() {
   const [activeRoute, setActiveRoute] = useState<SeoRouteId>(initialLocation.route);
   const [attemptedPath, setAttemptedPath] = useState<string>(initialLocation.rawPath);
   const [viewMode, setViewMode] = useState<ViewMode>(initialMode);
-  // Desktop Console Mode opens CRT boot on root Overview; Mobile Brief Mode, Notion embed & deep-linked routes skip boot
+  // Desktop Console Mode opens lightweight V2 Glyph Boot Portal on root Overview; Mobile Brief, embeds & deep links skip boot
   const [showOnboarding, setShowOnboarding] = useState<boolean>(
     !embedConfig.isNotionEmbed && initialMode === 'console' && initialLocation.route === 'overview'
   );
@@ -205,7 +191,6 @@ export default function App() {
   const [inquiryModalOpen, setInquiryModalOpen] = useState(false);
   const [printMode, setPrintMode] = useState<ResumePrintMode>('both');
   const [printDate, setPrintDate] = useState<Date>(() => new Date());
-  const [scrollPct, setScrollPct] = useState(0);
   const [graphDataset, setGraphDataset] = useState<GraphDataset>(() =>
     resolveGraphDatasetFromLocation()
   );
@@ -213,12 +198,9 @@ export default function App() {
   const [graphTransition, setGraphTransition] = useState<GraphTransitionPhase>('idle');
   const [activeGraphNote, setActiveGraphNote] = useState<LearningNote | null>(null);
 
-  // V2 Overview Glyph Monolith & Optical Negative-Space State
-  const [heroPaletteId, setHeroPaletteId] = useState<V2PaletteId>('emerald-obsidian');
-  const [grainEnabled, setGrainEnabled] = useState(true);
-  const [activeGlyphIdx, setActiveGlyphIdx] = useState(0);
+  // V2 Optical Negative-Space Mark Index & On-Demand Bottom 3D Console Mount Gate
   const [activeNegMarkIdx, setActiveNegMarkIdx] = useState(0);
-  const [glyphTick, setGlyphTick] = useState(0);
+  const [consoleStageReady, setConsoleStageReady] = useState(false);
 
   // Keep <title>, OpenGraph, Twitter Card, canonical URL, and JSON-LD synced per route & locale
   usePageMeta(activeRoute, locale);
@@ -235,6 +217,9 @@ export default function App() {
   const lenisRef = useRef<Lenis | null>(null);
   const scrollProgressRef = useRef(0);
   const scrollVelocityRef = useRef(0);
+  const scrollBarRef = useRef<HTMLDivElement | null>(null);
+  const scrollPctTextRef = useRef<HTMLDivElement | null>(null);
+  const consoleSectionRef = useRef<HTMLElement | null>(null);
   const graphTransitionTimersRef = useRef<number[]>([]);
 
   const clearGraphTransitionTimers = useCallback(() => {
@@ -247,29 +232,7 @@ export default function App() {
   useEffect(() => () => clearGraphTransitionTimers(), [clearGraphTransitionTimers]);
 
   const t = TRANSLATIONS[locale];
-
-  const activeHeroPalette = useMemo(
-    () => V2_GRAIN_PALETTES.find((p) => p.id === heroPaletteId) ?? V2_GRAIN_PALETTES[0],
-    [heroPaletteId]
-  );
-
-  const activeGlyphItem = GLYPH_CATALOG[activeGlyphIdx] ?? GLYPH_CATALOG[0];
   const activeNegMark = NEGATIVE_SPACE_GLYPHS[activeNegMarkIdx] ?? NEGATIVE_SPACE_GLYPHS[0];
-
-  // Live 5x5 mini-LED glyph matrix animation cadence (pauses cleanly under reduced motion or when not on V2 overview)
-  useEffect(() => {
-    if (activeRoute !== 'overview' || viewMode !== 'console' || showOnboarding) return;
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      return;
-    }
-    const timer = window.setInterval(() => {
-      setGlyphTick((prev) => (prev + 1) % 120);
-    }, activeGlyphItem.cadenceMs);
-    return () => window.clearInterval(timer);
-  }, [activeRoute, viewMode, showOnboarding, activeGlyphItem.cadenceMs]);
-
-  const liveGrid5x5 = useMemo(() => activeGlyphItem.getFrame5x5(glyphTick), [activeGlyphItem, glyphTick]);
-  const liveBar7 = useMemo(() => activeGlyphItem.getBar7(glyphTick), [activeGlyphItem, glyphTick]);
 
   // Primary navigation strictly has 5 pages (NO /glyph, NO /archive in navbar)
   const navItems: Array<{ id: PageId; label: string }> = [
@@ -279,6 +242,38 @@ export default function App() {
     { id: 'notes', label: t.nav.notes },
     { id: 'about', label: t.nav.about },
   ];
+
+  // Direct DOM scroll indicator updater (ZERO React re-renders while scrolling!)
+  const syncScrollVisuals = useCallback((pct: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    if (scrollBarRef.current) {
+      scrollBarRef.current.style.transform = `scaleX(${clamped / 100})`;
+    }
+    if (scrollPctTextRef.current) {
+      scrollPctTextRef.current.textContent = `${String(clamped).padStart(2, '0')}%`;
+    }
+  }, []);
+
+  // Defer mounting Three.js 3D Console until user scrolls near the bottom #console section
+  useEffect(() => {
+    if (activeRoute !== 'overview' || viewMode !== 'console' || consoleStageReady) return;
+    const el = consoleSectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setConsoleStageReady(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setConsoleStageReady(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '360px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [activeRoute, viewMode, consoleStageReady]);
 
   // Sync <html lang> attribute with active locale
   useEffect(() => {
@@ -328,15 +323,15 @@ export default function App() {
     };
   }, [isDark]);
 
-  // Initialize Lenis Smooth Scroll strictly in Console Mode (Brief Mode uses zero-overhead native scroll)
+  // Initialize Snappy Lenis Smooth Scroll strictly in Console Mode (zero React state updates per tick!)
   useEffect(() => {
-    if (viewMode === 'brief') return;
+    if (viewMode === 'brief' || activeRoute === 'archive') return;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion) return;
 
     const lenis = new Lenis({
-      lerp: 0.085,
-      duration: 1.2,
+      lerp: 0.14,
+      duration: 0.85,
       smoothWheel: true,
     });
     lenisRef.current = lenis;
@@ -344,7 +339,7 @@ export default function App() {
     lenis.on('scroll', (instance: Lenis) => {
       scrollProgressRef.current = instance.progress || 0;
       scrollVelocityRef.current = instance.velocity || 0;
-      setScrollPct(Math.round((instance.progress || 0) * 100));
+      syncScrollVisuals((instance.progress || 0) * 100);
     });
 
     let rafId = 0;
@@ -359,19 +354,19 @@ export default function App() {
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, [viewMode]);
+  }, [viewMode, activeRoute, syncScrollVisuals]);
 
   // Native scroll progress readout when in Brief Mode
   useEffect(() => {
     if (viewMode !== 'brief') return;
     const onNativeScroll = () => {
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      setScrollPct(Math.min(100, Math.round((window.scrollY / maxScroll) * 100)));
+      syncScrollVisuals((window.scrollY / maxScroll) * 100);
     };
     window.addEventListener('scroll', onNativeScroll, { passive: true });
     onNativeScroll();
     return () => window.removeEventListener('scroll', onNativeScroll);
-  }, [viewMode, activeRoute]);
+  }, [viewMode, activeRoute, syncScrollVisuals]);
 
   // Pause Lenis while onboarding, inquiry modal, or fullscreen deep-space graph is active
   useEffect(() => {
@@ -404,7 +399,7 @@ export default function App() {
     }
   }, []);
 
-  // 4-beat cinematic transition: Smooth dim to dark -> quiet anticipation pause -> fade reveal + deep-space camera zoom-in to nodes
+  // 4-beat cinematic transition into Fullscreen Deep-Space Constellation
   const handleEnterFullscreenGraph = useCallback(
     (dataset: GraphDataset) => {
       playKeyClick(soundEnabled);
@@ -425,10 +420,8 @@ export default function App() {
         return;
       }
 
-      // Beat 1 (0ms -> 600ms): Dim current Notes screen smoothly into deep obsidian darkness
       setGraphTransition('dimming');
 
-      // Beat 2 (620ms -> 1180ms): Quiet anticipation pause in darkness while Space View mounts in standby
       const commitTimer = window.setTimeout(() => {
         setGraphDataset(dataset);
         setGraphTopicFilter('all');
@@ -444,12 +437,10 @@ export default function App() {
         }
       }, 620);
 
-      // Beat 3 (1180ms -> 2600ms): Dissolve dark veil slowly while launching camera zoom-in dive into the node constellation
       const zoomRevealTimer = window.setTimeout(() => {
         setGraphTransition('zooming-in');
       }, 1180);
 
-      // Beat 4 (2620ms): Settle seamlessly into full interactive zero-gravity mode
       const settleTimer = window.setTimeout(() => {
         setGraphTransition('idle');
       }, 2620);
@@ -459,7 +450,7 @@ export default function App() {
     [soundEnabled, clearGraphTransitionTimers]
   );
 
-  // Smooth reverse cinematic dim -> brief pause -> gentle reveal back to /notes
+  // Smooth reverse cinematic transition back to /notes
   const handleExitFullscreenGraph = useCallback(() => {
     playKeyClick(soundEnabled);
     clearGraphTransitionTimers();
@@ -504,14 +495,14 @@ export default function App() {
       if (window.location.pathname !== nextPath || window.location.hash) {
         window.history.pushState(null, '', nextPath);
       }
-      setScrollPct(0);
+      syncScrollVisuals(0);
       if (lenisRef.current) {
         lenisRef.current.scrollTo(0, { immediate: true });
       } else {
         window.scrollTo({ top: 0 });
       }
     },
-    [soundEnabled]
+    [soundEnabled, syncScrollVisuals]
   );
 
   const navigateToArchive = useCallback(() => {
@@ -521,13 +512,13 @@ export default function App() {
     if (window.location.pathname !== '/archive' || window.location.hash) {
       window.history.pushState(null, '', '/archive');
     }
-    setScrollPct(0);
+    syncScrollVisuals(0);
     if (lenisRef.current) {
       lenisRef.current.scrollTo(0, { immediate: true });
     } else {
       window.scrollTo({ top: 0 });
     }
-  }, [soundEnabled]);
+  }, [soundEnabled, syncScrollVisuals]);
 
   const handleSetViewMode = useCallback(
     (nextMode: ViewMode) => {
@@ -544,10 +535,13 @@ export default function App() {
   const scrollToOverviewSection = useCallback(
     (id: string) => {
       playHoverTick(soundEnabled);
+      if (id === 'console') {
+        setConsoleStageReady(true);
+      }
       const target = document.getElementById(id);
       if (!target) return;
       if (lenisRef.current) {
-        lenisRef.current.scrollTo(target, { offset: -84, duration: 1.1 });
+        lenisRef.current.scrollTo(target, { offset: -84, duration: 0.95 });
       } else {
         target.scrollIntoView({ behavior: 'smooth' });
       }
@@ -692,17 +686,60 @@ export default function App() {
             </button>
           </div>
 
-          <NeuralKnowledgeGraph
-            locale={locale}
-            isDark={isDark}
-            soundEnabled={false}
-            selectedTopic="all"
-            onOpenNoteById={() => {}}
-            embedMode
-            embedToken={embedConfig.embedToken}
-          />
+          <Suspense
+            fallback={
+              <div className="flex min-h-[420px] items-center justify-center font-mono text-xs text-[#6B675E] dark:text-[#9A958B]">
+                Loading neural constellation...
+              </div>
+            }
+          >
+            <NeuralKnowledgeGraph
+              locale={locale}
+              isDark={isDark}
+              soundEnabled={false}
+              selectedTopic="all"
+              onOpenNoteById={() => {}}
+              embedMode
+              embedToken={embedConfig.embedToken}
+            />
+          </Suspense>
         </div>
       </div>
+    );
+  }
+
+  // Dedicated Full-Page Preserved V1 UI Version Archive (/archive — Complete Standalone V1 Experience!)
+  if (activeRoute === 'archive') {
+    return (
+      <>
+        <ResumePrintSheet mode={printMode} asOfDate={printDate} />
+        <StartProjectModal
+          isOpen={inquiryModalOpen}
+          locale={locale}
+          soundEnabled={soundEnabled}
+          onClose={() => setInquiryModalOpen(false)}
+        />
+        <div className="no-print">
+          <Suspense
+            fallback={
+              <div className="flex min-h-screen items-center justify-center bg-[#F4F1EA] font-mono text-xs text-[#6B675E] dark:bg-[#08090B] dark:text-[#9A958B]">
+                Restoring RMDHN V1 Archive...
+              </div>
+            }
+          >
+            <UiVersionArchivePage
+              locale={locale}
+              isDark={isDark}
+              soundEnabled={soundEnabled}
+              onToggleTheme={handleToggleTheme}
+              onChangeLocale={handleChangeLocale}
+              onNavigate={navigateToPage}
+              onExportCv={() => handleExportPdf('rirekisho')}
+              onOpenInquiry={() => setInquiryModalOpen(true)}
+            />
+          </Suspense>
+        </div>
+      </>
     );
   }
 
@@ -771,20 +808,27 @@ export default function App() {
               : 'scale-100 opacity-100'
           }`}
         >
-          <NeuralKnowledgeGraph
-            locale={locale}
-            isDark={true}
-            soundEnabled={soundEnabled}
-            selectedTopic={graphTopicFilter}
-            onSelectTopic={setGraphTopicFilter}
-            onOpenNoteById={handleOpenGraphNoteById}
-            fullscreenMode
-            initialDataset={graphDataset}
-            entranceStage={graphEntranceStage}
-            onExitFullscreen={handleExitFullscreenGraph}
-          />
+          <Suspense
+            fallback={
+              <div className="flex h-full w-full items-center justify-center font-mono text-xs text-[#9A958B]">
+                Initializing constellation...
+              </div>
+            }
+          >
+            <NeuralKnowledgeGraph
+              locale={locale}
+              isDark={true}
+              soundEnabled={soundEnabled}
+              selectedTopic={graphTopicFilter}
+              onSelectTopic={setGraphTopicFilter}
+              onOpenNoteById={handleOpenGraphNoteById}
+              fullscreenMode
+              initialDataset={graphDataset}
+              entranceStage={graphEntranceStage}
+              onExitFullscreen={handleExitFullscreenGraph}
+            />
+          </Suspense>
 
-          {/* Dark-Space Note Reader Modal when opening Engineering Index notes inside Fullscreen */}
           {activeGraphNote && (
             <div
               role="dialog"
@@ -866,47 +910,39 @@ export default function App() {
     <>
       {transitionVeilOverlay}
 
-      {/* V2 Inverted-Dot Cursor (Portaled to document.body; active on V2 pages, disabled on CRT boot, Space Graph & V1 Archive) */}
+      {/* V2 Zero-Lag GPU Inverted-Dot Cursor */}
       {isV2InteractiveSurface && <GlyphInvertedCursor />}
 
-      {/* Official JIS A4 Printable Resume Document (Hidden on screen, crisp vector in PDF export) */}
+      {/* Official JIS A4 Printable Resume Document */}
       <ResumePrintSheet mode={printMode} asOfDate={printDate} />
 
-      {/* Interactive Web Shell (Hidden during PDF print export) */}
+      {/* Onboarding Stage: Viewport-Locked Zero-WebGL V2 Glyph Boot Portal (outside any transformed parent!) */}
+      {showOnboarding && viewMode === 'console' && (
+        <OnboardingConsole
+          isDark={isDark}
+          onToggleTheme={handleToggleTheme}
+          soundEnabled={soundEnabled}
+          onToggleSound={handleToggleSound}
+          locale={locale}
+          onChangeLocale={handleChangeLocale}
+          onSwitchToBrief={() => handleSetViewMode('brief')}
+          onExitStart={() => setOnboardingExiting(true)}
+          onComplete={() => {
+            setShowOnboarding(false);
+            setOnboardingExiting(false);
+          }}
+        />
+      )}
+
+      {/* Interactive V2 Web Shell (no idle transform/filter so fixed layers stay strictly viewport-anchored!) */}
       <div
-        className={`no-print relative min-h-screen overflow-x-clip bg-[#F4F1EA] text-[#141413] transition-[transform,opacity,filter] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#08090B] dark:text-[#F4F1EA] ${
+        className={`no-print relative min-h-screen overflow-x-clip bg-[#F4F1EA] text-[#141413] transition-[transform,opacity,filter] duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#08090B] dark:text-[#F4F1EA] ${
           graphTransition === 'dimming' || graphTransition === 'holding-dark'
             ? 'scale-[0.985] opacity-35 blur-[2px]'
-            : 'scale-100 opacity-100 blur-0'
+            : 'opacity-100'
         }`}
       >
-        {/* Onboarding Stage: Lazy-Loaded Full-Bleed Vintage CRT Television Zoom Portal (Console Mode) */}
-        {showOnboarding && viewMode === 'console' && (
-          <Suspense
-            fallback={
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#F4F1EA] font-mono text-xs text-[#52504A] dark:bg-[#08090B] dark:text-[#9A9891]">
-                Initializing RMDHN Console…
-              </div>
-            }
-          >
-            <OnboardingConsole
-              isDark={isDark}
-              onToggleTheme={handleToggleTheme}
-              soundEnabled={soundEnabled}
-              onToggleSound={handleToggleSound}
-              locale={locale}
-              onChangeLocale={handleChangeLocale}
-              onSwitchToBrief={() => handleSetViewMode('brief')}
-              onExitStart={() => setOnboardingExiting(true)}
-              onComplete={() => {
-                setShowOnboarding(false);
-                setOnboardingExiting(false);
-              }}
-            />
-          </Suspense>
-        )}
-
-        {/* Start Project Automated Email Modal (Target: mailrioramadhan@gmail.com) */}
+        {/* Start Project Automated Email Modal */}
         <StartProjectModal
           isOpen={inquiryModalOpen}
           locale={locale}
@@ -914,31 +950,31 @@ export default function App() {
           onClose={() => setInquiryModalOpen(false)}
         />
 
-        {/* Solid Base Background with Hover-Activated Emerald-to-Amber Glow (Console Mode) */}
+        {/* Clean Solid Surface Canvas Backdrop (Bone / Obsidian) */}
         {viewMode === 'console' && <AmbientBackdrop isDark={isDark} />}
 
-        {/* Subtle Ambient Interactive ASCII Layer Behind Content (Console Mode) */}
+        {/* Signature Mouse-Reactive Generated ASCII Background (Sprite-Atlas 60fps) */}
         {viewMode === 'console' && (
-          <div className="pointer-events-none fixed inset-0 z-[1] opacity-60">
-            <AsciiInteractiveField isDark={isDark} density={34} intensity={0.75} />
+          <div className="pointer-events-none fixed inset-0 z-[1]">
+            <AsciiInteractiveField
+              isDark={isDark}
+              density={30}
+              intensity={1}
+              paused={showOnboarding || graphTransition !== 'idle'}
+            />
           </div>
         )}
 
-        {/* V2 Negative-Space Background Voids & Off-Canvas Futuristic Wireframes (Active on V2 Pages) */}
-        {viewMode === 'console' && activeRoute !== 'archive' && (
+        {/* V2 Negative-Space Background Voids & Off-Canvas Futuristic Wireframes */}
+        {viewMode === 'console' && (
           <div
             aria-hidden="true"
             className="pointer-events-none fixed inset-0 z-[2] overflow-hidden"
           >
-            {/* Large Architectural Negative-Space Square & Circle Cutouts */}
             <div className="absolute -left-24 top-16 h-[340px] w-[340px] border border-[#141413]/[0.06] dark:border-white/[0.06]" />
             <div className="absolute right-[8%] top-[44%] h-[420px] w-[420px] rounded-full border border-[#141413]/[0.05] dark:border-white/[0.05]" />
-
-            {/* Off-Canvas Geodesic Wireframe Orbs Bleeding Past Viewport Margins */}
             <OffCanvasWireframeOrb className="absolute -right-52 top-24 h-[460px] w-[460px] text-[#141413]/[0.08] dark:text-white/[0.08]" />
             <OffCanvasWireframeOrb className="absolute -left-56 bottom-12 h-[420px] w-[420px] text-[#008A60]/[0.1] dark:text-[#34F5B5]/[0.09]" />
-
-            {/* Edge Registration Hairline Rails */}
             <div className="absolute inset-y-0 left-3 hidden w-px bg-[#141413]/[0.06] xl:block dark:bg-white/[0.06]" />
             <div className="absolute inset-y-0 right-3 hidden w-px bg-[#141413]/[0.06] xl:block dark:bg-white/[0.06]" />
           </div>
@@ -946,12 +982,12 @@ export default function App() {
 
         {/* Main Index Page Layer */}
         <div
-          className="relative z-10 origin-center transition-[transform,opacity,filter] duration-[520ms] ease-[cubic-bezier(0.2,0,0,1)]"
-          style={{
-            transform: isRecessedUnderOnboarding ? 'scale(0.95)' : 'scale(1)',
-            opacity: isRecessedUnderOnboarding ? 0 : 1,
-            filter: isRecessedUnderOnboarding ? 'blur(6px)' : 'blur(0px)',
-          }}
+          className="relative z-10 origin-center transition-[transform,opacity,filter] duration-[560ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
+          style={
+            isRecessedUnderOnboarding
+              ? { transform: 'scale3d(0.91, 0.91, 1)', opacity: 0, filter: 'blur(8px)' }
+              : undefined
+          }
         >
           <a
             href="#main-content"
@@ -961,9 +997,8 @@ export default function App() {
           </a>
 
           {/* V2 Bold-Square Sticky Top Navigation Bar */}
-          <header className="sticky top-0 z-40 border-b border-[#141413]/20 bg-[#F4F1EA]/90 backdrop-blur-md dark:border-white/16 dark:bg-[#08090B]/88">
+          <header className="sticky top-0 z-40 border-b border-[#141413]/20 bg-[#F4F1EA]/92 backdrop-blur-md dark:border-white/16 dark:bg-[#08090B]/90">
             <div className="mx-auto flex h-16 max-w-[1320px] items-center justify-between gap-4 px-5 lg:px-10">
-              {/* Zone 1: Brand Wordmark with Sharp 0px Square Emblem */}
               <a
                 href="/"
                 onClick={(e) => {
@@ -982,7 +1017,7 @@ export default function App() {
                 </span>
               </a>
 
-              {/* Zone 2: Clean Desktop Page Navigation (5 Core Pages — Archive is strictly Footer-only) */}
+              {/* Primary Desktop Navigation (5 Core Pages — Archive is strictly Footer-only) */}
               <nav aria-label="Primary navigation" className="hidden items-center gap-7 md:flex">
                 {navItems.map((item) => {
                   const isActive = activeRoute === item.id;
@@ -1015,7 +1050,6 @@ export default function App() {
                 })}
               </nav>
 
-              {/* Zone 3: Quick Language Text Buttons (EN / ID / JP) + Sharp 0px Start Project CTA */}
               <div className="flex items-center gap-3 sm:gap-4 shrink-0">
                 <div
                   role="group"
@@ -1059,7 +1093,7 @@ export default function App() {
               </div>
             </div>
 
-            {/* Mobile Horizontal Quick Navigation Strip (md:hidden — Archive strictly Footer-only) */}
+            {/* Mobile Horizontal Quick Navigation Strip */}
             <nav
               aria-label="Mobile navigation"
               className="flex items-center gap-1 overflow-x-auto border-t border-[#141413]/15 px-4 py-2 md:hidden dark:border-white/12"
@@ -1084,108 +1118,112 @@ export default function App() {
               })}
             </nav>
 
-            {/* Hairline Scroll Progress Bar */}
-            <div className="h-[2px] w-full bg-transparent">
+            {/* GPU Transform-Only Hairline Scroll Progress Bar (Zero React Re-renders) */}
+            <div className="h-[2px] w-full overflow-hidden bg-transparent">
               <div
-                className="h-full bg-gradient-to-r from-[#008A60] via-[#00A876] to-[#C9561E] dark:from-[#34F5B5] dark:via-[#2AD8A5] dark:to-[#F47C3C] transition-[width] duration-75 ease-out"
-                style={{ width: `${scrollPct}%` }}
+                ref={scrollBarRef}
+                className="h-full w-full origin-left bg-gradient-to-r from-[#008A60] via-[#00A876] to-[#C9561E] will-change-transform dark:from-[#34F5B5] dark:via-[#2AD8A5] dark:to-[#F47C3C]"
+                style={{ transform: 'scaleX(0)' }}
               />
             </div>
           </header>
 
           {/* Main Content Router */}
           <main id="main-content" className="relative mx-auto max-w-[1320px] px-5 pb-28 pt-8 sm:px-6 lg:px-10 lg:pt-12">
-            {/* Workspace Dual-Mode Bar (Hidden inside /archive so V1 Archive stands cleanly) */}
-            {activeRoute !== 'archive' && (
-              <div className="mb-10 flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/18 pb-4 dark:border-white/15">
-                <div
-                  role="group"
-                  aria-label="Display mode switch"
-                  className="inline-flex items-center border border-[#141413]/22 bg-[#FAF8F3] dark:border-white/18 dark:bg-[#0B0D12]"
+            {/* Workspace Dual-Mode Bar */}
+            <div className="mb-10 flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/18 pb-4 dark:border-white/15">
+              <div
+                role="group"
+                aria-label="Display mode switch"
+                className="inline-flex items-center border border-[#141413]/22 bg-[#FAF8F3] dark:border-white/18 dark:bg-[#0B0D12]"
+              >
+                <button
+                  type="button"
+                  aria-pressed={viewMode === 'console'}
+                  onClick={() => handleSetViewMode('console')}
+                  className={`press-scale inline-flex items-center gap-1.5 rounded-none px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors whitespace-nowrap cursor-pointer ${
+                    viewMode === 'console'
+                      ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                      : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                  }`}
                 >
-                  <button
-                    type="button"
-                    aria-pressed={viewMode === 'console'}
-                    onClick={() => handleSetViewMode('console')}
-                    className={`press-scale inline-flex items-center gap-1.5 rounded-none px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors whitespace-nowrap cursor-pointer ${
-                      viewMode === 'console'
-                        ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                        : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
-                    }`}
-                  >
-                    <Monitor className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    <span>{locale === 'jp' ? 'Consoleモード (3D)' : 'Console Mode'}</span>
-                  </button>
+                  <Monitor className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>{locale === 'jp' ? 'Consoleモード (3D)' : 'Console Mode'}</span>
+                </button>
 
-                  <button
-                    type="button"
-                    aria-pressed={viewMode === 'brief'}
-                    onClick={() => handleSetViewMode('brief')}
-                    className={`press-scale inline-flex items-center gap-1.5 rounded-none border-l border-[#141413]/22 px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors whitespace-nowrap cursor-pointer dark:border-white/18 ${
-                      viewMode === 'brief'
-                        ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                        : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
-                    }`}
-                  >
-                    <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    <span>{locale === 'jp' ? 'Briefモード (60秒)' : 'Brief Mode'}</span>
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-4 font-mono text-[11px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
-                  <span className="hidden sm:inline">
-                    {viewMode === 'brief'
-                      ? locale === 'jp'
-                        ? '軽量リーダー表示 · WebGLオフ'
-                        : locale === 'id'
-                        ? 'Mode Ringkas · Tanpa WebGL Berat'
-                        : '60s Scannable Reader · Zero WebGL'
-                      : locale === 'jp'
-                      ? 'RMDHN V2 · Bold Square システム'
-                      : locale === 'id'
-                      ? 'RMDHN V2 · Sistem Bold Square'
-                      : 'RMDHN V2 · Bold Square System'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playHoverTick(soundEnabled);
-                      handleToggleTheme();
-                    }}
-                    className="press-scale inline-flex items-center gap-1.5 border border-[#141413]/20 px-2.5 py-1.5 font-semibold text-[#141413] transition-colors hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/18 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] whitespace-nowrap cursor-pointer"
-                  >
-                    {isDark ? (
-                      <Sun className="h-3.5 w-3.5 text-[#F47C3C]" />
-                    ) : (
-                      <Moon className="h-3.5 w-3.5 text-[#008A60]" />
-                    )}
-                    <span>{isDark ? t.footer.whiteBoneMode : t.footer.darkObsidianMode}</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  aria-pressed={viewMode === 'brief'}
+                  onClick={() => handleSetViewMode('brief')}
+                  className={`press-scale inline-flex items-center gap-1.5 rounded-none border-l border-[#141413]/22 px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors whitespace-nowrap cursor-pointer dark:border-white/18 ${
+                    viewMode === 'brief'
+                      ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                      : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                  }`}
+                >
+                  <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>{locale === 'jp' ? 'Briefモード (60秒)' : 'Brief Mode'}</span>
+                </button>
               </div>
-            )}
+
+              <div className="flex items-center gap-4 font-mono text-[11px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
+                <span className="hidden sm:inline">
+                  {viewMode === 'brief'
+                    ? locale === 'jp'
+                      ? '軽量リーダー表示 · WebGLオフ'
+                      : locale === 'id'
+                      ? 'Mode Ringkas · Tanpa WebGL Berat'
+                      : '60s Scannable Reader · Zero WebGL'
+                    : locale === 'jp'
+                    ? 'RMDHN V2 · Bold Square システム'
+                    : locale === 'id'
+                    ? 'RMDHN V2 · Sistem Bold Square'
+                    : 'RMDHN V2 · Bold Square System'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playHoverTick(soundEnabled);
+                    handleToggleTheme();
+                  }}
+                  className="press-scale inline-flex items-center gap-1.5 border border-[#141413]/20 px-2.5 py-1.5 font-semibold text-[#141413] transition-colors hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/18 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] whitespace-nowrap cursor-pointer"
+                >
+                  {isDark ? (
+                    <Sun className="h-3.5 w-3.5 text-[#F47C3C]" />
+                  ) : (
+                    <Moon className="h-3.5 w-3.5 text-[#008A60]" />
+                  )}
+                  <span>{isDark ? t.footer.whiteBoneMode : t.footer.darkObsidianMode}</span>
+                </button>
+              </div>
+            </div>
 
             {activeRoute === 'overview' && viewMode === 'brief' && (
-              <BriefModeOverview
-                locale={locale}
-                soundEnabled={soundEnabled}
-                onSwitchToConsole={() => handleSetViewMode('console')}
-                onNavigate={navigateToPage}
-                onExportCv={() => handleExportPdf('rirekisho')}
-                onOpenInquiry={() => setInquiryModalOpen(true)}
-              />
+              <Suspense
+                fallback={
+                  <div className="flex min-h-[360px] items-center justify-center font-mono text-xs text-[#6B675E] dark:text-[#9A958B]">
+                    Loading brief view...
+                  </div>
+                }
+              >
+                <BriefModeOverview
+                  locale={locale}
+                  soundEnabled={soundEnabled}
+                  onSwitchToConsole={() => handleSetViewMode('console')}
+                  onNavigate={navigateToPage}
+                  onExportCv={() => handleExportPdf('rirekisho')}
+                  onOpenInquiry={() => setInquiryModalOpen(true)}
+                />
+              </Suspense>
             )}
 
             {activeRoute === 'overview' && viewMode === 'console' && (
               <>
-                {/* ===================================================================== */}
-                {/* SECTION 1: RMDHN V2 Bold-Square Hero + Grainy-Gradient Glyph Monolith */}
-                {/* ===================================================================== */}
+                {/* SECTION 1: RMDHN V2 Bold-Square Hero + Isolated Grainy-Gradient Glyph Monolith */}
                 <section
                   id="overview"
                   className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-12"
                 >
-                  {/* Left Editorial Column — Expansive Whitespace & Bold Display Type */}
                   <div className="flex flex-col justify-between py-2 lg:col-span-7">
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#141413]/20 pb-4 dark:border-white/16">
@@ -1193,7 +1231,7 @@ export default function App() {
                           {t.overview.eyebrow}
                         </p>
                         <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#76736B] dark:text-[#848179]">
-                          SYS // RMDHN-V2.0
+                          RMDHN · V2.0
                         </span>
                       </div>
 
@@ -1271,8 +1309,11 @@ export default function App() {
                         </div>
                       </div>
                       <div className="bg-[#F4F1EA] p-4 dark:bg-[#0B0D12]">
-                        <div className="font-mono text-lg font-bold text-[#C9561E] tabular-nums dark:text-[#F47C3C]">
-                          {String(scrollPct).padStart(2, '0')}%
+                        <div
+                          ref={scrollPctTextRef}
+                          className="font-mono text-lg font-bold text-[#C9561E] tabular-nums dark:text-[#F47C3C]"
+                        >
+                          00%
                         </div>
                         <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
                           {t.overview.specs.scrollDepth}
@@ -1281,155 +1322,18 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Right Focal Column: V2 Grainy-Gradient + Halftone + Live 5×5 Mini-LED Glyph Monolith */}
+                  {/* Right Focal Column: Isolated Memoized V2 Glyph Monolith */}
                   <div className="lg:col-span-5">
-                    <div
-                      className="relative flex h-full min-h-[470px] flex-col justify-between overflow-hidden rounded-none border border-[#141413]/25 p-6 text-[#FAF8F3] sm:p-7 dark:border-white/22"
-                      style={{ backgroundImage: activeHeroPalette.heroBg }}
-                    >
-                      {/* Halftone Dither & Analog Grain Layers */}
-                      {grainEnabled && (
-                        <>
-                          <div
-                            aria-hidden="true"
-                            className="glyph-dither-overlay pointer-events-none absolute inset-0"
-                            style={{ opacity: activeHeroPalette.ditherOpacity }}
-                          />
-                          <div
-                            aria-hidden="true"
-                            className="glyph-analog-grain pointer-events-none absolute inset-0 opacity-45"
-                          />
-                        </>
-                      )}
-
-                      {/* Oversized Background Negative-Space Geometric Mark */}
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute -right-10 -bottom-10 text-white/[0.11]"
-                      >
-                        {activeNegMark.renderSvg('h-64 w-64')}
-                      </div>
-
-                      {/* Top Plate Telemetry & Grain Switch */}
-                      <div className="relative z-10 flex items-center justify-between gap-2 border-b border-white/20 pb-3.5 font-mono text-[10px] uppercase tracking-[0.16em]">
-                        <span className="inline-flex items-center gap-2">
-                          <span
-                            className="inline-block h-2 w-2 rounded-none"
-                            style={{
-                              backgroundColor: activeGlyphItem.redLatch
-                                ? '#E52521'
-                                : activeHeroPalette.accentHex,
-                            }}
-                          />
-                          <span>
-                            GLYPH // {activeGlyphItem.code} · {activeGlyphItem.name[locale]}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playHoverTick(soundEnabled);
-                            setGrainEnabled((prev) => !prev);
-                          }}
-                          className="press-scale border border-white/30 bg-black/35 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-white hover:text-[#08090B] cursor-pointer"
-                        >
-                          GRAIN: {grainEnabled ? 'ON' : 'OFF'}
-                        </button>
-                      </div>
-
-                      {/* Center Interactive Live 5×5 Mini-LED Matrix + 7-Segment Glyph Bar */}
-                      <div className="relative z-10 my-6 flex items-center justify-between gap-5">
-                        <button
-                          type="button"
-                          data-cursor="large"
-                          onClick={() => {
-                            playKeyClick(soundEnabled);
-                            setActiveGlyphIdx((prev) => (prev + 1) % GLYPH_CATALOG.length);
-                          }}
-                          aria-label="Cycle live 5x5 glyph matrix pattern"
-                          className="press-scale group relative border border-white/25 bg-[#08090B]/82 p-5 backdrop-blur-sm transition-colors hover:border-white cursor-pointer"
-                        >
-                          <div className="grid grid-cols-5 gap-2">
-                            {liveGrid5x5.flatMap((row, rIdx) =>
-                              row.map((lvl, cIdx) => (
-                                <span
-                                  key={`${rIdx}-${cIdx}`}
-                                  className="block h-5 w-5 rounded-none transition-[opacity,background-color] duration-100 sm:h-6 sm:w-6"
-                                  style={ledCellStyle(lvl, activeHeroPalette.accentHex)}
-                                />
-                              ))
-                            )}
-                          </div>
-                          <div className="mt-3.5 flex items-center justify-between font-mono text-[9px] uppercase tracking-[0.14em] text-white/70 group-hover:text-white">
-                            <span>CLICK TO CYCLE</span>
-                            <span className="tabular-nums">
-                              {String(activeGlyphIdx + 1).padStart(2, '0')}/
-                              {String(GLYPH_CATALOG.length).padStart(2, '0')}
-                            </span>
-                          </div>
-                        </button>
-
-                        {/* Vertical 7-Segment Glyph Bar + Essential Red Cue */}
-                        <div className="flex flex-col items-center gap-2 border border-white/25 bg-[#08090B]/78 px-3 py-4">
-                          {liveBar7.map((lvl, idx) => (
-                            <span
-                              key={idx}
-                              className="block h-2.5 w-6 rounded-none transition-[opacity,background-color] duration-100"
-                              style={ledCellStyle(lvl, activeHeroPalette.accentHex)}
-                            />
-                          ))}
-                          <span
-                            className="mt-1.5 block h-2.5 w-2.5 rounded-none"
-                            style={{
-                              backgroundColor: '#E52521',
-                              boxShadow: '0 0 10px rgba(229,37,33,0.85)',
-                            }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Bottom Switchable Atmosphere Palette Strip */}
-                      <div className="relative z-10 border-t border-white/20 pt-3.5">
-                        <div className="mb-2 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.14em] text-white/75">
-                          <span>ATMOSPHERE // {activeHeroPalette.label}</span>
-                          <span>{activeNegMark.code}</span>
-                        </div>
-                        <div className="grid grid-cols-5 gap-1.5">
-                          {V2_GRAIN_PALETTES.map((pal) => {
-                            const selected = pal.id === heroPaletteId;
-                            return (
-                              <button
-                                key={pal.id}
-                                type="button"
-                                onClick={() => {
-                                  playKeyClick(soundEnabled);
-                                  setHeroPaletteId(pal.id);
-                                }}
-                                aria-pressed={selected}
-                                title={pal.label}
-                                className={`press-scale flex items-center justify-center gap-1.5 border py-1.5 font-mono text-[10px] font-bold transition-colors cursor-pointer ${
-                                  selected
-                                    ? 'border-white bg-white text-[#08090B]'
-                                    : 'border-white/25 bg-black/40 text-white/85 hover:border-white hover:bg-black/65'
-                                }`}
-                              >
-                                <span
-                                  className="h-2 w-2 rounded-none"
-                                  style={{ backgroundColor: pal.accentHex }}
-                                />
-                                <span>{pal.code}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
+                    <HeroGlyphMonolith
+                      locale={locale}
+                      soundEnabled={soundEnabled}
+                      activeNegMarkIdx={activeNegMarkIdx}
+                      paused={showOnboarding}
+                    />
                   </div>
                 </section>
 
-                {/* ===================================================================== */}
-                {/* SECTION 2: Digital Meishi (名刺) — Preserved in V2 Bold-Square Style  */}
-                {/* ===================================================================== */}
+                {/* SECTION 2: Digital Meishi (名刺) */}
                 <section className="mt-16 lg:mt-20">
                   <DigitalMeishiCard
                     locale={locale}
@@ -1441,10 +1345,7 @@ export default function App() {
                   />
                 </section>
 
-                {/* ===================================================================== */}
-                {/* SECTION 3: Real-Time Glyph Renderer & Optical Negative-Space Matrix   */}
-                {/* (Procedural ASCII Blueprint Cards removed from V2; saved in /archive) */}
-                {/* ===================================================================== */}
+                {/* SECTION 3: Real-Time Glyph Renderer & Optical Negative-Space Matrix */}
                 <section id="playground" className="mt-24 lg:mt-32">
                   <ScrollReveal className="mb-10 flex flex-col justify-between gap-4 border-b border-[#141413]/20 pb-6 md:flex-row md:items-end dark:border-white/16">
                     <div className="max-w-2xl">
@@ -1465,7 +1366,6 @@ export default function App() {
                   </ScrollReveal>
 
                   <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
-                    {/* Left 7 cols: Real-Time 3D Glyph / ASCII Renderer */}
                     <ScrollReveal className="lg:col-span-7" delayMs={50}>
                       <AsciiSculptureCard
                         isDark={isDark}
@@ -1474,9 +1374,7 @@ export default function App() {
                       />
                     </ScrollReveal>
 
-                    {/* Right 5 cols: Optical Negative-Space Mark Switcher + Capabilities Matrix */}
                     <ScrollReveal className="flex flex-col gap-6 lg:col-span-5" delayMs={120}>
-                      {/* Interactive Negative-Space Mark Selector */}
                       <div className="rounded-none border border-[#141413]/22 bg-[#FAF8F3] p-5 dark:border-white/18 dark:bg-[#0B0D12]">
                         <div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#76736B] dark:text-[#848179]">
                           <span>NEGATIVE SPACE MARKS</span>
@@ -1513,7 +1411,6 @@ export default function App() {
                         </div>
                       </div>
 
-                      {/* Capabilities Hairline List */}
                       <div className="flex flex-1 flex-col justify-between rounded-none border border-[#141413]/22 bg-[#FAF8F3] p-6 dark:border-white/18 dark:bg-[#0B0D12]">
                         <div className="divide-y divide-[#141413]/15 dark:divide-white/12">
                           {t.overview.capabilities.map((cap) => (
@@ -1539,16 +1436,17 @@ export default function App() {
                       </div>
                     </ScrollReveal>
                   </div>
+
+                  {/* Full-Width Sculptural Emerald & Amber-Orange Organic Blob Gradient */}
+                  <OrganicBlobBanner isDark={isDark} />
                 </section>
 
-                {/* ===================================================================== */}
-                {/* SECTION 4: 3D Spatial Console — Positioned near the BOTTOM            */}
-                {/* ===================================================================== */}
-                <section id="console" className="mt-24 lg:mt-32">
+                {/* SECTION 4: 3D Spatial Console — Strictly Deferred Until Scrolled Into View */}
+                <section id="console" ref={consoleSectionRef} className="mt-24 lg:mt-32">
                   <ScrollReveal className="mb-8 flex flex-col justify-between gap-4 border-b border-[#141413]/20 pb-6 md:flex-row md:items-end dark:border-white/16">
                     <div className="max-w-2xl">
                       <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#008A60] dark:text-[#34F5B5]">
-                        03 // INTERACTIVE 3D HARDWARE STAGE · THREE.JS
+                        03. INTERACTIVE 3D HARDWARE STAGE · THREE.JS
                       </p>
                       <h2 className="mt-2.5 font-display text-[clamp(1.85rem,3.4vw,3rem)] font-extrabold uppercase leading-[1.04] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
                         {t.overview.hardwareTitle}
@@ -1562,30 +1460,41 @@ export default function App() {
 
                   <ScrollReveal delayMs={60}>
                     <div className="rounded-none border border-[#141413]/25 bg-[#FAF8F3] p-2 sm:p-3 dark:border-white/20 dark:bg-[#0B0D12]">
-                      <Suspense
-                        fallback={
-                          <div className="flex h-[480px] items-center justify-center rounded-none bg-[#ECE7DC] font-mono text-xs uppercase tracking-[0.14em] text-[#76736B] lg:h-[560px] dark:bg-[#08090B] dark:text-[#848179]">
-                            Loading 3D Spatial Console…
-                          </div>
-                        }
-                      >
-                        <ConsoleViewport3D
-                          isDark={isDark}
-                          onToggleTheme={handleToggleTheme}
-                          soundEnabled={soundEnabled}
-                          onToggleSound={handleToggleSound}
-                          scrollProgressRef={scrollProgressRef}
-                          scrollVelocityRef={scrollVelocityRef}
-                          onReplayOnboarding={handleReplayOnboarding}
-                        />
-                      </Suspense>
+                      {consoleStageReady ? (
+                        <Suspense
+                          fallback={
+                            <div className="flex h-[480px] items-center justify-center rounded-none bg-[#ECE7DC] font-mono text-xs uppercase tracking-[0.14em] text-[#76736B] lg:h-[560px] dark:bg-[#08090B] dark:text-[#848179]">
+                              Loading 3D Spatial Console…
+                            </div>
+                          }
+                        >
+                          <ConsoleViewport3D
+                            isDark={isDark}
+                            onToggleTheme={handleToggleTheme}
+                            soundEnabled={soundEnabled}
+                            onToggleSound={handleToggleSound}
+                            scrollProgressRef={scrollProgressRef}
+                            scrollVelocityRef={scrollVelocityRef}
+                            onReplayOnboarding={handleReplayOnboarding}
+                          />
+                        </Suspense>
+                      ) : (
+                        <div className="flex h-[480px] flex-col items-center justify-center gap-3 rounded-none bg-[#ECE7DC] font-mono text-xs uppercase tracking-[0.14em] text-[#76736B] lg:h-[560px] dark:bg-[#08090B] dark:text-[#848179]">
+                          <span>3D Spatial Console Standing By · Zero Startup GPU Cost</span>
+                          <button
+                            type="button"
+                            onClick={() => setConsoleStageReady(true)}
+                            className="press-scale border border-[#141413]/25 px-4 py-2 font-bold text-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/25 dark:text-[#F4F1EA] dark:hover:bg-[#34F5B5] dark:hover:text-[#08090B] cursor-pointer"
+                          >
+                            Load 3D Unit Now
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </ScrollReveal>
                 </section>
 
-                {/* ===================================================================== */}
-                {/* SECTION 5: Collaboration · Automated Mail Dispatch (V2 Bold-Square)   */}
-                {/* ===================================================================== */}
+                {/* SECTION 5: Collaboration · Automated Mail Dispatch */}
                 <section id="studio" className="mt-24 lg:mt-32">
                   <ScrollReveal>
                     <div className="grid grid-cols-1 gap-10 rounded-none border border-[#141413]/25 bg-[#FAF8F3] p-7 sm:p-10 lg:grid-cols-12 lg:p-12 dark:border-white/20 dark:bg-[#0B0D12]">
@@ -1810,42 +1719,41 @@ export default function App() {
               </>
             )}
 
-            {activeRoute === 'projects' && <ProjectsPage locale={locale} soundEnabled={soundEnabled} />}
+            <Suspense
+              fallback={
+                <div className="flex min-h-[420px] items-center justify-center font-mono text-xs tracking-[0.14em] text-[#6B675E] uppercase dark:text-[#9A958B]">
+                  Loading module...
+                </div>
+              }
+            >
+              {activeRoute === 'projects' && <ProjectsPage locale={locale} soundEnabled={soundEnabled} />}
 
-            {activeRoute === 'social' && (
-              <SocialPage
-                locale={locale}
-                soundEnabled={soundEnabled}
-                onOpenInquiry={() => setInquiryModalOpen(true)}
-              />
-            )}
+              {activeRoute === 'social' && (
+                <SocialPage
+                  locale={locale}
+                  soundEnabled={soundEnabled}
+                  onOpenInquiry={() => setInquiryModalOpen(true)}
+                />
+              )}
 
-            {activeRoute === 'notes' && (
-              <NotesPage
-                locale={locale}
-                isDark={isDark}
-                soundEnabled={soundEnabled}
-                onOpenFullscreenGraph={handleEnterFullscreenGraph}
-              />
-            )}
+              {activeRoute === 'notes' && (
+                <NotesPage
+                  locale={locale}
+                  isDark={isDark}
+                  soundEnabled={soundEnabled}
+                  onOpenFullscreenGraph={handleEnterFullscreenGraph}
+                />
+              )}
 
-            {activeRoute === 'about' && (
-              <AboutMePage
-                locale={locale}
-                soundEnabled={soundEnabled}
-                onExportPdf={handleExportPdf}
-                onOpenInquiry={() => setInquiryModalOpen(true)}
-              />
-            )}
-
-            {activeRoute === 'archive' && (
-              <UiVersionArchivePage
-                locale={locale}
-                soundEnabled={soundEnabled}
-                onNavigate={navigateToPage}
-                onExportCv={() => handleExportPdf('rirekisho')}
-              />
-            )}
+              {activeRoute === 'about' && (
+                <AboutMePage
+                  locale={locale}
+                  soundEnabled={soundEnabled}
+                  onExportPdf={handleExportPdf}
+                  onOpenInquiry={() => setInquiryModalOpen(true)}
+                />
+              )}
+            </Suspense>
 
             {activeRoute === 'notFound' && (
               <NotFoundPage
@@ -1873,7 +1781,6 @@ export default function App() {
                   </span>
                 </div>
 
-                {/* Footer Quick Page Links */}
                 <div className="flex flex-wrap items-center gap-5 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#52504A] dark:text-[#9A9891]">
                   {navItems.map((item) => (
                     <a
@@ -1897,7 +1804,6 @@ export default function App() {
               </div>
 
               <div className="flex flex-col items-start justify-between gap-4 border-t border-[#141413]/15 pt-5 sm:flex-row sm:items-center dark:border-white/14">
-                {/* Bottom Footer Quick Language Switcher Text Buttons */}
                 <div className="flex flex-wrap items-center gap-3 text-xs">
                   <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#76736B] dark:text-[#848179]">
                     {t.footer.language}:
@@ -1927,7 +1833,7 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Footer Utility Actions + Strictly Footer-Only UI Version Archive (V1) */}
+                {/* Footer Utility Actions + Strictly Footer-Only UI Version Archive (V1 Full Page) */}
                 <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#52504A] dark:text-[#9A9891]">
                   <a
                     href="/archive"
@@ -1936,11 +1842,7 @@ export default function App() {
                       e.preventDefault();
                       navigateToArchive();
                     }}
-                    className={`press-scale inline-flex items-center gap-1.5 rounded-none border px-2.5 py-1 transition-colors whitespace-nowrap cursor-pointer ${
-                      activeRoute === 'archive'
-                        ? 'border-[#C9561E] bg-[#C9561E] text-[#F4F1EA] dark:border-[#F47C3C] dark:bg-[#F47C3C] dark:text-[#08090B]'
-                        : 'border-[#141413]/22 text-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/20 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B]'
-                    }`}
+                    className="press-scale inline-flex items-center gap-1.5 rounded-none border border-[#141413]/22 px-2.5 py-1 text-[#141413] transition-colors hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/20 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] whitespace-nowrap cursor-pointer"
                   >
                     <History className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>{t.footer.archiveLabel}</span>

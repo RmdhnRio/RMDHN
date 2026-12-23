@@ -427,6 +427,11 @@ export function ConsoleViewport3D({
       controls.update();
       renderer.render(scene, camera);
 
+      if (!isVisible) {
+        frameId = 0;
+        return;
+      }
+
       if (isSoftwareGl) {
         afterDraw(tick);
       } else {
@@ -434,10 +439,28 @@ export function ConsoleViewport3D({
       }
     }
 
+    let isVisible = true;
+    let io: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries) => {
+          const nowVisible = entries[0]?.isIntersecting ?? true;
+          isVisible = nowVisible;
+          if (nowVisible && !disposed && !frameId) {
+            timer.update();
+            tick();
+          }
+        },
+        { rootMargin: '180px' }
+      );
+      io.observe(container);
+    }
+
     tick();
 
     return () => {
       disposed = true;
+      io?.disconnect();
       cancelAnimationFrame(frameId);
       cancelAnimationFrame(resizeRafId);
       clearTimeout(frameId);
@@ -458,7 +481,7 @@ export function ConsoleViewport3D({
   }, [scrollProgressRef, scrollVelocityRef]);
 
   return (
-    <div className="relative flex h-full min-h-[460px] w-full flex-col overflow-hidden rounded-[26px] border border-[#141413]/10 bg-[#EBE7DE] dark:border-white/10 dark:bg-[#0F1115] lg:min-h-[580px]">
+    <div className="relative flex h-full min-h-[460px] w-full flex-col overflow-hidden rounded-none border border-[#141413]/15 bg-[#EBE7DE] dark:border-white/15 dark:bg-[#0F1115] lg:min-h-[560px]">
       {/* Dedicated isolated WebGL canvas container */}
       {webglUnavailable ? (
         <div className="flex h-full w-full flex-col items-center justify-center p-8 text-center">

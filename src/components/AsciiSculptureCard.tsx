@@ -74,6 +74,8 @@ export function AsciiSculptureCard({
     let b = -0.82;
     let rafId = 0;
     let lastDraw = 0;
+    let isVisible = true;
+    let renderedOnce = false;
 
     const plotPoint = (
       x: number,
@@ -422,13 +424,44 @@ export function AsciiSculptureCard({
         }
       }
 
-      if (!reducedMotion) {
+      if (!reducedMotion && isVisible) {
+        rafId = requestAnimationFrame(renderFrame);
+      } else {
+        rafId = 0;
+      }
+    };
+
+    const startLoop = () => {
+      if (!rafId && (!reducedMotion || !renderedOnce)) {
+        renderedOnce = true;
         rafId = requestAnimationFrame(renderFrame);
       }
     };
 
-    rafId = requestAnimationFrame(renderFrame);
-    return () => cancelAnimationFrame(rafId);
+    const stageEl = stageRef.current;
+    let io: IntersectionObserver | null = null;
+    if (stageEl && typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries) => {
+          const visibleNow = entries[0]?.isIntersecting ?? true;
+          isVisible = visibleNow;
+          if (visibleNow) {
+            startLoop();
+          } else if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          }
+        },
+        { rootMargin: '120px' }
+      );
+      io.observe(stageEl);
+    }
+
+    startLoop();
+    return () => {
+      io?.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, [scrollVelocityRef]);
 
   return (

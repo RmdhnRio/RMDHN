@@ -580,12 +580,208 @@ html.lenis body {
   background-size: 4px 4px;
 }
 
-/* High-frequency analog photographic film grain via procedural SVG turbulence */
+/* Lightweight 1-octave analog grain for crisp texture without multi-octave raster stalls */
 .glyph-analog-grain {
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='1' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
   background-repeat: repeat;
-  background-size: 200px 200px;
+  background-size: 128px 128px;
 }
+
+.contain-paint {
+  contain: layout paint;
+}
+
+@keyframes graphDashFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.graph-trace-flow {
+  animation: graphDashFlow 1.4s linear infinite;
+}
+
+/* Cinematic TV Portal Exit: Speed-Bump Pullback -> Surge Crest -> Warp Zoom + Speed Blur + CRT Distortion */
+@keyframes tvPortalZoomWarp {
+  0% {
+    transform: scale3d(1, 1, 1) skewX(0deg);
+    filter: blur(0px) contrast(1) saturate(1);
+    opacity: 1;
+  }
+  15% {
+    /* Speed-bump anticipation pullback & magnetic tension */
+    transform: scale3d(0.935, 0.96, 1) skewX(-1.1deg);
+    filter: blur(0.8px) contrast(1.18) saturate(1.25);
+    opacity: 1;
+  }
+  29% {
+    /* Speed-bump crest kick + horizontal CRT jitter */
+    transform: scale3d(1.11, 1.05, 1) skewX(1.4deg);
+    filter: blur(3px) contrast(1.3) saturate(1.42);
+    opacity: 1;
+  }
+  56% {
+    /* Mid-flight warp surge + peak radial speed blur */
+    transform: scale3d(2.15, 1.94, 1) skewX(-0.75deg);
+    filter: blur(14px) contrast(1.38) brightness(1.18);
+    opacity: 0.9;
+  }
+  82% {
+    /* Plunging straight through the frosted CRT glass */
+    transform: scale3d(3.55, 3.3, 1) skewX(0deg);
+    filter: blur(22px) contrast(1.22) brightness(1.28);
+    opacity: 0.22;
+  }
+  100% {
+    transform: scale3d(4.2, 3.95, 1) skewX(0deg);
+    filter: blur(26px) brightness(1.35);
+    opacity: 0;
+  }
+}
+
+@keyframes tvBgVortexWarp {
+  0% {
+    transform: scale3d(1, 1, 1);
+    filter: blur(0px);
+    opacity: 1;
+  }
+  18% {
+    transform: scale3d(0.985, 0.985, 1);
+    filter: blur(1px);
+    opacity: 1;
+  }
+  58% {
+    transform: scale3d(1.18, 1.18, 1);
+    filter: blur(12px) contrast(1.18);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale3d(1.38, 1.38, 1);
+    filter: blur(20px);
+    opacity: 0;
+  }
+}
+
+@keyframes tvChromaticEmerald {
+  0% {
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    opacity: 0;
+  }
+  16% {
+    transform: translate3d(-8px, -2px, 0) scale3d(0.96, 0.98, 1);
+    opacity: 0.72;
+  }
+  34% {
+    transform: translate3d(-22px, -5px, 0) scale3d(1.28, 1.2, 1);
+    opacity: 0.88;
+  }
+  64% {
+    transform: translate3d(-44px, -10px, 0) scale3d(2.65, 2.4, 1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(-64px, -14px, 0) scale3d(4.1, 3.85, 1);
+    opacity: 0;
+  }
+}
+
+@keyframes tvChromaticAmber {
+  0% {
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+    opacity: 0;
+  }
+  16% {
+    transform: translate3d(8px, 2px, 0) scale3d(0.96, 0.98, 1);
+    opacity: 0.72;
+  }
+  34% {
+    transform: translate3d(22px, 5px, 0) scale3d(1.28, 1.2, 1);
+    opacity: 0.88;
+  }
+  64% {
+    transform: translate3d(44px, 10px, 0) scale3d(2.65, 2.4, 1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(64px, 14px, 0) scale3d(4.1, 3.85, 1);
+    opacity: 0;
+  }
+}
+
+@keyframes tvRadialSpeedBurst {
+  0% {
+    transform: scale3d(0.65, 0.65, 1) rotate(0deg);
+    opacity: 0;
+  }
+  24% {
+    transform: scale3d(0.95, 0.95, 1) rotate(2deg);
+    opacity: 0.65;
+  }
+  58% {
+    transform: scale3d(1.65, 1.65, 1) rotate(5deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale3d(2.5, 2.5, 1) rotate(8deg);
+    opacity: 0;
+  }
+}
+
+@keyframes tvCrtDistortFlash {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.4);
+  }
+  18% {
+    opacity: 0.85;
+    transform: scaleY(1.15) skewX(-6deg);
+  }
+  36% {
+    opacity: 0.95;
+    transform: scaleY(1.8) skewX(4deg);
+  }
+  68% {
+    opacity: 0.45;
+    transform: scaleY(3.4);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(5.2);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tv-portal-zoom-warp {
+    animation: tvPortalZoomWarp 740ms cubic-bezier(0.2, 0.02, 0.16, 1) forwards;
+    will-change: transform, filter, opacity;
+  }
+
+  .tv-bg-vortex-warp {
+    animation: tvBgVortexWarp 740ms cubic-bezier(0.22, 0.08, 0.2, 1) forwards;
+    will-change: transform, filter, opacity;
+  }
+
+  .tv-chromatic-emerald {
+    animation: tvChromaticEmerald 720ms cubic-bezier(0.2, 0.02, 0.16, 1) forwards;
+    will-change: transform, opacity;
+  }
+
+  .tv-chromatic-amber {
+    animation: tvChromaticAmber 720ms cubic-bezier(0.2, 0.02, 0.16, 1) forwards;
+    will-change: transform, opacity;
+  }
+
+  .tv-radial-speed-burst {
+    animation: tvRadialSpeedBurst 720ms cubic-bezier(0.18, 0.04, 0.2, 1) forwards;
+    will-change: transform, opacity;
+  }
+
+  .tv-crt-distort-flash {
+    animation: tvCrtDistortFlash 680ms cubic-bezier(0.2, 0.04, 0.18, 1) forwards;
+    will-change: transform, opacity;
+  }
+}
+
 
 
 
