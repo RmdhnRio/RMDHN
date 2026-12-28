@@ -96,6 +96,41 @@ interface SimNode extends UnifiedNode {
   focusWeight: number;
   visualBlur: number;
   overlapFactor: number;
+  // Pre-computed render indices (zero per-frame string/branch churn)
+  paletteIdx: number;
+  isBridge: boolean;
+  slotIdx: number;
+}
+
+interface ResolvedEdge {
+  source: string;
+  target: string;
+  s: SimNode;
+  t: SimNode;
+  alpha: number;
+  highlight: number;
+}
+
+interface BokehAtlasCache {
+  dark: boolean;
+  isFull: boolean;
+  tileSize: number;
+  coreRadius: number;
+  bokehCanvas: HTMLCanvasElement;
+  haloCanvas: HTMLCanvasElement;
+}
+
+interface LabelMipAtlasCache {
+  dark: boolean;
+  cols: number;
+  slotW: number;
+  slotH: number;
+  sharpScale: number;
+  softScale: number;
+  deepScale: number;
+  sharpCanvas: HTMLCanvasElement;
+  softCanvas: HTMLCanvasElement;
+  deepCanvas: HTMLCanvasElement;
 }
 
 interface DustParticle {
@@ -406,38 +441,6 @@ function computeNodeRecencyMap(nodes: UnifiedNode[], edges: UnifiedEdge[]): Map<
   return recencyMap;
 }
 
-function projectPoint3D(
-  x: number,
-  y: number,
-  z: number,
-  cam: Camera3DState,
-  centerX: number,
-  centerY: number,
-  focal: number
-) {
-  const cosY = Math.cos(cam.yaw);
-  const sinY = Math.sin(cam.yaw);
-  const cosP = Math.cos(cam.pitch);
-  const sinP = Math.sin(cam.pitch);
-
-  const rx = x * cosY + z * sinY;
-  const rz1 = -x * sinY + z * cosY;
-  const ry = y * cosP - rz1 * sinP;
-  const cz = y * sinP + rz1 * cosP;
-
-  const persp = focal / Math.max(220, focal + cz);
-  const depthScale = persp * cam.zoom;
-  return {
-    cx: rx,
-    cy: ry,
-    cz,
-    persp,
-    depthScale,
-    sx: centerX + (rx + cam.x) * depthScale,
-    sy: centerY + (ry + cam.y) * depthScale,
-  };
-}
-
 function unprojectAtDepth3D(
   screenX: number,
   screenY: number,
@@ -464,6 +467,304 @@ function unprojectAtDepth3D(
   return { x, y, z };
 }
 
+function disposeCanvas(c: HTMLCanvasElement | null | undefined) {
+  if (!c) return;
+  c.width = 0;
+  c.height = 0;
+}
+
+function getNodePaletteIdx(group: UnifiedNode['group']): number {
+  if (group === 'hub' || group === 'core') return 0;
+  if (group === 'nikki' || group === 'note') return 1;
+  if (group === 'kotoba' || group === 'topic') return 2;
+  if (group === 'bunpou') return 3;
+  return 4;
+}
+
+/**
+ * Pre-bakes a tiny 320x256 Bokeh Sprite Atlas (5 palettes x 4 optical DoF tiers)
+ * plus a 320x64 Halo Atlas ONCE per theme (~360 KB total static RAM, ZERO per-frame ctx.filter or createRadialGradient).
+ */
+function createNodeBokehAtlas(dark: boolean, isFull: boolean): BokehAtlasCache {
+  const tileSize = 64;
+  const half = tileSize * 0.5;
+  const coreRadius = 10;
+
+  const palettes: Array<{ hex: string; rgb: string }> = dark
+    ? [
+        { hex: '#F4F1EA', rgb: '244, 241, 234' }, // 0: hub/core
+        { hex: '#34F5B5', rgb: '52, 245, 181' },  // 1: nikki/note
+        { hex: '#F47C3C', rgb: '244, 124, 60' },  // 2: kotoba/topic
+        { hex: '#38BDF8', rgb: '56, 189, 248' },  // 3: bunpou
+        { hex: '#7C8594', rgb: '124, 133, 148' }, // 4: skill
+      ]
+    : [
+        { hex: '#141413', rgb: '20, 20, 19' },    // 0: hub/core
+        { hex: '#008A60', rgb: '0, 138, 96' },    // 1: nikki/note
+        { hex: '#C9561E', rgb: '201, 86, 30' },   // 2: kotoba/topic
+        { hex: '#0284C7', rgb: '2, 132, 199' },   // 3: bunpou
+        { hex: '#6E6B64', rgb: '110, 107, 100' }, // 4: skill
+      ];
+
+  const bokehCanvas = document.createElement('canvas');
+  bokehCanvas.width = palettes.length * tileSize;
+  bokehCanvas.height = 4 * tileSize;
+  const bCtx = bokehCanvas.getContext('2d');
+
+  if (bCtx) {
+    for (let col = 0; col < palettes.length; col++) {
+      const { hex, rgb } = palettes[col];
+      const cx = col * tileSize + half;
+
+      // Tier 0: Razor-sharp foreground node
+      {
+        const cy = 0 * tileSize + half;
+        bCtx.beginPath();
+        bCtx.arc(cx, cy, coreRadius, 0, Math.PI * 2);
+        bCtx.fillStyle = hex;
+        bCtx.fill();
+
+        if (isFull) {
+          bCtx.beginPath();
+          bCtx.arc(cx, cy, coreRadius * 0.34, 0, Math.PI * 2);
+          bCtx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+          bCtx.fill();
+        }
+      }
+
+      // Tier 1: Soft optical defocus (~1.2px DoF)
+      {
+        const cy = 1 * tileSize + half;
+        const g = bCtx.createRadialGradient(cx, cy, coreRadius * 0.15, cx, cy, 18);
+        g.addColorStop(0, `rgba(${rgb}, 0.94)`);
+        g.addColorStop(0.46, `rgba(${rgb}, 0.76)`);
+        g.addColorStop(0.76, `rgba(${rgb}, 0.24)`);
+        g.addColorStop(1, `rgba(${rgb}, 0)`);
+        bCtx.fillStyle = g;
+        bCtx.beginPath();
+        bCtx.arc(cx, cy, 18, 0, Math.PI * 2);
+        bCtx.fill();
+
+        if (isFull) {
+          const pin = bCtx.createRadialGradient(cx, cy, 0, cx, cy, 5.5);
+          pin.addColorStop(0, 'rgba(255, 255, 255, 0.45)');
+          pin.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          bCtx.fillStyle = pin;
+          bCtx.beginPath();
+          bCtx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+          bCtx.fill();
+        }
+      }
+
+      // Tier 2: Medium camera-lens circle-of-confusion bokeh (~2.6px DoF)
+      {
+        const cy = 2 * tileSize + half;
+        const g = bCtx.createRadialGradient(cx, cy, 0, cx, cy, 24);
+        g.addColorStop(0, `rgba(${rgb}, 0.56)`);
+        g.addColorStop(0.44, `rgba(${rgb}, 0.46)`);
+        g.addColorStop(0.64, `rgba(${rgb}, 0.34)`);
+        g.addColorStop(0.84, `rgba(${rgb}, 0.1)`);
+        g.addColorStop(1, `rgba(${rgb}, 0)`);
+        bCtx.fillStyle = g;
+        bCtx.beginPath();
+        bCtx.arc(cx, cy, 24, 0, Math.PI * 2);
+        bCtx.fill();
+      }
+
+      // Tier 3: Deep rear dreamy bokeh orb (~4.5px DoF)
+      {
+        const cy = 3 * tileSize + half;
+        const g = bCtx.createRadialGradient(cx, cy, 0, cx, cy, 30);
+        g.addColorStop(0, `rgba(${rgb}, 0.36)`);
+        g.addColorStop(0.42, `rgba(${rgb}, 0.28)`);
+        g.addColorStop(0.72, `rgba(${rgb}, 0.13)`);
+        g.addColorStop(1, `rgba(${rgb}, 0)`);
+        bCtx.fillStyle = g;
+        bCtx.beginPath();
+        bCtx.arc(cx, cy, 30, 0, Math.PI * 2);
+        bCtx.fill();
+      }
+    }
+  }
+
+  // Ambient starlight corona halo atlas (1 row x 5 palettes)
+  const haloCanvas = document.createElement('canvas');
+  haloCanvas.width = palettes.length * tileSize;
+  haloCanvas.height = tileSize;
+  const hCtx = haloCanvas.getContext('2d');
+  if (hCtx) {
+    for (let col = 0; col < palettes.length; col++) {
+      const { rgb } = palettes[col];
+      const cx = col * tileSize + half;
+      const cy = half;
+      const g = hCtx.createRadialGradient(cx, cy, 2, cx, cy, half - 1);
+      g.addColorStop(0, `rgba(${rgb}, 0.52)`);
+      g.addColorStop(0.45, `rgba(${rgb}, 0.16)`);
+      g.addColorStop(1, `rgba(${rgb}, 0)`);
+      hCtx.fillStyle = g;
+      hCtx.beginPath();
+      hCtx.arc(cx, cy, half - 1, 0, Math.PI * 2);
+      hCtx.fill();
+    }
+  }
+
+  return {
+    dark,
+    isFull,
+    tileSize,
+    coreRadius,
+    bokehCanvas,
+    haloCanvas,
+  };
+}
+
+/**
+ * Pre-bakes all node labels into a compact 2D Mipmap Atlas (Sharp -> Soft -> Deep) ONCE on dataset/theme change.
+ * Progressive bilinear downsampling creates an authentic Gaussian-like optical text blur with ZERO ctx.filter calls
+ * and ZERO per-frame font rasterization or memory churn (~1 MB static RAM total).
+ */
+function createLabelMipAtlas(nodes: SimNode[], dark: boolean): LabelMipAtlasCache {
+  const cols = 4;
+  const slotW = 176;
+  const slotH = 34;
+  const rows = Math.max(1, Math.ceil(nodes.length / cols));
+  const logicalW = cols * slotW;
+  const logicalH = rows * slotH;
+
+  const sharpScale = 1.5;
+  const midScale = 0.68;
+  const softScale = 0.34;
+  const deepScale = 0.18;
+
+  const sharpCanvas = document.createElement('canvas');
+  sharpCanvas.width = Math.max(1, Math.round(logicalW * sharpScale));
+  sharpCanvas.height = Math.max(1, Math.round(logicalH * sharpScale));
+  const sCtx = sharpCanvas.getContext('2d');
+
+  if (sCtx) {
+    sCtx.scale(sharpScale, sharpScale);
+    sCtx.textAlign = 'center';
+    sCtx.textBaseline = 'middle';
+    sCtx.fillStyle = dark ? '#EAE6DD' : '#141413';
+
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const cx = col * slotW + slotW * 0.5;
+      const cy = row * slotH + slotH * 0.5;
+      const weight =
+        n.group === 'hub' || n.group === 'core' || n.group === 'nikki' || n.isBridge ? '600' : '500';
+      sCtx.font = `${weight} 11px "JetBrains Mono", "Noto Sans JP", sans-serif`;
+      sCtx.fillText(n.label, cx, cy, slotW - 18);
+    }
+  }
+
+  // Stage 1 intermediate downsample (box/tent pre-filter) -> immediately freed after baking softCanvas
+  const midCanvas = document.createElement('canvas');
+  midCanvas.width = Math.max(1, Math.round(logicalW * midScale));
+  midCanvas.height = Math.max(1, Math.round(logicalH * midScale));
+  const mCtx = midCanvas.getContext('2d');
+  if (mCtx) {
+    mCtx.imageSmoothingEnabled = true;
+    mCtx.imageSmoothingQuality = 'high';
+    mCtx.drawImage(sharpCanvas, 0, 0, midCanvas.width, midCanvas.height);
+  }
+
+  // Soft DoF Mipmap (0.34x)
+  const softCanvas = document.createElement('canvas');
+  softCanvas.width = Math.max(1, Math.round(logicalW * softScale));
+  softCanvas.height = Math.max(1, Math.round(logicalH * softScale));
+  const softCtx = softCanvas.getContext('2d');
+  if (softCtx) {
+    softCtx.imageSmoothingEnabled = true;
+    softCtx.imageSmoothingQuality = 'high';
+    softCtx.drawImage(midCanvas, 0, 0, softCanvas.width, softCanvas.height);
+  }
+
+  // Deep DoF Mipmap (0.18x)
+  const deepCanvas = document.createElement('canvas');
+  deepCanvas.width = Math.max(1, Math.round(logicalW * deepScale));
+  deepCanvas.height = Math.max(1, Math.round(logicalH * deepScale));
+  const deepCtx = deepCanvas.getContext('2d');
+  if (deepCtx) {
+    deepCtx.imageSmoothingEnabled = true;
+    deepCtx.imageSmoothingQuality = 'high';
+    deepCtx.drawImage(softCanvas, 0, 0, deepCanvas.width, deepCanvas.height);
+  }
+
+  // Free temporary mid-stage buffer immediately
+  disposeCanvas(midCanvas);
+
+  return {
+    dark,
+    cols,
+    slotW,
+    slotH,
+    sharpScale,
+    softScale,
+    deepScale,
+    sharpCanvas,
+    softCanvas,
+    deepCanvas,
+  };
+}
+
+/**
+ * Pre-bakes fullscreen deep-space backdrop + emerald/amber nebulae ONCE onto a 512x512 canvas (~1 MB)
+ * instead of rasterizing 3 full-screen radial gradients at 60fps.
+ */
+function createSpaceBgCache(): HTMLCanvasElement {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const gCtx = c.getContext('2d');
+  if (!gCtx) return c;
+
+  const bgGrad = gCtx.createRadialGradient(
+    size * 0.44,
+    size * 0.46,
+    12,
+    size * 0.5,
+    size * 0.5,
+    size * 0.78
+  );
+  bgGrad.addColorStop(0, '#0A131C');
+  bgGrad.addColorStop(0.45, '#05080F');
+  bgGrad.addColorStop(1, '#020307');
+  gCtx.fillStyle = bgGrad;
+  gCtx.fillRect(0, 0, size, size);
+
+  const emeraldNebula = gCtx.createRadialGradient(
+    size * 0.28,
+    size * 0.34,
+    0,
+    size * 0.28,
+    size * 0.34,
+    size * 0.38
+  );
+  emeraldNebula.addColorStop(0, 'rgba(52, 245, 181, 0.065)');
+  emeraldNebula.addColorStop(1, 'rgba(52, 245, 181, 0)');
+  gCtx.fillStyle = emeraldNebula;
+  gCtx.fillRect(0, 0, size, size);
+
+  const amberNebula = gCtx.createRadialGradient(
+    size * 0.72,
+    size * 0.68,
+    0,
+    size * 0.72,
+    size * 0.68,
+    size * 0.34
+  );
+  amberNebula.addColorStop(0, 'rgba(244, 124, 60, 0.055)');
+  amberNebula.addColorStop(1, 'rgba(244, 124, 60, 0)');
+  gCtx.fillStyle = amberNebula;
+  gCtx.fillRect(0, 0, size, size);
+
+  return c;
+}
+
 export function NeuralKnowledgeGraph({
   locale,
   isDark,
@@ -485,7 +786,7 @@ export function NeuralKnowledgeGraph({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const nodesRef = useRef<SimNode[]>([]);
-  const dustRef = useRef<DustParticle[]>(createSpaceDust(220));
+  const dustRef = useRef<DustParticle[]>(createSpaceDust(135));
 
   // Pointer, 3D drag, and 3D orbit refs
   const dragNodeRef = useRef<SimNode | null>(null);
@@ -514,8 +815,8 @@ export function NeuralKnowledgeGraph({
     targetPitch: -0.07,
   });
 
-  // Edge visual interpolation map (for silky ease-in-out glow & fade)
-  const edgeVisualRef = useRef<Map<string, { alpha: number; highlight: number }>>(new Map());
+  // Pre-resolved edge list (zero per-frame Map or string allocations)
+  const resolvedEdgesRef = useRef<ResolvedEdge[]>([]);
 
   const [dataset, setDataset] = useState<GraphDataset>(initialDataset);
   const [notionData, setNotionData] = useState<NotionGraphPayload>(NOTION_GRAPH_POC_SNAPSHOT);
@@ -923,7 +1224,7 @@ export function NeuralKnowledgeGraph({
       targetPitch: startPulledBack ? -0.16 : defaultPitch,
     };
     setZoomReadout(100);
-    edgeVisualRef.current.clear();
+    resolvedEdgesRef.current = [];
 
     const getFocalLength = () => (fullscreenMode ? 880 : 680);
     const getProjectionCenter = (w: number, h: number) => ({
@@ -1018,6 +1319,9 @@ export function NeuralKnowledgeGraph({
           focusWeight: 0,
           visualBlur: 0,
           overlapFactor: 0,
+          paletteIdx: getNodePaletteIdx(node.group),
+          isBridge,
+          slotIdx: idx,
         };
       });
 
@@ -1098,6 +1402,28 @@ export function NeuralKnowledgeGraph({
       }
 
       nodesRef.current = created;
+
+      // Pre-resolve edges & reusable depth-sorted array ONCE (zero per-frame Map/array allocations)
+      const byIdInit = new Map<string, SimNode>();
+      for (let i = 0; i < created.length; i++) {
+        byIdInit.set(created[i].id, created[i]);
+      }
+      const resolved: ResolvedEdge[] = [];
+      for (const e of activeGraphRef.current.edges) {
+        const s = byIdInit.get(e.source);
+        const t = byIdInit.get(e.target);
+        if (s && t) {
+          resolved.push({
+            source: e.source,
+            target: e.target,
+            s,
+            t,
+            alpha: 0.2,
+            highlight: 0,
+          });
+        }
+      }
+      resolvedEdgesRef.current = resolved;
     };
 
     const resize = () => {
@@ -1112,7 +1438,8 @@ export function NeuralKnowledgeGraph({
         ? 360
         : 440;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Cap DPR smartly to prevent massive VRAM backing stores on Retina/4K full-bleed canvases
+      const dpr = Math.min(window.devicePixelRatio || 1, fullscreenMode ? 1.5 : 1.75);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
@@ -1330,12 +1657,39 @@ export function NeuralKnowledgeGraph({
 
     let rafId = 0;
     let step = 0;
+    let isInView = true;
+    let isDocVisible = typeof document === 'undefined' ? true : !document.hidden;
+
+    // Static offscreen GPU/RAM caches (tiny, flat memory footprint, zero per-frame allocations)
+    let bokehAtlas: BokehAtlasCache = createNodeBokehAtlas(effectiveDarkRef.current, fullscreenMode);
+    let labelAtlas: LabelMipAtlasCache = createLabelMipAtlas(nodesRef.current, effectiveDarkRef.current);
+    const spaceBgCache: HTMLCanvasElement | null = fullscreenMode ? createSpaceBgCache() : null;
+
+    // Reusable in-place depth-sorted node buffer (zero [...nodes] GC per frame)
+    const sortedNodes: SimNode[] = [...nodesRef.current];
+    const compareCzDesc = (a: SimNode, b: SimNode) => b.cz - a.cz;
+
+    // Re-bake crisp label atlas once custom fonts finish loading (if still pending at mount)
+    let disposed = false;
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (disposed) return;
+        disposeCanvas(labelAtlas.sharpCanvas);
+        disposeCanvas(labelAtlas.softCanvas);
+        disposeCanvas(labelAtlas.deepCanvas);
+        labelAtlas = createLabelMipAtlas(nodesRef.current, effectiveDarkRef.current);
+      });
+    }
 
     const tick = () => {
+      if (disposed || !isInView || !isDocVisible) {
+        rafId = 0;
+        return;
+      }
+
       step += 1;
       const nodes = nodesRef.current;
-      const byId = new Map(nodes.map((n) => [n.id, n]));
-      const edges = activeGraphRef.current.edges;
+      const resolvedEdges = resolvedEdgesRef.current;
       const visible = visibleNodeIdsRef.current;
       const adj = adjacencyMapRef.current;
       const dark = effectiveDarkRef.current;
@@ -1345,6 +1699,19 @@ export function NeuralKnowledgeGraph({
       const cam = cameraRef.current;
       const focal = getFocalLength();
       const projCenter = getProjectionCenter(width, height);
+
+      // Rebuild tiny static sprite & mipmap atlases ONLY if theme toggles
+      if (bokehAtlas.dark !== dark) {
+        disposeCanvas(bokehAtlas.bokehCanvas);
+        disposeCanvas(bokehAtlas.haloCanvas);
+        bokehAtlas = createNodeBokehAtlas(dark, isFull);
+      }
+      if (labelAtlas.dark !== dark) {
+        disposeCanvas(labelAtlas.sharpCanvas);
+        disposeCanvas(labelAtlas.softCanvas);
+        disposeCanvas(labelAtlas.deepCanvas);
+        labelAtlas = createLabelMipAtlas(nodes, dark);
+      }
 
       // Cinematic deep-space 3D camera zoom-in dive or smooth ease-out 3D orbit/pan/zoom
       let introAlpha = 1;
@@ -1399,13 +1766,15 @@ export function NeuralKnowledgeGraph({
         cam.pitch += (cam.targetPitch - cam.pitch) * camEase;
       }
 
-      // 1. 3D Calm Zero-Gravity Floating + Strictly Local Opposite-Pole Magnetic Cushion (ZERO bounce, ZERO chain reaction)
+      // 1. 3D Calm Zero-Gravity Floating + Strictly Local Opposite-Pole Magnetic Cushion
       const magBubble = isFull ? 116 : 86;
+      const magBubbleSq = magBubble * magBubble;
       const maxMagShift = isFull ? 24 : 18;
       const floatReturnEase = reducedMotion ? 0.35 : 0.036;
       const magEase = reducedMotion ? 0.4 : 0.065;
+      const nodeCount = nodes.length;
 
-      for (let i = 0; i < nodes.length; i++) {
+      for (let i = 0; i < nodeCount; i++) {
         const a = nodes[i];
         const driftX = reducedMotion
           ? 0
@@ -1432,31 +1801,33 @@ export function NeuralKnowledgeGraph({
         const baseY = a.hy + driftY;
         const baseZ = a.hz + driftZ;
 
-        // Mild local opposite-pole magnetic cushion: measured against resting anchor (baseX/Y/Z) and softly capped via tanh
-        // so pushing one star near a neighbor gently cushions the neighbor aside without EVER triggering a chain reaction or bounce!
         let repX = 0;
         let repY = 0;
         let repZ = 0;
 
-        for (let j = 0; j < nodes.length; j++) {
+        for (let j = 0; j < nodeCount; j++) {
           if (i === j) continue;
           const b = nodes[j];
           const dx = baseX - b.px;
+          if (dx > magBubble || dx < -magBubble) continue;
           const dy = baseY - b.py;
+          if (dy > magBubble || dy < -magBubble) continue;
           const dz = baseZ - b.pz;
-          const dist3 = Math.hypot(dx, dy, dz);
-          if (dist3 > 0.001 && dist3 < magBubble) {
+          if (dz > magBubble || dz < -magBubble) continue;
+          const distSq = dx * dx + dy * dy + dz * dz;
+          if (distSq > 0.0001 && distSq < magBubbleSq) {
+            const dist3 = Math.sqrt(distSq);
             const norm = 1 - dist3 / magBubble;
-            // Smooth quadratic falloff (0 at boundary, gentle opposite-pole cushion inside)
-            const strength = norm * norm * maxMagShift;
-            repX += (dx / dist3) * strength;
-            repY += (dy / dist3) * strength;
-            repZ += (dz / dist3) * strength;
+            const strength = (norm * norm * maxMagShift) / dist3;
+            repX += dx * strength;
+            repY += dy * strength;
+            repZ += dz * strength;
           }
         }
 
-        const repMag = Math.hypot(repX, repY, repZ);
-        if (repMag > 0.001) {
+        const repMagSq = repX * repX + repY * repY + repZ * repZ;
+        if (repMagSq > 0.000001) {
+          const repMag = Math.sqrt(repMagSq);
           const capped = maxMagShift * Math.tanh(repMag / maxMagShift);
           const scale = capped / repMag;
           repX *= scale;
@@ -1472,70 +1843,47 @@ export function NeuralKnowledgeGraph({
         const targetY = baseY + a.magY;
         const targetZ = baseZ + a.magZ;
 
-        // Pure first-order asymptotic floating glide back to 3D home (mathematically zero bounce)
         a.px += (targetX - a.px) * floatReturnEase;
         a.py += (targetY - a.py) * floatReturnEase;
         a.pz += (targetZ - a.pz) * floatReturnEase;
       }
 
-      // Project all 3D nodes into current camera & screen space
-      for (let i = 0; i < nodes.length; i++) {
+      // Project all 3D nodes into current camera & screen space (pre-compute trig once per frame)
+      const cosY = Math.cos(cam.yaw);
+      const sinY = Math.sin(cam.yaw);
+      const cosP = Math.cos(cam.pitch);
+      const sinP = Math.sin(cam.pitch);
+      let minCz = Infinity;
+      let maxCz = -Infinity;
+
+      for (let i = 0; i < nodeCount; i++) {
         const n = nodes[i];
-        const p = projectPoint3D(n.px, n.py, n.pz, cam, projCenter.cx, projCenter.cy, focal);
-        n.cx = p.cx;
-        n.cy = p.cy;
-        n.cz = p.cz;
-        n.sx = p.sx;
-        n.sy = p.sy;
-        n.depthScale = p.depthScale;
+        const rx = n.px * cosY + n.pz * sinY;
+        const rz1 = -n.px * sinY + n.pz * cosY;
+        const ry = n.py * cosP - rz1 * sinP;
+        const cz = n.py * sinP + rz1 * cosP;
+        const persp = focal / Math.max(220, focal + cz);
+        const depthScale = persp * cam.zoom;
+        n.cx = rx;
+        n.cy = ry;
+        n.cz = cz;
+        n.sx = projCenter.cx + (rx + cam.x) * depthScale;
+        n.sy = projCenter.cy + (ry + cam.y) * depthScale;
+        n.depthScale = depthScale;
+        if (cz < minCz) minCz = cz;
+        if (cz > maxCz) maxCz = cz;
       }
 
-      // 2. Render Background & 3D Parallax Space Dust (Fullscreen Dark Space Environment)
-      ctx.clearRect(0, 0, width, height);
+      // 2. Render Background & Lightweight 3D Parallax Space Dust
+      if (isFull && spaceBgCache) {
+        const bgShiftX = Math.max(-34, Math.min(34, cam.x * 0.08 - cam.yaw * 36));
+        const bgShiftY = Math.max(-34, Math.min(34, cam.y * 0.08 - cam.pitch * 32));
+        ctx.drawImage(spaceBgCache, -36 + bgShiftX, -36 + bgShiftY, width + 72, height + 72);
 
-      if (isFull) {
-        const bgGrad = ctx.createRadialGradient(
-          width * 0.44 + cam.x * 0.15 - cam.yaw * 70,
-          height * 0.46 + cam.y * 0.15 - cam.pitch * 60,
-          20,
-          width * 0.5,
-          height * 0.5,
-          Math.max(width, height) * 0.82
-        );
-        bgGrad.addColorStop(0, '#0A131C');
-        bgGrad.addColorStop(0.45, '#05080F');
-        bgGrad.addColorStop(1, '#020307');
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, width, height);
-
-        const emeraldNebula = ctx.createRadialGradient(
-          width * 0.28 + cam.x * 0.12 - cam.yaw * 55,
-          height * 0.34 + cam.y * 0.12 - cam.pitch * 45,
-          0,
-          width * 0.28 + cam.x * 0.12 - cam.yaw * 55,
-          height * 0.34 + cam.y * 0.12 - cam.pitch * 45,
-          width * 0.38
-        );
-        emeraldNebula.addColorStop(0, 'rgba(52, 245, 181, 0.055)');
-        emeraldNebula.addColorStop(1, 'rgba(52, 245, 181, 0)');
-        ctx.fillStyle = emeraldNebula;
-        ctx.fillRect(0, 0, width, height);
-
-        const amberNebula = ctx.createRadialGradient(
-          width * 0.72 + cam.x * 0.1 + cam.yaw * 45,
-          height * 0.68 + cam.y * 0.1 + cam.pitch * 40,
-          0,
-          width * 0.72 + cam.x * 0.1 + cam.yaw * 45,
-          height * 0.68 + cam.y * 0.1 + cam.pitch * 40,
-          width * 0.34
-        );
-        amberNebula.addColorStop(0, 'rgba(244, 124, 60, 0.045)');
-        amberNebula.addColorStop(1, 'rgba(244, 124, 60, 0)');
-        ctx.fillStyle = amberNebula;
-        ctx.fillRect(0, 0, width, height);
-
-        // Multi-layer Space Dust & Starfield with 3D orbit parallax + radial depth zoom
         const dust = dustRef.current;
+        const dustZoomBoost = 0.85 + Math.min(0.45, Math.max(0, cam.zoom - 0.36) * 0.28);
+        const focusDustMul = (focusId ? 0.78 : 1) * dustReveal;
+
         for (let i = 0; i < dust.length; i++) {
           const p = dust[i];
           if (!reducedMotion) {
@@ -1551,116 +1899,89 @@ export function NeuralKnowledgeGraph({
           const depthZoom = 1 + (cam.zoom - 1) * p.depth * 0.55;
           const sx = width * 0.5 + (baseX - width * 0.5) * depthZoom;
           const sy = height * 0.5 + (baseY - height * 0.5) * depthZoom;
+
+          if (sx < -6 || sx > width + 6 || sy < -6 || sy > height + 6) continue;
+
           const twinkle = reducedMotion
             ? 1
             : 0.65 + 0.35 * Math.sin(step * p.twinkleSpeed + p.twinklePhase);
-          const alpha = p.alpha * twinkle * (focusId ? 0.78 : 1) * dustReveal;
+          const alpha = p.alpha * twinkle * focusDustMul;
+          if (alpha <= 0.008) continue;
 
-          if (alpha <= 0.004 || sx < -8 || sx > width + 8 || sy < -8 || sy > height + 8) continue;
-
-          ctx.beginPath();
-          ctx.arc(sx, sy, p.size * (0.85 + Math.min(0.45, Math.max(0, cam.zoom - 0.36) * 0.28)), 0, Math.PI * 2);
+          const sz = p.size * dustZoomBoost * 1.65;
+          ctx.globalAlpha = alpha;
           ctx.fillStyle =
-            p.tint === 'emerald'
-              ? `rgba(110, 247, 200, ${alpha})`
-              : p.tint === 'amber'
-              ? `rgba(248, 169, 120, ${alpha})`
-              : `rgba(232, 236, 245, ${alpha})`;
-          ctx.fill();
+            p.tint === 'emerald' ? '#6EF7C8' : p.tint === 'amber' ? '#F8A978' : '#E8ECF5';
+          ctx.fillRect(sx - sz * 0.5, sy - sz * 0.5, sz, sz);
         }
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.clearRect(0, 0, width, height);
       }
 
-      // 3. Depth-Sorted 3D World Rendering with Chronological Depth-of-Field (DoF) Blur
-      ctx.save();
-
+      // 3. Chronological Depth-of-Field (DoF) Blur Computation (Zero ctx.filter!)
       const activeContextId = focusId ?? hoverId;
       const connectedToActive = activeContextId ? adj.get(activeContextId) : null;
-      const easeRate = reducedMotion ? 0.45 : 0.078; // Smooth ~300ms ease-in-out visual blend
-      const supportsFilter = typeof ctx.filter === 'string';
-
-      // Measure dynamic camera depth bounds & per-node screen-space overlap behind closer/newer segments
-      let minCz = Infinity;
-      let maxCz = -Infinity;
-      for (let i = 0; i < nodes.length; i++) {
-        const cz = nodes[i].cz;
-        if (cz < minCz) minCz = cz;
-        if (cz > maxCz) maxCz = cz;
-      }
+      const easeRate = reducedMotion ? 0.45 : 0.082;
       const czSpan = Math.max(1, maxCz - minCz);
-      const overlapRadius = isFull ? 168 : 132;
+      const overlapRadius = isFull ? 164 : 128;
       const overlapRadiusSq = overlapRadius * overlapRadius;
+      const recomputeOverlap = step === 1 || (step & 1) === 0;
 
-      for (let i = 0; i < nodes.length; i++) {
+      for (let i = 0; i < nodeCount; i++) {
         const a = nodes[i];
-        let maxOverlap = 0;
-        if (visible.has(a.id)) {
-          for (let j = 0; j < nodes.length; j++) {
-            if (i === j) continue;
-            const b = nodes[j];
-            if (!visible.has(b.id)) continue;
-            // b sits in front of a in 3D camera space (smaller cz)
-            if (b.cz >= a.cz - 14) continue;
-            const dx = a.sx - b.sx;
-            const dy = a.sy - b.sy;
-            const dSq = dx * dx + dy * dy;
-            if (dSq < overlapRadiusSq) {
-              const prox = 1 - Math.sqrt(dSq) / overlapRadius;
-              if (prox > maxOverlap) maxOverlap = prox;
+        if (recomputeOverlap) {
+          let maxOverlap = 0;
+          if (visible.has(a.id)) {
+            for (let j = 0; j < nodeCount; j++) {
+              if (i === j) continue;
+              const b = nodes[j];
+              if (b.cz >= a.cz - 14 || !visible.has(b.id)) continue;
+              const dx = a.sx - b.sx;
+              if (dx > overlapRadius || dx < -overlapRadius) continue;
+              const dy = a.sy - b.sy;
+              if (dy > overlapRadius || dy < -overlapRadius) continue;
+              const dSq = dx * dx + dy * dy;
+              if (dSq < overlapRadiusSq) {
+                const prox = 1 - Math.sqrt(dSq) / overlapRadius;
+                if (prox > maxOverlap) maxOverlap = prox;
+              }
             }
           }
+          a.overlapFactor += (maxOverlap - a.overlapFactor) * (easeRate * 1.8);
         }
-        a.overlapFactor += (maxOverlap - a.overlapFactor) * easeRate;
 
         const isFocusedStar = focusId === a.id;
         const isBoundNeighbor = activeContextId !== null && Boolean(connectedToActive?.has(a.id));
         const isHoveredStar = !focusId && hoverId === a.id;
         const isPartOfActiveCluster = isFocusedStar || isHoveredStar || isBoundNeighbor;
 
-        // Chronological + 3D perspective depth ratio (0 = frontmost recent .. 1 = oldest farthest back)
         const recencyDepth = 1 - a.recency;
         const cameraDepth = (a.cz - minCz) / czSpan;
-        const combinedDepth = recencyDepth * 0.68 + cameraDepth * 0.32;
+        const combinedDepth = recencyDepth * 0.7 + cameraDepth * 0.3;
 
         let targetBlur = 0;
         if (isPartOfActiveCluster) {
-          // Smooth optical rack-focus: hovered/focused star & its constellation snap into crystal-sharp focus
           targetBlur = 0;
         } else {
-          // Frontmost recent entries stay razor sharp; older/deeper segments soften smoothly into bokeh
           const depthRamp = Math.max(0, (combinedDepth - 0.14) / 0.86);
-          const baseDofBlur = Math.pow(depthRamp, 1.18) * (isFull ? 4.4 : 3.5);
-          // Boost bokeh depth blur when an older segment visually stacks behind a closer/newer segment
-          const overlapBoost = a.overlapFactor * (isFull ? 2.2 : 1.8);
-          const focusDefocusBoost = activeContextId !== null ? (isFull ? 2.1 : 1.5) : 0;
-          targetBlur = Math.min(6, baseDofBlur + overlapBoost + focusDefocusBoost);
+          const baseDofBlur = Math.pow(depthRamp, 1.15) * (isFull ? 4.3 : 3.6);
+          const overlapBoost = a.overlapFactor * (isFull ? 2.1 : 1.75);
+          const focusDefocusBoost = activeContextId !== null ? (isFull ? 2.0 : 1.45) : 0;
+          targetBlur = Math.min(5.5, baseDofBlur + overlapBoost + focusDefocusBoost);
         }
 
         a.visualBlur += (targetBlur - a.visualBlur) * easeRate;
       }
 
-      // 4. Draw 3D Projected Edges in Depth-Blur Tiers (deep blurred back edges -> soft mid -> crisp front edges)
-      const edgeBuckets: Array<Array<{
-        edge: UnifiedEdge;
-        s: SimNode;
-        t: SimNode;
-        ev: { alpha: number; highlight: number };
-        isBoundToFocus: boolean;
-        isHighlighted: boolean;
-        avgDepthScale: number;
-        effectiveEdgeAlpha: number;
-      }>> = [[], [], []];
+      // 4. Draw 3D Projected Edges with Filter-Free Optical Soft Ribbons (Zero ctx.filter!)
+      const edgeBaseColor = dark ? '#F4F1EA' : '#141413';
+      const edgeHighlightColor = dark ? '#34F5B5' : '#008A60';
 
-      for (const edge of edges) {
-        const s = byId.get(edge.source);
-        const t = byId.get(edge.target);
-        if (!s || !t) continue;
-
-        const edgeKey = `${edge.source}->${edge.target}`;
-        let ev = edgeVisualRef.current.get(edgeKey);
-        if (!ev) {
-          ev = { alpha: 0.2, highlight: 0 };
-          edgeVisualRef.current.set(edgeKey, ev);
-        }
+      for (let i = 0; i < resolvedEdges.length; i++) {
+        const edge = resolvedEdges[i];
+        const s = edge.s;
+        const t = edge.t;
 
         const bothVisible = visible.has(s.id) && visible.has(t.id);
         const isBoundToFocus =
@@ -1686,94 +2007,88 @@ export function NeuralKnowledgeGraph({
           ? 0.17
           : 0.15;
 
-        ev.highlight += (targetHighlight - ev.highlight) * easeRate;
-        ev.alpha += (targetAlpha - ev.alpha) * easeRate;
+        edge.highlight += (targetHighlight - edge.highlight) * easeRate;
+        edge.alpha += (targetAlpha - edge.alpha) * easeRate;
 
         const avgDepthScale = (s.depthScale + t.depthScale) * 0.5;
         const avgRecency = (s.recency + t.recency) * 0.5;
-        const depthFade = Math.max(0.45, Math.min(1.05, 0.56 + avgRecency * 0.46));
-        const effectiveEdgeAlpha = ev.alpha * introAlpha * (isHighlighted ? 1 : depthFade);
-        if (effectiveEdgeAlpha <= 0.004) continue;
+        const depthFade = Math.max(0.42, Math.min(1.05, 0.54 + avgRecency * 0.48));
+        const effectiveEdgeAlpha = edge.alpha * introAlpha * (isHighlighted ? 1 : depthFade);
+        if (effectiveEdgeAlpha <= 0.005) continue;
 
         const avgBlur = isHighlighted ? 0 : (s.visualBlur + t.visualBlur) * 0.5;
-        const bucketIdx = avgBlur >= 2.2 ? 0 : avgBlur >= 0.9 ? 1 : 2;
-        edgeBuckets[bucketIdx].push({
-          edge,
-          s,
-          t,
-          ev,
-          isBoundToFocus,
-          isHighlighted,
-          avgDepthScale,
-          effectiveEdgeAlpha,
-        });
-      }
+        const baseW = Math.max(
+          0.65,
+          (0.95 + edge.highlight * 0.9) * Math.min(1.35, Math.max(0.65, avgDepthScale))
+        );
 
-      const bucketBlurPx = [2.6, 1.2, 0];
-      for (let bIdx = 0; bIdx < edgeBuckets.length; bIdx++) {
-        const list = edgeBuckets[bIdx];
-        if (list.length === 0) continue;
-        if (supportsFilter) {
-          ctx.filter = bucketBlurPx[bIdx] > 0 ? `blur(${bucketBlurPx[bIdx]}px)` : 'none';
-        }
-
-        for (const item of list) {
-          const { edge, s, t, ev, isBoundToFocus, avgDepthScale, effectiveEdgeAlpha } = item;
-
-          // Constellation outer luminous halo when focused in fullscreen
-          if (isFull && ev.highlight > 0.08 && focusId !== null) {
-            ctx.beginPath();
-            ctx.moveTo(s.sx, s.sy);
-            ctx.lineTo(t.sx, t.sy);
-            ctx.lineWidth = Math.max(1.2, 3.2 * ev.highlight * Math.sqrt(Math.min(1.6, avgDepthScale)));
-            ctx.strokeStyle = `rgba(52, 245, 181, ${0.18 * ev.highlight * introAlpha})`;
-            ctx.stroke();
-          }
-
-          // Primary 3D tether line
+        // Focused luminous halo in fullscreen
+        if (isFull && edge.highlight > 0.08 && focusId !== null) {
+          ctx.globalAlpha = 0.18 * edge.highlight * introAlpha;
+          ctx.strokeStyle = '#34F5B5';
+          ctx.lineWidth = Math.max(1.2, 3.2 * edge.highlight * Math.sqrt(Math.min(1.6, avgDepthScale)));
           ctx.beginPath();
           ctx.moveTo(s.sx, s.sy);
           ctx.lineTo(t.sx, t.sy);
-          ctx.lineWidth = Math.max(0.65, (0.95 + ev.highlight * 0.9) * Math.min(1.35, Math.max(0.65, avgDepthScale)));
-          if (ev.highlight > 0.05) {
-            const r = dark ? Math.round(244 + (52 - 244) * ev.highlight) : Math.round(20 + (0 - 20) * ev.highlight);
-            const g = dark ? Math.round(241 + (245 - 241) * ev.highlight) : Math.round(20 + (138 - 20) * ev.highlight);
-            const b = dark ? Math.round(234 + (181 - 234) * ev.highlight) : Math.round(19 + (96 - 19) * ev.highlight);
-            ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${effectiveEdgeAlpha})`;
-          } else {
-            ctx.strokeStyle = dark
-              ? `rgba(244, 241, 234, ${effectiveEdgeAlpha})`
-              : `rgba(20, 20, 19, ${effectiveEdgeAlpha})`;
-          }
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = edge.highlight > 0.25 ? edgeHighlightColor : edgeBaseColor;
+
+        if (avgBlur >= 0.75) {
+          // Optical defocused soft edge: wide low-opacity bokeh ribbon + soft inner core (zero Gaussian filter cost)
+          ctx.globalAlpha = effectiveEdgeAlpha * 0.24;
+          ctx.lineWidth = baseW + avgBlur * 2.1;
+          ctx.beginPath();
+          ctx.moveTo(s.sx, s.sy);
+          ctx.lineTo(t.sx, t.sy);
           ctx.stroke();
 
-          // Travelling starlight pulse along bound 3D constellation lines in fullscreen
-          if (isFull && isBoundToFocus && !reducedMotion && ev.highlight > 0.35 && introAlpha > 0.2) {
-            const from = edge.source === focusId ? s : t;
-            const to = edge.source === focusId ? t : s;
-            const phase = ((step * 0.011 + (s.driftPhaseX + t.driftPhaseY) * 0.17) % 1 + 1) % 1;
-            const pulseX = from.sx + (to.sx - from.sx) * phase;
-            const pulseY = from.sy + (to.sy - from.sy) * phase;
-            const pulseScale = from.depthScale + (to.depthScale - from.depthScale) * phase;
-            const pulseAlpha = Math.sin(phase * Math.PI) * 0.9 * ev.highlight * introAlpha;
+          ctx.globalAlpha = effectiveEdgeAlpha * 0.46;
+          ctx.lineWidth = baseW + avgBlur * 0.75;
+          ctx.beginPath();
+          ctx.moveTo(s.sx, s.sy);
+          ctx.lineTo(t.sx, t.sy);
+          ctx.stroke();
+        } else {
+          ctx.globalAlpha = effectiveEdgeAlpha;
+          ctx.lineWidth = baseW;
+          ctx.beginPath();
+          ctx.moveTo(s.sx, s.sy);
+          ctx.lineTo(t.sx, t.sy);
+          ctx.stroke();
+        }
 
-            ctx.beginPath();
-            ctx.arc(pulseX, pulseY, Math.max(1.6, 2.3 * Math.min(1.5, pulseScale)), 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(186, 255, 231, ${pulseAlpha})`;
-            ctx.fill();
-          }
+        // Travelling starlight pulse along bound 3D constellation lines in fullscreen
+        if (isFull && isBoundToFocus && !reducedMotion && edge.highlight > 0.35 && introAlpha > 0.2) {
+          const from = edge.source === focusId ? s : t;
+          const to = edge.source === focusId ? t : s;
+          const phase = ((step * 0.011 + (s.driftPhaseX + t.driftPhaseY) * 0.17) % 1 + 1) % 1;
+          const pulseX = from.sx + (to.sx - from.sx) * phase;
+          const pulseY = from.sy + (to.sy - from.sy) * phase;
+          const pulseScale = from.depthScale + (to.depthScale - from.depthScale) * phase;
+          const pulseAlpha = Math.sin(phase * Math.PI) * 0.9 * edge.highlight * introAlpha;
+
+          ctx.globalAlpha = pulseAlpha;
+          ctx.fillStyle = '#BAFFE7';
+          ctx.beginPath();
+          ctx.arc(pulseX, pulseY, Math.max(1.6, 2.3 * Math.min(1.5, pulseScale)), 0, Math.PI * 2);
+          ctx.fill();
         }
       }
 
-      if (supportsFilter) {
-        ctx.filter = 'none';
-      }
+      // 5. Draw 3D Depth-Sorted Nodes & Mipmap Labels (Oldest/Farthest bokeh back -> Newest/Closest crisp front)
+      sortedNodes.sort(compareCzDesc);
+      ctx.imageSmoothingEnabled = true;
 
-      // 5. Draw 3D Depth-Sorted Nodes & Labels (Oldest/Farthest cz blurred first -> Most Recent/Closest cz sharp on top)
-      const sortedNodes = [...nodes].sort((a, b) => b.cz - a.cz);
-      let appliedFilterStr = 'none';
+      const tileSize = bokehAtlas.tileSize;
+      const coreR = bokehAtlas.coreRadius;
+      const lCols = labelAtlas.cols;
+      const lSlotW = labelAtlas.slotW;
+      const lSlotH = labelAtlas.slotH;
 
-      for (const n of sortedNodes) {
+      for (let i = 0; i < sortedNodes.length; i++) {
+        const n = sortedNodes[i];
         const isVisible = visible.has(n.id);
         const isFocusedStar = focusId === n.id;
         const isBoundNeighbor = activeContextId !== null && Boolean(connectedToActive?.has(n.id));
@@ -1799,191 +2114,309 @@ export function NeuralKnowledgeGraph({
         n.hoverWeight += (targetHover - n.hoverWeight) * easeRate;
         n.focusWeight += (targetFocus - n.focusWeight) * easeRate;
 
-        const isBridge =
-          (n.group === 'kotoba' || n.group === 'bunpou') && (n.meta?.connectionCount ?? 0) >= 2;
-
-        const fill =
-          n.group === 'hub' || n.group === 'core'
-            ? dark
-              ? '#F4F1EA'
-              : '#141413'
-            : n.group === 'nikki' || n.group === 'note'
-            ? dark
-              ? '#34F5B5'
-              : '#008A60'
-            : n.group === 'kotoba' || n.group === 'topic'
-            ? dark
-              ? '#F47C3C'
-              : '#C9561E'
-            : n.group === 'bunpou'
-            ? dark
-              ? '#38BDF8'
-              : '#0284C7'
-            : dark
-            ? '#7C8594'
-            : '#6E6B64';
-
-        // Chronological + 3D atmospheric depth attenuation:
-        // Older rear segments recede softly (especially when stacked behind newer nodes), recent foreground stays vivid & crisp
-        const recencyAlphaCue = 0.54 + n.recency * 0.46;
+        const recencyAlphaCue = 0.56 + n.recency * 0.44;
         const overlapDim = 1 - n.overlapFactor * 0.22;
         const depthAlphaCue = isPartOfActiveCluster
           ? 1
-          : Math.max(0.42, Math.min(1, recencyAlphaCue * overlapDim));
+          : Math.max(0.44, Math.min(1, recencyAlphaCue * overlapDim));
         const effectiveNodeAlpha = n.visualAlpha * introAlpha * depthAlphaCue;
-        if (effectiveNodeAlpha <= 0.004) continue;
-
-        // Apply quantized optical Depth-of-Field blur (grouped into 0.5px buckets for crisp 60fps)
-        const qBlur = n.visualBlur < 0.35 ? 0 : Math.min(6, Math.round(n.visualBlur * 2) * 0.5);
-        const nextFilterStr = qBlur > 0 ? `blur(${qBlur}px)` : 'none';
-        if (supportsFilter && nextFilterStr !== appliedFilterStr) {
-          ctx.filter = nextFilterStr;
-          appliedFilterStr = nextFilterStr;
-        }
-
-        ctx.globalAlpha = effectiveNodeAlpha;
+        if (effectiveNodeAlpha <= 0.006) continue;
 
         const visualScale = Math.max(0.58, Math.min(1.65, n.depthScale));
         const scaledRadius = n.radius * visualScale;
-
-        // Soft starlight corona (expands subtly into soft bokeh disc for blurred background stars)
+        const drawRadius = scaledRadius * (1 + n.hoverWeight * 0.14 + n.focusWeight * 0.18);
         const glowBoost = Math.max(n.hoverWeight, n.focusWeight);
-        const bokehExpansion = qBlur > 0 ? 1 + qBlur * 0.12 : 1;
-        if (isFull || glowBoost > 0.05 || qBlur >= 1.5) {
-          const glowRadius = scaledRadius * (2.2 + glowBoost * 1.4) * bokehExpansion;
-          const glow = ctx.createRadialGradient(
-            n.sx,
-            n.sy,
-            scaledRadius * 0.2,
-            n.sx,
-            n.sy,
-            glowRadius
+        const spriteSrcX = n.paletteIdx * tileSize;
+
+        // Ambient starlight corona via pre-baked Halo Atlas (zero createRadialGradient!)
+        if (isFull || glowBoost > 0.05 || n.visualBlur >= 1.4) {
+          const haloSize =
+            scaledRadius * (4.6 + glowBoost * 2.4) * (1 + Math.min(0.55, n.visualBlur * 0.11));
+          const haloAlpha =
+            effectiveNodeAlpha * ((isFull ? 0.42 : 0.22) + glowBoost * 0.42);
+          ctx.globalAlpha = Math.min(1, haloAlpha);
+          ctx.drawImage(
+            bokehAtlas.haloCanvas,
+            spriteSrcX,
+            0,
+            tileSize,
+            tileSize,
+            n.sx - haloSize * 0.5,
+            n.sy - haloSize * 0.5,
+            haloSize,
+            haloSize
           );
-          const glowColor =
-            n.group === 'nikki' || n.group === 'note'
-              ? '52, 245, 181'
-              : n.group === 'kotoba' || n.group === 'topic'
-              ? '244, 124, 60'
-              : n.group === 'bunpou'
-              ? '56, 189, 248'
-              : '244, 241, 234';
-          glow.addColorStop(0, `rgba(${glowColor}, ${(isFull ? 0.22 : 0.1) + glowBoost * 0.24})`);
-          glow.addColorStop(1, `rgba(${glowColor}, 0)`);
-          ctx.beginPath();
-          ctx.arc(n.sx, n.sy, glowRadius, 0, Math.PI * 2);
-          ctx.fillStyle = glow;
-          ctx.fill();
         }
 
-        // Focused constellation celestial double-ring
+        // Focused constellation celestial double-ring (always crisp when focused)
         if (n.focusWeight > 0.05 && isFull) {
           const breath = reducedMotion ? 0 : Math.sin(step * 0.04) * 1.6 * visualScale;
+          ctx.globalAlpha = effectiveNodeAlpha * 0.42 * n.focusWeight;
+          ctx.strokeStyle = '#34F5B5';
+          ctx.lineWidth = Math.max(0.9, 1.2 * Math.sqrt(visualScale));
           ctx.beginPath();
           ctx.arc(n.sx, n.sy, scaledRadius + 9 * visualScale + breath, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(52, 245, 181, ${0.42 * n.focusWeight})`;
-          ctx.lineWidth = Math.max(0.9, 1.2 * Math.sqrt(visualScale));
           ctx.stroke();
 
-          ctx.beginPath();
-          ctx.setLineDash([3, 4]);
-          ctx.arc(n.sx, n.sy, scaledRadius + 16 * visualScale, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(244, 241, 234, ${0.28 * n.focusWeight})`;
+          ctx.globalAlpha = effectiveNodeAlpha * 0.28 * n.focusWeight;
+          ctx.strokeStyle = '#F4F1EA';
           ctx.lineWidth = Math.max(0.75, 0.9 * Math.sqrt(visualScale));
+          ctx.setLineDash([3, 4]);
+          ctx.beginPath();
+          ctx.arc(n.sx, n.sy, scaledRadius + 16 * visualScale, 0, Math.PI * 2);
           ctx.stroke();
           ctx.setLineDash([]);
         }
 
-        // Subtle structural ring for Bridges, Nikki, or hovered/active nodes
+        // Subtle structural ring for Bridges, Nikki, or hovered/active nodes (softens optically with visualBlur)
         if (
-          isBridge ||
+          n.isBridge ||
           n.id === activeNodeIdRef.current ||
           n.group === 'nikki' ||
           n.group === 'note' ||
           n.hoverWeight > 0.08
         ) {
-          const ringExtra = (isBridge ? 5.0 : 3.6 + n.hoverWeight * 2.0) * visualScale;
+          const ringExtra = (n.isBridge ? 5.0 : 3.6 + n.hoverWeight * 2.0) * visualScale;
+          const ringBlurSoften = Math.max(0.28, 1 - n.visualBlur * 0.14);
+          const ringBaseAlpha = n.isBridge
+            ? dark
+              ? 0.78
+              : 0.72
+            : n.group === 'nikki' || n.group === 'note'
+            ? 0.32 + n.hoverWeight * 0.35
+            : 0.36 + n.hoverWeight * 0.35;
+          ctx.globalAlpha = effectiveNodeAlpha * ringBaseAlpha * ringBlurSoften;
+          ctx.strokeStyle =
+            n.isBridge || n.group === 'nikki' || n.group === 'note'
+              ? dark
+                ? '#34F5B5'
+                : '#008A60'
+              : dark
+              ? '#F47C3C'
+              : '#C9561E';
+          ctx.lineWidth =
+            Math.max(0.85, (n.isBridge ? 1.5 : 1.1) * Math.sqrt(visualScale)) +
+            n.visualBlur * 0.85;
           ctx.beginPath();
           ctx.arc(n.sx, n.sy, scaledRadius + ringExtra, 0, Math.PI * 2);
-          ctx.strokeStyle = isBridge
-            ? dark
-              ? 'rgba(52,245,181,0.78)'
-              : 'rgba(0,138,96,0.72)'
-            : n.group === 'nikki' || n.group === 'note'
-            ? dark
-              ? `rgba(52,245,181,${0.32 + n.hoverWeight * 0.35})`
-              : `rgba(0,138,96,${0.3 + n.hoverWeight * 0.35})`
-            : dark
-            ? `rgba(244,124,60,${0.36 + n.hoverWeight * 0.35})`
-            : `rgba(201,86,30,${0.34 + n.hoverWeight * 0.35})`;
-          ctx.lineWidth = Math.max(0.85, (isBridge ? 1.5 : 1.1) * Math.sqrt(visualScale));
           ctx.stroke();
         }
 
-        // Core 3D star body (depth-scaled + smooth expansion on hover/focus)
-        const drawRadius = scaledRadius * (1 + n.hoverWeight * 0.14 + n.focusWeight * 0.18);
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, drawRadius, 0, Math.PI * 2);
-        ctx.fillStyle = fill;
-        ctx.fill();
+        // Core 3D node via pre-baked 4-tier Bokeh Sprite Atlas (continuous alpha crossfade = silky rack focus!)
+        const blurLevel = Math.min(3, n.visualBlur / 1.45);
+        const tier0 = Math.floor(blurLevel);
+        const tier1 = Math.min(3, tier0 + 1);
+        const frac = blurLevel - tier0;
+        const spriteDrawSize = (drawRadius / coreR) * tileSize;
+        const halfSprite = spriteDrawSize * 0.5;
 
-        // Crisp center pinpoint starlight in fullscreen
-        if (isFull) {
-          ctx.beginPath();
-          ctx.arc(n.sx, n.sy, Math.max(1.5, drawRadius * 0.32), 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-          ctx.fill();
+        if (frac < 0.04 || tier0 === tier1) {
+          ctx.globalAlpha = effectiveNodeAlpha;
+          ctx.drawImage(
+            bokehAtlas.bokehCanvas,
+            spriteSrcX,
+            tier0 * tileSize,
+            tileSize,
+            tileSize,
+            n.sx - halfSprite,
+            n.sy - halfSprite,
+            spriteDrawSize,
+            spriteDrawSize
+          );
+        } else {
+          ctx.globalAlpha = effectiveNodeAlpha * (1 - frac);
+          ctx.drawImage(
+            bokehAtlas.bokehCanvas,
+            spriteSrcX,
+            tier0 * tileSize,
+            tileSize,
+            tileSize,
+            n.sx - halfSprite,
+            n.sy - halfSprite,
+            spriteDrawSize,
+            spriteDrawSize
+          );
+          ctx.globalAlpha = effectiveNodeAlpha * frac;
+          ctx.drawImage(
+            bokehAtlas.bokehCanvas,
+            spriteSrcX,
+            tier1 * tileSize,
+            tileSize,
+            tileSize,
+            n.sx - halfSprite,
+            n.sy - halfSprite,
+            spriteDrawSize,
+            spriteDrawSize
+          );
         }
 
-        // Label inherits the same optical DoF blur & softens slightly faster in deep background
+        // Label via pre-baked Progressive Mipmap Atlas (Sharp <-> Soft <-> Deep continuous optical crossfade!)
         const labelAlpha =
           (focusId && !isPartOfActiveCluster ? n.visualAlpha * 0.35 : n.visualAlpha) *
           introAlpha *
           depthAlphaCue *
-          (qBlur >= 2.5 ? 0.78 : 1);
-        if (labelAlpha > 0.06) {
-          ctx.globalAlpha = labelAlpha;
-          const fontSize = Math.max(9.2, Math.min(13.2, 10.6 * Math.pow(visualScale, 0.35)));
-          ctx.font = `${
-            n.group === 'hub' ||
-            n.group === 'core' ||
-            n.group === 'nikki' ||
-            isBridge ||
-            isFocusedStar
-              ? '600'
-              : '500'
-          } ${fontSize.toFixed(1)}px "JetBrains Mono", "Noto Sans JP", sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'top';
-          ctx.fillStyle = dark ? '#EAE6DD' : '#141413';
-          ctx.fillText(n.label, n.sx, n.sy + drawRadius + 6);
+          (n.visualBlur >= 2.6 ? 0.82 : 1);
+
+        if (labelAlpha > 0.05) {
+          const lCol = n.slotIdx % lCols;
+          const lRow = Math.floor(n.slotIdx / lCols);
+          const fontScale = Math.max(0.84, Math.min(1.18, Math.pow(visualScale, 0.34)));
+          const destW = lSlotW * fontScale;
+          const destH = lSlotH * fontScale;
+          const destX = n.sx - destW * 0.5;
+          const destY = n.sy + drawRadius + 6 - destH * 0.3;
+
+          const bNorm = Math.min(1, n.visualBlur / 4.0);
+
+          if (bNorm <= 0.06) {
+            const sc = labelAtlas.sharpScale;
+            ctx.globalAlpha = labelAlpha;
+            ctx.drawImage(
+              labelAtlas.sharpCanvas,
+              lCol * lSlotW * sc,
+              lRow * lSlotH * sc,
+              lSlotW * sc,
+              lSlotH * sc,
+              destX,
+              destY,
+              destW,
+              destH
+            );
+          } else if (bNorm < 0.48) {
+            const mix = bNorm / 0.48;
+            const sc0 = labelAtlas.sharpScale;
+            const sc1 = labelAtlas.softScale;
+
+            ctx.globalAlpha = labelAlpha * (1 - mix);
+            ctx.drawImage(
+              labelAtlas.sharpCanvas,
+              lCol * lSlotW * sc0,
+              lRow * lSlotH * sc0,
+              lSlotW * sc0,
+              lSlotH * sc0,
+              destX,
+              destY,
+              destW,
+              destH
+            );
+
+            ctx.globalAlpha = labelAlpha * mix;
+            ctx.drawImage(
+              labelAtlas.softCanvas,
+              lCol * lSlotW * sc1,
+              lRow * lSlotH * sc1,
+              lSlotW * sc1,
+              lSlotH * sc1,
+              destX,
+              destY,
+              destW,
+              destH
+            );
+          } else {
+            const mix = (bNorm - 0.48) / 0.52;
+            const sc1 = labelAtlas.softScale;
+            const sc2 = labelAtlas.deepScale;
+
+            ctx.globalAlpha = labelAlpha * (1 - mix);
+            ctx.drawImage(
+              labelAtlas.softCanvas,
+              lCol * lSlotW * sc1,
+              lRow * lSlotH * sc1,
+              lSlotW * sc1,
+              lSlotH * sc1,
+              destX,
+              destY,
+              destW,
+              destH
+            );
+
+            ctx.globalAlpha = labelAlpha * mix;
+            ctx.drawImage(
+              labelAtlas.deepCanvas,
+              lCol * lSlotW * sc2,
+              lRow * lSlotH * sc2,
+              lSlotW * sc2,
+              lSlotH * sc2,
+              destX,
+              destY,
+              destW,
+              destH
+            );
+          }
         }
       }
 
-      if (supportsFilter) {
-        ctx.filter = 'none';
-      }
       ctx.globalAlpha = 1;
-      ctx.restore();
-
       rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
+    const startLoop = () => {
+      if (!disposed && rafId === 0 && isInView && isDocVisible) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    // Pause animation completely when off-screen (inline mode) or tab hidden (0% idle CPU/GPU)
+    let visibilityObserver: IntersectionObserver | null = null;
+    if (!fullscreenMode && typeof IntersectionObserver !== 'undefined') {
+      visibilityObserver = new IntersectionObserver(
+        (entries) => {
+          isInView = Boolean(entries[0]?.isIntersecting);
+          if (isInView) {
+            startLoop();
+          } else {
+            stopLoop();
+          }
+        },
+        { rootMargin: '120px 0px' }
+      );
+      visibilityObserver.observe(container);
+    }
+
+    const onVisibilityChange = () => {
+      isDocVisible = !document.hidden;
+      if (isDocVisible) {
+        startLoop();
+      } else {
+        stopLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    startLoop();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      disposed = true;
+      stopLoop();
       cancelAnimationFrame(resizeRaf);
       if (hoverTimerRef.current !== null) {
         window.clearTimeout(hoverTimerRef.current);
         hoverTimerRef.current = null;
       }
       observer.disconnect();
+      visibilityObserver?.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       canvas.removeEventListener('pointerdown', onPointerDown);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerUp);
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('wheel', onWheel);
+
+      // Explicitly release offscreen canvas VRAM/RAM immediately on unmount
+      disposeCanvas(bokehAtlas.bokehCanvas);
+      disposeCanvas(bokehAtlas.haloCanvas);
+      disposeCanvas(labelAtlas.sharpCanvas);
+      disposeCanvas(labelAtlas.softCanvas);
+      disposeCanvas(labelAtlas.deepCanvas);
+      disposeCanvas(spaceBgCache);
     };
   }, [embedMode, focusStarNode, fullscreenMode, graphSignature, resetSeed]);
 
@@ -2022,14 +2455,14 @@ export function NeuralKnowledgeGraph({
                 playKeyClick(soundEnabled);
                 onExitFullscreen();
               }}
-              className="pointer-events-auto press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-xl border border-white/12 bg-[#070B12]/80 px-3.5 py-2 font-mono text-xs font-semibold text-[#F4F1EA] backdrop-blur-xl transition-colors hover:border-[#34F5B5]/55 hover:text-[#34F5B5] whitespace-nowrap cursor-pointer"
+              className="pointer-events-auto press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-xl border border-white/12 bg-[#070B12]/90 px-3.5 py-2 font-mono text-xs font-semibold text-[#F4F1EA] backdrop-blur-sm transition-colors hover:border-[#34F5B5]/55 hover:text-[#34F5B5] whitespace-nowrap cursor-pointer"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
               <span>{c.backToNotes}</span>
             </button>
           )}
 
-          <div className="pointer-events-auto hidden items-center gap-2 rounded-xl border border-white/10 bg-[#070B12]/72 px-3.5 py-2 font-mono text-[11px] text-[#9A9891] backdrop-blur-xl sm:inline-flex">
+          <div className="pointer-events-auto hidden items-center gap-2 rounded-xl border border-white/10 bg-[#070B12]/88 px-3.5 py-2 font-mono text-[11px] text-[#9A9891] backdrop-blur-sm sm:inline-flex">
             <span className="font-semibold text-[#34F5B5]">
               {dataset === 'notion'
                 ? notionData.source === 'notion-live'
@@ -2057,7 +2490,7 @@ export function NeuralKnowledgeGraph({
                 playHoverTick(soundEnabled);
                 focusStarNode(null);
               }}
-              className="pointer-events-auto press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl border border-[#34F5B5]/35 bg-[#34F5B5]/12 px-3 py-2 font-mono text-[11px] font-semibold text-[#34F5B5] backdrop-blur-xl transition-colors hover:bg-[#34F5B5]/20 whitespace-nowrap cursor-pointer"
+              className="pointer-events-auto press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl border border-[#34F5B5]/35 bg-[#34F5B5]/14 px-3 py-2 font-mono text-[11px] font-semibold text-[#34F5B5] backdrop-blur-sm transition-colors hover:bg-[#34F5B5]/20 whitespace-nowrap cursor-pointer"
             >
               <Crosshair className="h-3.5 w-3.5" strokeWidth={1.75} />
               <span>{c.clearFocus}</span>
@@ -2069,7 +2502,7 @@ export function NeuralKnowledgeGraph({
         {/* Right-Side Vertical Control Dock (Dataset + Filters + Sync + Zoom + Reset) */}
         <aside
           aria-label="Graph filters and controls"
-          className={`fixed right-3 top-1/2 z-20 flex max-h-[calc(100dvh-5rem)] w-[138px] -translate-y-1/2 flex-col gap-2 overflow-y-auto overscroll-contain rounded-[20px] border border-white/10 bg-[#070B12]/78 p-2 backdrop-blur-xl sm:right-5 sm:w-[162px] ${
+          className={`fixed right-3 top-1/2 z-20 flex max-h-[calc(100dvh-5rem)] w-[138px] -translate-y-1/2 flex-col gap-2 overflow-y-auto overscroll-contain rounded-[20px] border border-white/10 bg-[#070B12]/90 p-2 backdrop-blur-sm sm:right-5 sm:w-[162px] ${
             hudHidden
               ? 'opacity-0 translate-x-3 pointer-events-none'
               : entranceStage === 'zooming'
@@ -2227,7 +2660,7 @@ export function NeuralKnowledgeGraph({
         {/* Bottom-Left Focused Star / Constellation Inspector */}
         {activeNode && (
           <div
-            className={`fixed bottom-4 left-4 z-20 max-w-[calc(100vw-11rem)] rounded-[20px] border border-white/10 bg-[#070B12]/80 p-4 backdrop-blur-xl sm:bottom-5 sm:left-6 sm:max-w-[440px] ${
+            className={`fixed bottom-4 left-4 z-20 max-w-[calc(100vw-11rem)] rounded-[20px] border border-white/10 bg-[#070B12]/90 p-4 backdrop-blur-sm sm:bottom-5 sm:left-6 sm:max-w-[440px] ${
               hudHidden
                 ? 'pointer-events-none opacity-0 translate-y-3'
                 : entranceStage === 'zooming'
