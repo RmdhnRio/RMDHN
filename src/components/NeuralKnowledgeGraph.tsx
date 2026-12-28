@@ -87,10 +87,15 @@ interface SimNode extends UnifiedNode {
   driftPhaseY: number;
   driftPhaseZ: number;
   driftSpeed: number;
+  // Chronological recency score (0 = oldest / rear blurred layer .. 1 = most recent / front crisp layer)
+  recency: number;
+  targetHz: number;
   // Continuous visual states (smoothly eased each frame — zero sudden snaps)
   visualAlpha: number;
   hoverWeight: number;
   focusWeight: number;
+  visualBlur: number;
+  overlapFactor: number;
 }
 
 interface DustParticle {
@@ -148,6 +153,7 @@ const COPY: Record<
     allTopics: string;
     filtersLabel: string;
     controlsLabel: string;
+    dofCue: string;
   }
 > = {
   en: {
@@ -185,6 +191,7 @@ const COPY: Record<
     allTopics: 'All Topics',
     filtersLabel: 'Filter',
     controlsLabel: 'Controls',
+    dofCue: 'Front: Recent · Back: Older (DoF)',
   },
   id: {
     notionTab: '~日記毎日 · Nikki ↔ Kotoba',
@@ -221,6 +228,7 @@ const COPY: Record<
     allTopics: 'Semua Topik',
     filtersLabel: 'Filter',
     controlsLabel: 'Kontrol',
+    dofCue: 'Depan: Terbaru · Belakang: Lama (Depth Blur)',
   },
   jp: {
     notionTab: '~日記毎日 · 日記 ↔ 語彙',
@@ -257,6 +265,7 @@ const COPY: Record<
     allTopics: 'すべて',
     filtersLabel: 'フィルタ',
     controlsLabel: '操作',
+    dofCue: '手前: 最新 · 奥: 過去 (深度ブラー)',
   },
 };
 
@@ -302,6 +311,99 @@ interface Camera3DState {
   targetZoom: number;
   targetYaw: number;
   targetPitch: number;
+}
+
+/**
+ * Computes chronological recency score [0 = oldest / farthest back .. 1 = most recent / frontmost]
+ * for Nikki entries (or Engineering Notes) and propagates recency to connected Kotoba/Bunpou/Skill clusters.
+ */
+function computeNodeRecencyMap(nodes: UnifiedNode[], edges: UnifiedEdge[]): Map<string, number> {
+  const recencyMap = new Map<string, number>();
+
+  const parseTimestamp = (n: UnifiedNode): number => {
+    const rawDate = n.meta?.date ?? (n.sublabel && /^\d{4}-\d{2}-\d{2}/.test(n.sublabel) ? n.sublabel : undefined);
+    const parsedDate = rawDate ? Date.parse(rawDate) : Number.NaN;
+    if (!Number.isNaN(parsedDate)) return parsedDate;
+    const parsedCreated = n.meta?.createdTime ? Date.parse(n.meta.createdTime) : Number.NaN;
+    return Number.isNaN(parsedCreated) ? 0 : parsedCreated;
+  };
+
+  const parseCreatedTie = (n: UnifiedNode): number => {
+    const parsed = n.meta?.createdTime ? Date.parse(n.meta.createdTime) : Number.NaN;
+    return Number.isNaN(parsed) ? 0 : parsed;
+  };
+
+  const hasNikki = nodes.some((n) => n.group === 'nikki');
+  const primaryGroup: UnifiedNode['group'] = hasNikki ? 'nikki' : 'note';
+
+  const primaryNodes = nodes
+    .map((node, originalIdx) => ({
+      node,
+      originalIdx,
+      dateTs: parseTimestamp(node),
+      createdTs: parseCreatedTie(node),
+    }))
+    .filter((entry) => entry.node.group === primaryGroup);
+
+  primaryNodes.sort((a, b) => {
+    if (a.dateTs !== b.dateTs) return a.dateTs - b.dateTs; // Oldest first -> Newest last
+    if (a.createdTs !== b.createdTs) return a.createdTs - b.createdTs;
+    return a.originalIdx - b.originalIdx;
+  });
+
+  if (primaryNodes.length === 1) {
+    recencyMap.set(primaryNodes[0].node.id, 1);
+  } else if (primaryNodes.length > 1) {
+    const denom = primaryNodes.length - 1;
+    primaryNodes.forEach((entry, rank) => {
+      recencyMap.set(entry.node.id, rank / denom);
+    });
+  }
+
+  // Build adjacency to propagate chronological layer to linked Kotoba, Bunpou, Topic & Skill segments
+  const adj = new Map<string, string[]>();
+  for (const e of edges) {
+    if (!adj.has(e.source)) adj.set(e.source, []);
+    if (!adj.has(e.target)) adj.set(e.target, []);
+    adj.get(e.source)!.push(e.target);
+    adj.get(e.target)!.push(e.source);
+  }
+
+  // Hub/Core sits near the upper-mid focal plane so the newest Nikki always claims the frontmost foreground
+  for (const n of nodes) {
+    if (n.group === 'hub' || n.group === 'core') {
+      recencyMap.set(n.id, 0.72);
+    }
+  }
+
+  // 2-pass propagation: connected vocabulary/skills inherit the most recent linked Nikki/Note layer
+  for (let pass = 0; pass < 2; pass++) {
+    for (const n of nodes) {
+      if (recencyMap.has(n.id)) continue;
+      const neighbors = adj.get(n.id) ?? [];
+      let best = -1;
+      for (const nbId of neighbors) {
+        if (nbId === 'hub-nikki-mainichi' || nbId === 'core-rmdhn') continue;
+        const val = recencyMap.get(nbId);
+        if (val !== undefined && val > best) {
+          best = val;
+        }
+      }
+      if (best >= 0) {
+        // Slightly behind its parent Nikki so the parent Nikki leads its segment
+        recencyMap.set(n.id, Math.max(0, best - 0.04));
+      }
+    }
+  }
+
+  // Fallback for any disconnected node
+  for (const n of nodes) {
+    if (!recencyMap.has(n.id)) {
+      recencyMap.set(n.id, 0.5);
+    }
+  }
+
+  return recencyMap;
 }
 
 function projectPoint3D(
@@ -829,13 +931,16 @@ export function NeuralKnowledgeGraph({
       cy: h * 0.5,
     });
 
-    // Initialize nodes in genuine 3D space (hx, hy, hz) and apply bounded magnetic pre-relaxation so ZERO nodes overlap
+    // Initialize nodes in genuine 3D space ordered chronologically along Z (oldest = back, most recent = front)
     const initNodes = (w: number, h: number) => {
       const usableW = fullscreenMode && w >= 768 ? w - 160 : w;
       const spreadX = Math.max(320, usableW * (fullscreenMode ? 1.08 : 0.94));
       const spreadY = Math.max(260, h * (fullscreenMode ? 0.96 : 0.9));
-      const depthSpan = fullscreenMode ? 360 : 210;
-      const goldenAngle = 2.39996323;
+      const depthSpan = fullscreenMode ? 390 : 250;
+      const recencyMap = computeNodeRecencyMap(
+        activeGraphRef.current.nodes,
+        activeGraphRef.current.edges
+      );
 
       const created: SimNode[] = activeGraphRef.current.nodes.map((node, idx) => {
         const isBridge =
@@ -867,19 +972,20 @@ export function NeuralKnowledgeGraph({
 
         const baseX = (node.x - 0.5) * spreadX;
         const baseY = (node.y - 0.5) * spreadY;
+        const recency = recencyMap.get(node.id) ?? 0.5;
 
-        // Distribute nodes organically across foreground & background 3D shells by semantic role
-        let baseZ = 0;
+        // Chronological 3D depth strata:
+        // recency = 0 (oldest Nikki & its cluster) -> deepest back (+Z, blurred)
+        // recency = 1 (most recent Nikki & its cluster) -> frontmost foreground (-Z, crisp)
+        const rearZ = depthSpan * 0.68;
+        const frontZ = -depthSpan * 0.56;
+        let baseZ = rearZ + (frontZ - rearZ) * recency;
+
         if (node.group === 'hub' || node.group === 'core') {
-          baseZ = 0;
-        } else if (node.group === 'nikki' || node.group === 'topic') {
-          baseZ = Math.sin(idx * goldenAngle + 0.5) * (depthSpan * 0.42);
-        } else if (isBridge) {
-          baseZ = Math.cos(idx * goldenAngle + 1.1) * (depthSpan * 0.34);
-        } else {
-          const shellSign = idx % 2 === 0 ? 1 : -1;
-          const shellAmp = 0.32 + ((idx * 37) % 100) / 100 * 0.4;
-          baseZ = shellSign * depthSpan * shellAmp;
+          baseZ = -depthSpan * 0.16;
+        } else if (node.group === 'kotoba' || node.group === 'bunpou' || node.group === 'skill') {
+          // Subtle micro-depth stagger behind parent Nikki so clusters read organically in 3D
+          baseZ += 10 + ((idx * 19) % 18);
         }
 
         return {
@@ -887,6 +993,8 @@ export function NeuralKnowledgeGraph({
           hx: baseX,
           hy: baseY,
           hz: baseZ,
+          targetHz: baseZ,
+          recency,
           px: baseX,
           py: baseY,
           pz: baseZ,
@@ -908,15 +1016,17 @@ export function NeuralKnowledgeGraph({
           visualAlpha: 1,
           hoverWeight: 0,
           focusWeight: 0,
+          visualBlur: 0,
+          overlapFactor: 0,
         };
       });
 
       // Deterministic 3D opposite-pole magnetic pre-relaxation:
-      // Gently spreads cramped nodes across 3D X/Y/Z so NO nodes or labels overlap, while freely letting distant nodes stay far apart.
+      // Separates cramped nodes cleanly in X/Y while gently anchoring Z to each node's chronological stratum
       const maxXBound = spreadX * (fullscreenMode ? 0.72 : 0.56);
       const maxYBound = spreadY * (fullscreenMode ? 0.66 : 0.54);
-      const maxZBound = depthSpan * 0.78;
-      const baseClearance = fullscreenMode ? 104 : 76;
+      const maxZBound = depthSpan * 0.82;
+      const baseClearance = fullscreenMode ? 102 : 74;
 
       for (let iter = 0; iter < 42; iter++) {
         for (let i = 0; i < created.length; i++) {
@@ -936,13 +1046,12 @@ export function NeuralKnowledgeGraph({
             const d3 = Math.hypot(dx, dy, dz * 0.92);
             const min3D = a.radius + b.radius + baseClearance;
 
-            // Also ensure front-view screen footprints (with text labels) don't stack directly on top of each other
-            const minScreenX = aLabelW + bLabelW + (fullscreenMode ? 18 : 10);
-            const minScreenY = fullscreenMode ? 44 : 34;
+            // Only push apart labels that live on nearly the same depth stratum; let distinct chronological strata overlap naturally for DoF!
+            const minScreenX = aLabelW + bLabelW + (fullscreenMode ? 14 : 8);
+            const minScreenY = fullscreenMode ? 40 : 30;
+            const sameDepthLayer = Math.abs(dz) < (fullscreenMode ? 62 : 44);
             const screenOverlap =
-              Math.abs(dx) < minScreenX &&
-              Math.abs(dy) < minScreenY &&
-              Math.abs(dz) < (fullscreenMode ? 130 : 88);
+              sameDepthLayer && Math.abs(dx) < minScreenX && Math.abs(dy) < minScreenY;
 
             if (d3 >= min3D && !screenOverlap) continue;
 
@@ -950,36 +1059,34 @@ export function NeuralKnowledgeGraph({
               const angle = (i * 13 + j * 7) * 0.73;
               dx = Math.cos(angle);
               dy = Math.sin(angle);
-              dz = ((i + j) % 2 === 0 ? 1 : -1) * 0.8;
+              dz = ((i + j) % 2 === 0 ? 1 : -1) * 0.5;
             }
 
             const invD = 1 / Math.max(1, Math.hypot(dx, dy, dz));
             const ux = dx * invD;
             const uy = dy * invD;
-            let uz = dz * invD;
-            if (Math.abs(uz) < 0.25) {
-              uz = ((i + j) % 2 === 0 ? 1 : -1) * 0.42;
-            }
+            const uz = dz * invD;
 
             const push3D = d3 < min3D ? Math.min(18, (min3D - d3) * 0.22) : 0;
-            const pushLabel = screenOverlap ? (fullscreenMode ? 8.5 : 6.5) : 0;
+            const pushLabel = screenOverlap ? (fullscreenMode ? 8 : 6) : 0;
             const totalPush = push3D + pushLabel;
             const wSum = aWeight + bWeight;
 
             a.hx -= ux * totalPush * (aWeight / wSum);
             a.hy -= uy * totalPush * (aWeight / wSum);
-            a.hz -= uz * totalPush * 0.9 * (aWeight / wSum);
+            a.hz -= uz * totalPush * 0.18 * (aWeight / wSum);
 
             b.hx += ux * totalPush * (bWeight / wSum);
             b.hy += uy * totalPush * (bWeight / wSum);
-            b.hz += uz * totalPush * 0.9 * (bWeight / wSum);
+            b.hz += uz * totalPush * 0.18 * (bWeight / wSum);
           }
         }
 
-        // Gentle outer envelope only to keep the 3D field frameable without compressing spaced-out nodes
         for (const n of created) {
           n.hx = Math.max(-maxXBound, Math.min(maxXBound, n.hx));
           n.hy = Math.max(-maxYBound, Math.min(maxYBound, n.hy));
+          // Gently preserve chronological depth plane (oldest in back, newest in front)
+          n.hz += (n.targetHz - n.hz) * 0.28;
           n.hz = Math.max(-maxZBound, Math.min(maxZBound, n.hz));
         }
       }
@@ -1463,14 +1570,86 @@ export function NeuralKnowledgeGraph({
         }
       }
 
-      // 3. Depth-Sorted 3D World Rendering (Painter's Algorithm: Back-to-Front)
+      // 3. Depth-Sorted 3D World Rendering with Chronological Depth-of-Field (DoF) Blur
       ctx.save();
 
       const activeContextId = focusId ?? hoverId;
       const connectedToActive = activeContextId ? adj.get(activeContextId) : null;
       const easeRate = reducedMotion ? 0.45 : 0.078; // Smooth ~300ms ease-in-out visual blend
+      const supportsFilter = typeof ctx.filter === 'string';
 
-      // 4. Draw 3D Projected Edges (Depth-attenuated, constellation sightlines when focused)
+      // Measure dynamic camera depth bounds & per-node screen-space overlap behind closer/newer segments
+      let minCz = Infinity;
+      let maxCz = -Infinity;
+      for (let i = 0; i < nodes.length; i++) {
+        const cz = nodes[i].cz;
+        if (cz < minCz) minCz = cz;
+        if (cz > maxCz) maxCz = cz;
+      }
+      const czSpan = Math.max(1, maxCz - minCz);
+      const overlapRadius = isFull ? 168 : 132;
+      const overlapRadiusSq = overlapRadius * overlapRadius;
+
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        let maxOverlap = 0;
+        if (visible.has(a.id)) {
+          for (let j = 0; j < nodes.length; j++) {
+            if (i === j) continue;
+            const b = nodes[j];
+            if (!visible.has(b.id)) continue;
+            // b sits in front of a in 3D camera space (smaller cz)
+            if (b.cz >= a.cz - 14) continue;
+            const dx = a.sx - b.sx;
+            const dy = a.sy - b.sy;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < overlapRadiusSq) {
+              const prox = 1 - Math.sqrt(dSq) / overlapRadius;
+              if (prox > maxOverlap) maxOverlap = prox;
+            }
+          }
+        }
+        a.overlapFactor += (maxOverlap - a.overlapFactor) * easeRate;
+
+        const isFocusedStar = focusId === a.id;
+        const isBoundNeighbor = activeContextId !== null && Boolean(connectedToActive?.has(a.id));
+        const isHoveredStar = !focusId && hoverId === a.id;
+        const isPartOfActiveCluster = isFocusedStar || isHoveredStar || isBoundNeighbor;
+
+        // Chronological + 3D perspective depth ratio (0 = frontmost recent .. 1 = oldest farthest back)
+        const recencyDepth = 1 - a.recency;
+        const cameraDepth = (a.cz - minCz) / czSpan;
+        const combinedDepth = recencyDepth * 0.68 + cameraDepth * 0.32;
+
+        let targetBlur = 0;
+        if (isPartOfActiveCluster) {
+          // Smooth optical rack-focus: hovered/focused star & its constellation snap into crystal-sharp focus
+          targetBlur = 0;
+        } else {
+          // Frontmost recent entries stay razor sharp; older/deeper segments soften smoothly into bokeh
+          const depthRamp = Math.max(0, (combinedDepth - 0.14) / 0.86);
+          const baseDofBlur = Math.pow(depthRamp, 1.18) * (isFull ? 4.4 : 3.5);
+          // Boost bokeh depth blur when an older segment visually stacks behind a closer/newer segment
+          const overlapBoost = a.overlapFactor * (isFull ? 2.2 : 1.8);
+          const focusDefocusBoost = activeContextId !== null ? (isFull ? 2.1 : 1.5) : 0;
+          targetBlur = Math.min(6, baseDofBlur + overlapBoost + focusDefocusBoost);
+        }
+
+        a.visualBlur += (targetBlur - a.visualBlur) * easeRate;
+      }
+
+      // 4. Draw 3D Projected Edges in Depth-Blur Tiers (deep blurred back edges -> soft mid -> crisp front edges)
+      const edgeBuckets: Array<Array<{
+        edge: UnifiedEdge;
+        s: SimNode;
+        t: SimNode;
+        ev: { alpha: number; highlight: number };
+        isBoundToFocus: boolean;
+        isHighlighted: boolean;
+        avgDepthScale: number;
+        effectiveEdgeAlpha: number;
+      }>> = [[], [], []];
+
       for (const edge of edges) {
         const s = byId.get(edge.source);
         const t = byId.get(edge.target);
@@ -1511,56 +1690,89 @@ export function NeuralKnowledgeGraph({
         ev.alpha += (targetAlpha - ev.alpha) * easeRate;
 
         const avgDepthScale = (s.depthScale + t.depthScale) * 0.5;
-        const depthFade = Math.max(0.55, Math.min(1.05, 0.72 + (avgDepthScale / Math.max(0.5, cam.zoom) - 0.7) * 0.65));
+        const avgRecency = (s.recency + t.recency) * 0.5;
+        const depthFade = Math.max(0.45, Math.min(1.05, 0.56 + avgRecency * 0.46));
         const effectiveEdgeAlpha = ev.alpha * introAlpha * (isHighlighted ? 1 : depthFade);
         if (effectiveEdgeAlpha <= 0.004) continue;
 
-        // Constellation outer luminous halo when focused in fullscreen
-        if (isFull && ev.highlight > 0.08 && focusId !== null) {
+        const avgBlur = isHighlighted ? 0 : (s.visualBlur + t.visualBlur) * 0.5;
+        const bucketIdx = avgBlur >= 2.2 ? 0 : avgBlur >= 0.9 ? 1 : 2;
+        edgeBuckets[bucketIdx].push({
+          edge,
+          s,
+          t,
+          ev,
+          isBoundToFocus,
+          isHighlighted,
+          avgDepthScale,
+          effectiveEdgeAlpha,
+        });
+      }
+
+      const bucketBlurPx = [2.6, 1.2, 0];
+      for (let bIdx = 0; bIdx < edgeBuckets.length; bIdx++) {
+        const list = edgeBuckets[bIdx];
+        if (list.length === 0) continue;
+        if (supportsFilter) {
+          ctx.filter = bucketBlurPx[bIdx] > 0 ? `blur(${bucketBlurPx[bIdx]}px)` : 'none';
+        }
+
+        for (const item of list) {
+          const { edge, s, t, ev, isBoundToFocus, avgDepthScale, effectiveEdgeAlpha } = item;
+
+          // Constellation outer luminous halo when focused in fullscreen
+          if (isFull && ev.highlight > 0.08 && focusId !== null) {
+            ctx.beginPath();
+            ctx.moveTo(s.sx, s.sy);
+            ctx.lineTo(t.sx, t.sy);
+            ctx.lineWidth = Math.max(1.2, 3.2 * ev.highlight * Math.sqrt(Math.min(1.6, avgDepthScale)));
+            ctx.strokeStyle = `rgba(52, 245, 181, ${0.18 * ev.highlight * introAlpha})`;
+            ctx.stroke();
+          }
+
+          // Primary 3D tether line
           ctx.beginPath();
           ctx.moveTo(s.sx, s.sy);
           ctx.lineTo(t.sx, t.sy);
-          ctx.lineWidth = Math.max(1.2, 3.2 * ev.highlight * Math.sqrt(Math.min(1.6, avgDepthScale)));
-          ctx.strokeStyle = `rgba(52, 245, 181, ${0.18 * ev.highlight * introAlpha})`;
+          ctx.lineWidth = Math.max(0.65, (0.95 + ev.highlight * 0.9) * Math.min(1.35, Math.max(0.65, avgDepthScale)));
+          if (ev.highlight > 0.05) {
+            const r = dark ? Math.round(244 + (52 - 244) * ev.highlight) : Math.round(20 + (0 - 20) * ev.highlight);
+            const g = dark ? Math.round(241 + (245 - 241) * ev.highlight) : Math.round(20 + (138 - 20) * ev.highlight);
+            const b = dark ? Math.round(234 + (181 - 234) * ev.highlight) : Math.round(19 + (96 - 19) * ev.highlight);
+            ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${effectiveEdgeAlpha})`;
+          } else {
+            ctx.strokeStyle = dark
+              ? `rgba(244, 241, 234, ${effectiveEdgeAlpha})`
+              : `rgba(20, 20, 19, ${effectiveEdgeAlpha})`;
+          }
           ctx.stroke();
-        }
 
-        // Primary 3D tether line
-        ctx.beginPath();
-        ctx.moveTo(s.sx, s.sy);
-        ctx.lineTo(t.sx, t.sy);
-        ctx.lineWidth = Math.max(0.65, (0.95 + ev.highlight * 0.9) * Math.min(1.35, Math.max(0.65, avgDepthScale)));
-        if (ev.highlight > 0.05) {
-          const r = dark ? Math.round(244 + (52 - 244) * ev.highlight) : Math.round(20 + (0 - 20) * ev.highlight);
-          const g = dark ? Math.round(241 + (245 - 241) * ev.highlight) : Math.round(20 + (138 - 20) * ev.highlight);
-          const b = dark ? Math.round(234 + (181 - 234) * ev.highlight) : Math.round(19 + (96 - 19) * ev.highlight);
-          ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${effectiveEdgeAlpha})`;
-        } else {
-          ctx.strokeStyle = dark
-            ? `rgba(244, 241, 234, ${effectiveEdgeAlpha})`
-            : `rgba(20, 20, 19, ${effectiveEdgeAlpha})`;
-        }
-        ctx.stroke();
+          // Travelling starlight pulse along bound 3D constellation lines in fullscreen
+          if (isFull && isBoundToFocus && !reducedMotion && ev.highlight > 0.35 && introAlpha > 0.2) {
+            const from = edge.source === focusId ? s : t;
+            const to = edge.source === focusId ? t : s;
+            const phase = ((step * 0.011 + (s.driftPhaseX + t.driftPhaseY) * 0.17) % 1 + 1) % 1;
+            const pulseX = from.sx + (to.sx - from.sx) * phase;
+            const pulseY = from.sy + (to.sy - from.sy) * phase;
+            const pulseScale = from.depthScale + (to.depthScale - from.depthScale) * phase;
+            const pulseAlpha = Math.sin(phase * Math.PI) * 0.9 * ev.highlight * introAlpha;
 
-        // Travelling starlight pulse along bound 3D constellation lines in fullscreen
-        if (isFull && isBoundToFocus && !reducedMotion && ev.highlight > 0.35 && introAlpha > 0.2) {
-          const from = edge.source === focusId ? s : t;
-          const to = edge.source === focusId ? t : s;
-          const phase = ((step * 0.011 + (s.driftPhaseX + t.driftPhaseY) * 0.17) % 1 + 1) % 1;
-          const pulseX = from.sx + (to.sx - from.sx) * phase;
-          const pulseY = from.sy + (to.sy - from.sy) * phase;
-          const pulseScale = from.depthScale + (to.depthScale - from.depthScale) * phase;
-          const pulseAlpha = Math.sin(phase * Math.PI) * 0.9 * ev.highlight * introAlpha;
-
-          ctx.beginPath();
-          ctx.arc(pulseX, pulseY, Math.max(1.6, 2.3 * Math.min(1.5, pulseScale)), 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(186, 255, 231, ${pulseAlpha})`;
-          ctx.fill();
+            ctx.beginPath();
+            ctx.arc(pulseX, pulseY, Math.max(1.6, 2.3 * Math.min(1.5, pulseScale)), 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(186, 255, 231, ${pulseAlpha})`;
+            ctx.fill();
+          }
         }
       }
 
-      // 5. Draw 3D Depth-Sorted Nodes & Labels (Farthest cz first -> Closest cz on top)
+      if (supportsFilter) {
+        ctx.filter = 'none';
+      }
+
+      // 5. Draw 3D Depth-Sorted Nodes & Labels (Oldest/Farthest cz blurred first -> Most Recent/Closest cz sharp on top)
       const sortedNodes = [...nodes].sort((a, b) => b.cz - a.cz);
+      let appliedFilterStr = 'none';
+
       for (const n of sortedNodes) {
         const isVisible = visible.has(n.id);
         const isFocusedStar = focusId === n.id;
@@ -1573,11 +1785,11 @@ export function NeuralKnowledgeGraph({
           : focusId !== null
           ? isPartOfActiveCluster
             ? 1
-            : 0.11
+            : 0.14
           : hoverId !== null
           ? isPartOfActiveCluster
             ? 1
-            : 0.24
+            : 0.28
           : 1;
 
         const targetHover = isVisible && (isHoveredStar || (hoverId === n.id && isPartOfActiveCluster)) ? 1 : 0;
@@ -1611,22 +1823,34 @@ export function NeuralKnowledgeGraph({
             ? '#7C8594'
             : '#6E6B64';
 
-        // Atmospheric 3D depth shading: deeper stars recede subtly, foreground stars stay bright & crisp
-        const normalizedDepth = n.depthScale / Math.max(0.35, cam.zoom);
+        // Chronological + 3D atmospheric depth attenuation:
+        // Older rear segments recede softly (especially when stacked behind newer nodes), recent foreground stays vivid & crisp
+        const recencyAlphaCue = 0.54 + n.recency * 0.46;
+        const overlapDim = 1 - n.overlapFactor * 0.22;
         const depthAlphaCue = isPartOfActiveCluster
           ? 1
-          : Math.max(0.62, Math.min(1, 0.72 + (normalizedDepth - 0.74) * 0.75));
+          : Math.max(0.42, Math.min(1, recencyAlphaCue * overlapDim));
         const effectiveNodeAlpha = n.visualAlpha * introAlpha * depthAlphaCue;
         if (effectiveNodeAlpha <= 0.004) continue;
+
+        // Apply quantized optical Depth-of-Field blur (grouped into 0.5px buckets for crisp 60fps)
+        const qBlur = n.visualBlur < 0.35 ? 0 : Math.min(6, Math.round(n.visualBlur * 2) * 0.5);
+        const nextFilterStr = qBlur > 0 ? `blur(${qBlur}px)` : 'none';
+        if (supportsFilter && nextFilterStr !== appliedFilterStr) {
+          ctx.filter = nextFilterStr;
+          appliedFilterStr = nextFilterStr;
+        }
+
         ctx.globalAlpha = effectiveNodeAlpha;
 
         const visualScale = Math.max(0.58, Math.min(1.65, n.depthScale));
         const scaledRadius = n.radius * visualScale;
 
-        // Soft starlight corona in Fullscreen or on eased Hover/Focus
+        // Soft starlight corona (expands subtly into soft bokeh disc for blurred background stars)
         const glowBoost = Math.max(n.hoverWeight, n.focusWeight);
-        if (isFull || glowBoost > 0.05) {
-          const glowRadius = scaledRadius * (2.2 + glowBoost * 1.4);
+        const bokehExpansion = qBlur > 0 ? 1 + qBlur * 0.12 : 1;
+        if (isFull || glowBoost > 0.05 || qBlur >= 1.5) {
+          const glowRadius = scaledRadius * (2.2 + glowBoost * 1.4) * bokehExpansion;
           const glow = ctx.createRadialGradient(
             n.sx,
             n.sy,
@@ -1643,7 +1867,7 @@ export function NeuralKnowledgeGraph({
               : n.group === 'bunpou'
               ? '56, 189, 248'
               : '244, 241, 234';
-          glow.addColorStop(0, `rgba(${glowColor}, ${(isFull ? 0.22 : 0.08) + glowBoost * 0.24})`);
+          glow.addColorStop(0, `rgba(${glowColor}, ${(isFull ? 0.22 : 0.1) + glowBoost * 0.24})`);
           glow.addColorStop(1, `rgba(${glowColor}, 0)`);
           ctx.beginPath();
           ctx.arc(n.sx, n.sy, glowRadius, 0, Math.PI * 2);
@@ -1710,11 +1934,12 @@ export function NeuralKnowledgeGraph({
           ctx.fill();
         }
 
-        // Label (depth-scaled font size for natural 3D hierarchy, always crisp & legible)
+        // Label inherits the same optical DoF blur & softens slightly faster in deep background
         const labelAlpha =
           (focusId && !isPartOfActiveCluster ? n.visualAlpha * 0.35 : n.visualAlpha) *
           introAlpha *
-          depthAlphaCue;
+          depthAlphaCue *
+          (qBlur >= 2.5 ? 0.78 : 1);
         if (labelAlpha > 0.06) {
           ctx.globalAlpha = labelAlpha;
           const fontSize = Math.max(9.2, Math.min(13.2, 10.6 * Math.pow(visualScale, 0.35)));
@@ -1734,6 +1959,9 @@ export function NeuralKnowledgeGraph({
         }
       }
 
+      if (supportsFilter) {
+        ctx.filter = 'none';
+      }
       ctx.globalAlpha = 1;
       ctx.restore();
 
@@ -2343,7 +2571,11 @@ export function NeuralKnowledgeGraph({
               </span>
             </div>
           )}
-          <span className="tabular-nums">Zoom {zoomReadout}%</span>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]">
+            <span className="text-[#76736B] dark:text-[#848179]">{c.dofCue}</span>
+            <span aria-hidden="true" className="opacity-35">·</span>
+            <span className="tabular-nums">Zoom {zoomReadout}%</span>
+          </div>
         </div>
       </div>
 

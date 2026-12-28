@@ -86,6 +86,7 @@ export interface NotionApiGraphNode {
     published?: boolean;
     mensetsuRelevant?: boolean;
     date?: string;
+    createdTime?: string;
     categories?: string[];
     connectionCount?: number;
   };
@@ -549,6 +550,7 @@ export async function buildNotionGraphResponse(
           published,
           mensetsuRelevant,
           date: date ?? page.created_time.slice(0, 10),
+          createdTime: page.created_time,
           categories,
           connectionCount: linkedKotobaCount + linkedBunpouCount,
         },

@@ -11,6 +11,7 @@ export interface NotionGraphNodeMeta {
   published?: boolean;
   mensetsuRelevant?: boolean;
   date?: string;
+  createdTime?: string;
   categories?: string[];
   connectionCount?: number;
 }
