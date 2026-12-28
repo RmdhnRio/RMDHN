@@ -366,7 +366,7 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
     },
     notes: {
       eyebrow: 'Learning Journey · Notion Knowledge Base',
-      title: 'Continuous Engineering & Language Notes.',
+      title: 'Continuous Engineering & Learnings.',
       subtitle:
         'Structured study logs documenting JLPT N2 preparation, Go Hexagonal microservice refactoring, .NET 8 Clean Architecture, and spatial Three.js shaders.',
       trackerEyebrow: 'Active Study Sprint · Q4 / Ongoing',
@@ -628,7 +628,7 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
     },
     notes: {
       eyebrow: 'Perjalanan Belajar · Basis Pengetahuan Notion',
-      title: 'Catatan Rekayasa & Pembelajaran Berkelanjutan.',
+      title: 'Continuous Engineering & Learnings.',
       subtitle:
         'Log belajar terstruktur yang mendokumentasikan persiapan JLPT N2, refactoring microservice Go Hexagonal, Clean Architecture .NET 8, dan shader Three.js.',
       trackerEyebrow: 'Sprint Belajar Aktif · Q4 / Berjalan',
@@ -890,7 +890,7 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
     },
     notes: {
       eyebrow: '学習記録 · Notion ナレッジベース',
-      title: 'エンジニアリング & 日本語学習ノート。',
+      title: 'Continuous Engineering & Learnings.',
       subtitle:
         'JLPT N2対策、Goヘキサゴナル／DDD設計、.NET 8 Clean Architecture、Three.js空間表現の学びを体系的に整理しています。',
       trackerEyebrow: '進行中の学習スプリント · Q4 / 継続中',

@@ -1,0 +1,910 @@
+# FigJam Timeline Extraction & Google AI Studio Web Portfolio Blueprint
+**Source Board:** `Kita Bikin Milestones (Rencana Kita)` (`Ta32OD3eUaZbShVYvRsU9O`, Page `0:1`)  
+**Target Stack:** `Vite` + `TypeScript` + `Three.js` + `Lenis Smooth Scroll`  
+**Timeline Span:** **15 Months / 2 Years** — January 2025 (`2025-01-05`) to March 2026 (`2026-03-31`)  
+**Total Extracted Nodes:** 409 top-level nodes (4,556 total descendants) across 4 horizontal swimlanes + Sidebar + Below-Timeline AI Mentor Archive.
+
+> [!NOTE]
+> **Extraction Coverage & Visual Blueprints Note**
+> 100% of all 409 top-level nodes (exact `x, y, width, height`, HEX fills, rotations, full sticky/shape text, Notion/external URLs, YouTube embeds, tables, connectors, and all 72 sticker/stamp/FigPal placements) plus the complete `Timeline` widget (`1:2093`) and 9 `lil todo` checklists were extracted directly via Figma MCP. Because the Figma Starter plan MCP tool call limit was reached before fetching live `get_screenshot` renders and the last 8 `lil todo` widgets, all 15 per-month visual blueprints below were rendered at **1600px width directly from the exact extracted FigJam coordinates, HEX colors, week grids, and node labels**, paired with the original full-board panorama (`00_full_board_panorama.jpg`).
+
+---
+
+## 1. Prompt Brief for Google AI Studio Agent
+
+> **Copy-paste / attach this entire Markdown file into Google AI Studio** with the following instruction:
+>
+> *"Build an interactive 3D/spatial horizontal portfolio timeline web application using **Vite + TypeScript + Three.js + Lenis Smooth Scroll** based strictly on the extracted FigJam data, coordinate system, month/year divisions, swimlane layout, color tokens, and sticker/stamp/FigPal component catalog documented below. Map vertical Lenis smooth scroll to horizontal camera traversal across the 15-month rail (`Jan 2025` → `Mar 2026`), with year transition (`2025: Kita Bikin Milestones Pribadi` → `2026: New Milestones / The Big League`), floating 3D parallax stickers/stamps, glowing SVG/WebGL connector paths, interactive card inspection modals (for Notion links, YouTube embeds, and ChatGPT mentor logs), and a sticky Year/Month quick-jump minimap HUD."*
+
+---
+
+## 2. Global Architecture, Coordinate System & Swimlane Geometry
+
+### 2.1 Exact Linear Time-to-Space Formula
+The FigJam board uses an **exact linear calendar scale** along the X-axis:
+- **Scale factor:** `1 day = 80 FigJam units`, `1 week = 560 FigJam units`.
+- **Origin (Timeline Start):** `x = -1380` (`05 Jan 2025`) → **End:** `x = 34700` (`31 Mar 2026`). Total timeline width: **`36,080 px`**.
+- **Left Info/Template Sidebar:** `x ∈ [-2180, -1476]` (width `704 px`), `y ∈ [-1462, 1514]`. (Optional intro/hero panel before Month 1 in the web portfolio.)
+
+### 2.2 Vertical Swimlane Bands (Y-Axis)
+Every month column is divided into **6 horizontal zones** (top to bottom):
+
+| Zone / Swimlane | FigJam Y Range | Height (px) | Default Fill | Web / Three.js Z-Layer Role |
+|---|---|---|---|---|
+| **0. Year Header Banners** | `-1859` to `-1578` | `281` | `#DCCCFF` (2025), `#C2E5FF` (2026) | Floating hero title plaques (`Z = 0.25`) |
+| **1. Timeline Header Bar** | `-1518` to `-1285` | `233` | Dark Month Header (`#1E2026`) + Light Week Sub-bar (`#E4E7EC`) | Sticky/pinned top 3D rail (`Z = 0.30`) |
+| **2. Milestones Row** | `-1233` to `-1075` | `158` | `#E6E6E6` track | Monthly milestone badge cards (`Z = 0.15`), linked upward to Timeline bar via `CIRCLE_FILLED` vertical pins |
+| **3. Tasks Row** | `-1041` to `-512` | `529` | `#E6E6E6` track | Monthly goals, targets, exam dates, and high-priority stickies (`Z = 0.12`) |
+| **4. Steps & Strategies Row** | `-480` to `+302` | `782` | `#E6E6E6` track | Study workflows, Notion prompts, YouTube embeds, daily routines, and AI strategies (`Z = 0.12`) |
+| **5. Results Row** | `+336` to `+1270` | `934` | `#E6E6E6` track | Checklists (`lil todo`), Notion chapter grids, progress screenshots, JLPT certificates, and celebration stickers (`Z = 0.12`) |
+| **6. Below-Timeline Archive** | `+1324` to `+9929` | `8605` | `#FFFFFF` columns | `"Kata Chat GPT"` mentor logs & `"Listed New Opportunity"` job board — best rendered as an **expandable bottom drawer / modal** per month rather than cluttering the main viewport! |
+
+### 2.3 Three.js Coordinate Mapping (`FigJam px` → `Three.js World Units`)
+```ts
+export const TIMELINE_ORIGIN_X = -1380; // 05 Jan 2025
+export const TIMELINE_WIDTH = 36080;    // to 31 Mar 2026
+export const WORLD_SCALE = 0.01;        // 100 FigJam px = 1.0 Three.js world unit (Total track = 360.8 units)
+
+export function figjamToWorld(x: number, y: number, w: number, h: number, zLayer = 0) {
+  return {
+    x: (x + w / 2 - TIMELINE_ORIGIN_X) * WORLD_SCALE,
+    y: -(y + h / 2) * WORLD_SCALE, // Invert Y for Three.js (+Y is up)
+    z: zLayer,
+    width: w * WORLD_SCALE,
+    height: h * WORLD_SCALE,
+  };
+}
+```
+
+### 2.4 Master Year & Month Division Table (15 Months)
+
+| # | Year | Month | Exact FigJam X Range | Width (px) | Weeks Sub-Columns | Milestone Title | Primary Theme HEX | Sticky/Accent HEX | Text HEX |
+|---|---|---|---|---|---|---|---|---|---|
+| **M01** | **2025** | January | `-1380 .. 780` | `2160` | `05/01-11/01`, `12/01-18/01`, `19/01-25/01`, `26/01-01/02` | Milestone 1: *"Fondasi dari Belajar"* | `#DCCCFF` | `#D3BDFF` / `#E4CCFF` | `#000000` |
+| **M02** | **2025** | February | `780 .. 3020` | `2240` | `02/02-08/02`, `09/02-15/02`, `16/02-22/02`, `23/02-01/03` | Milestone 2: *"Pedoman Belajar"* | `#BDE3FF` | `#A8DAFF` / `#75D7F0` | `#000000` |
+| **M03** | **2025** | March | `3020 .. 5500` | `2480` | `02/03-08/03`, `09/03-15/03`, `16/03-22/03`, `23/03-29/03` | Milestone 3: *"Pendaftaran JLPT"* | `#FFE8A3` | `#FFC943` / `#FFE299` / `#FFC470` | `#000000` |
+| **M04** | **2025** | April | `5500 .. 7900` | `2400` | `30/03-05/04`, `06/04-12/04`, `13/04-19/04`, `20/04-26/04`, `27/04-03/05` | Milestone 4: *"Strategi Konsistensi Belajar"* | `#AFF4C6` | `#B3EFBD` | `#000000` |
+| **M05** | **2025** | May | `7900 .. 10380` | `2480` | `04/05-10/05`, `11/05-17/05`, `18/05-24/05`, `25/05-31/05` | Milestone 5: *"Harus lebih extra miles"* | `#C6FAF6` | `#B3F4EF` | `#000000` |
+| **M06** | **2025** | June | `10380 .. 12780` | `2400` | `01/06-07/06`, `08/06-14/06`, `15/06-21/06`, `22/06-28/06` | Milestone 6: *"Tetap semangat walaupun keteteran"* | `#FFC2EC` | `#FFA8DB` / `#F849C1` | `#000000` / `#FFFFFF` |
+| **M07** | **2025** | July | `12780 .. 15260` | `2480` | `29/06-05/07`, `06/07-12/07`, `13/07-19/07`, `20/07-26/07`, `27/07-02/08` | Milestone 7: *"The Test"* | `#F24822` | `#FFAFA3` / `#F29B93` | `#FFFFFF` / `#000000` |
+| **M08** | **2025** | August | `15260 .. 17740` | `2480` | `03/08-09/08`, `10/08-16/08`, `17/08-23/08`, `24/08-30/08` | Milestone 8: *"Hasil dari Kerja keras"* | `#BD1563` | `#FFA8DB` | `#FFFFFF` |
+| **M09** | **2025** | September | `17740 .. 20140` | `2400` | `31/08-06/09`, `07/09-13/09`, `14/09-20/09`, `21/09-27/09` | Milestone 9: *"1st Month into the N3"* | `#6915BD` | `#D3BDFF` | `#FFFFFF` |
+| **M10** | **2025** | October | `20140 .. 22620` | `2480` | `28/09-04/10`, `05/10-11/10`, `12/10-18/10`, `19/10-25/10`, `26/10-01/11` | Milestone 10: *"2nd Month into the N3"* | `#FF9E42` | `#FFD3A8` / `#FFE0C2` | `#000000` |
+| **M11** | **2025** | November | `22620 .. 25020` | `2400` | `02/11-08/11`, `09/11-15/11`, `16/11-22/11`, `23/11-29/11` | Milestone 11: *"Last Month into the N3"* | `#5AD8CC` | `#B3F4EF` | `#000000` |
+| **M12** | **2025** | December | `25020 .. 27500` | `2480` | `30/11-06/12`, `07/12-13/12`, `14/12-20/12`, `21/12-27/12`, `28/12-03/01` | Milestone 12: *"The Test to Prove Everything"* | `#FFFFFF` | `#FFFFFF` (Clean High-Contrast) | `#000000` |
+| **M13** | **2026** | January | `27500 .. 29980` | `2480` | `04/01-10/01`, `11/01-17/01`, `18/01-24/01`, `25/01-31/01` | Milestone 13: *"The Foundation of Speaking"* | `#F849C1` | `#FFA8DB` | `#FFFFFF` |
+| **M14** | **2026** | February | `29980 .. 32220` | `2240` | `01/02-07/02`, `08/02-14/02`, `15/02-21/02`, `22/02-28/02` | Milestone 14: *"Mensetsu Mentality"* | `#3DADFF` | `#A8DAFF` | `#FFFFFF` |
+| **M15** | **2026** | March | `32220 .. 34700` | `2480` | `01/03-07/03`, `08/03-14/03`, `15/03-21/03`, `22/03-28/03`, `29/03-31/03` | Milestone 15: *"Real, Fluency and Confidence"* | `#66D575` | `#B3EFBD` | `#000000` |
+
+---
+
+## 3. Visual Reference Gallery (Full Panorama & Per-Month Blueprints)
+
+### 3.1 Full FigJam Board Reference Panorama
+![Full FigJam Timeline Panorama (Jan 2025 - Mar 2026)](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/00_full_board_panorama.jpg)
+
+### 3.2 Split Per-Month Coordinate Blueprints (2025 Q1–Q4 & 2026 Q1)
+
+````carousel
+![M01 January 2025 — Fondasi dari Belajar](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M01_January_2025.png)
+<!-- slide -->
+![M02 February 2025 — Pedoman Belajar](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M02_February_2025.png)
+<!-- slide -->
+![M03 March 2025 — Pendaftaran JLPT](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M03_March_2025.png)
+<!-- slide -->
+![M04 April 2025 — Strategi Konsistensi Belajar](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M04_April_2025.png)
+<!-- slide -->
+![M05 May 2025 — Harus lebih extra miles](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M05_May_2025.png)
+<!-- slide -->
+![M06 June 2025 — Tetap semangat walaupun keteteran](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M06_June_2025.png)
+<!-- slide -->
+![M07 July 2025 — The Test](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M07_July_2025.png)
+<!-- slide -->
+![M08 August 2025 — Hasil dari Kerja keras](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M08_August_2025.png)
+<!-- slide -->
+![M09 September 2025 — 1st Month into the N3](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M09_September_2025.png)
+<!-- slide -->
+![M10 October 2025 — 2nd Month into the N3](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M10_October_2025.png)
+<!-- slide -->
+![M11 November 2025 — Last Month into the N3](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M11_November_2025.png)
+<!-- slide -->
+![M12 December 2025 — The Test to Prove Everything](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M12_December_2025.png)
+<!-- slide -->
+![M13 January 2026 — The Foundation of Speaking](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M13_January_2026.png)
+<!-- slide -->
+![M14 February 2026 — Mensetsu Mentality](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M14_February_2026.png)
+<!-- slide -->
+![M15 March 2026 — Real, Fluency and Confidence](/C:/Users/rio.ramadhan/.gemini/antigravity/brain/d7e3431c-b9e3-428b-ad08-022454de79a4/screenshots/M15_March_2026.png)
+````
+
+---
+
+## 4. Design Component System: Stickers, Stamps, FigPals & Special Elements (72 Total Instances)
+
+The emotional personality of this board comes from its **FigJam Stickers, Stamps, FigPal Mascots + Stacked Hats, Turnip Month Pointers, Halloween Magic Cards, and Custom Awards**. In the Three.js web portfolio, render these as **die-cut glossy sticker planes (`Z = +0.35 to +0.55`)** with slight drop shadow, playful `rotation`, spring hover-pop, and subtle idle floating motion!
+
+### 4.1 Component Categories & Rendering Specs
+
+| Category | Component Name(s) | Visual Description for AI Studio SVG/Canvas Texture | Count | Recommended 3D Behavior |
+|---|---|---|---|---|
+| **Stamp (Official FigJam Stamp)** | `Thumbs up` (`STAMP`, `164:777`) | Circular stamped badge with blue/gold thumbs-up icon, rotated `+25°` | 1 | Ink-stamp scale-in animation on scroll enter |
+| **Action / Status Stickers** | `Done pencil` (×5), `Thumbtack` (×5), `Alert` (×3), `Target` (×1), `Needs thought` (×1), `Intended behavior` (×1), `Point` (×1), `No` (×1), `Next level` (×1) | Tactile die-cut vector stickers with thick white outline border (`4px`) + drop shadow. `Thumbtack` pins urgent cards (JLPT Exam, CV deadline, Job Opportunity, Notion Sprint); `Alert` marks critical deadlines (`+15°` tilt); `Done pencil` stamps completed checklists. | 19 | Slight Z-elevation (`+0.4`), tilt preserved, subtle mouse-parallax |
+| **Reaction / Celebration Stickers** | `Wow` (×2), `Nailed it!` (×1), `Love it!` (×1), `Ooh` (×1), `Mind blown` (×1), `Thumbs up` (×2), `Thumbs Up Cherries` (×1), `Money` (×1), `color way=one` (×1), `Skin tone=Dark` (×1) | Expressive comic/hand-drawn FigJam reaction badges clustered around major wins (Hiragana/Katakana completion, JLPT N4 quota win, Notion AI template win, JLPT N4 Pass cert, JLPT N3 Pass cert!). | 12 | Confetti/sparkle particle burst when scrolled into center viewport |
+| **Turnip Pointers (Month Checklists)** | `Turnip Pointer` (×6) | Cute FigJam turnip character holding a sign/label pointing down at each `lil todo` checklist (`"February"`, `"March"`, `"April"`, `"May"`, `"August"`, `"Oct"`). | 6 | Gentle bounce animation (`sin(t * 2)`) above each Todo widget |
+| **FigPal Mascots + Stacked Hats** | **12 Mascots:** `fish-purple`, `bird-grey`, `duck-yellow` (×2), `snake-green`, `boolean-blue`, `intersect-blue`, `pufferfish-pink`, `capybara-orange` (×2), `egg-yellow`, `pen-grey`, `bird-blue`, `capybara-red`, `elephant-grey` <br>**15 Hats:** `Hat Blue Cap`, `Hat Think` (×4), `Hat Propeller` (×2), `Hat Red Toque`, `Hat Pink Toque`, `Hat Sparkles` (×3), `Hat Angry`, `Hat Question`, `Hat Plant`, `Hat Lightbulb` | Iconic FigJam FigPal pixel/vector companions wearing expressive hats! **Note:** `Hat Sparkles` is also used solo around JLPT N4 (`Aug 2025`) & JLPT N3 (`Jan 2026`) result certificates (including `175°` inverted sparkle frames!). | 27 | Interactive 3D billboards — wiggle & show micro-tooltip speech bubbles on hover! |
+| **Special Event Cards & Awards** | `Magic Card 1` (*"Spooky Wolf"*), `Magic Card 2` (*"Lizard Man ?"*), `Pumpkin carving` widget + carved pumpkin image, `Customizable award` (*"The Big League"* blue ribbon) | Halloween October 2025 RPG-style fantasy trading cards & pumpkin carving fun; and the **2026 Year Header Award Ribbon (`"The Big League"`)** crowning `"New Milestones"`! | 4 | Holographic foil shader (`MeshPhysicalMaterial` / iridescent tilt on hover) for Magic Cards & Award! |
+| **Custom Speech Bubbles** | `Group 2322` (*"You better not slacking again next time"*), `Group 2318` (*"How does it work?"*), `Group 2320` (*"I'm currently finished 24 Chapters"*), `Dokkai` bubbles (×3), `Good Videos to Watch` bubble | White or theme-colored rounded rectangle + rotated triangle tail pointing at FigPals / cards. | 7 | Pop-in tooltip cards tethered to parent mascot/widget |
+
+### 4.2 Complete Spatial Placement Table (All 72 Stickers, Stamps & FigPals)
+
+| Month | Swimlane | Component / Asset Name | Type | Exact `(x, y)` | Size `(w×h)` | Rot | Attached To / Context |
+|---|---|---|---|---|---|---|---|
+| **M01 Jan 25** | Header | `Next level` | Sticker | `(-1316, -1777)` | `102×91` | `0°` | Left icon on `"Kita Bikin Milestones Pribadi"` banner |
+| M01 Jan 25 | Steps | `Done pencil` | Sticker | `(-1056, -251)` | `128×128` | `0°` | Stamped on `"Study & Work Abroad Festival 2025"` sticky |
+| M01 Jan 25 | Results | `FigPal: fish-purple` | FigPal | `(-976, 794)` | `48×55` | `0°` | Perched on top-right corner of Jan `lil todo` |
+| M01 Jan 25 | Results | `color way=one` (Sticker) | Sticker | `(-209, 909)` | `87×82` | `+35°` | Top-left corner of `"Some Screenshot of my progress"` |
+| M01 Jan 25 | Results | `Skin tone=Dark` (Hand/Clap) | Sticker | `(14, 1129)` | `125×125` | `+25°` | Bottom edge of `"Some Screenshot of my progress"` |
+| M01 Jan 25 | Results | `Target` | Sticker | `(80, 448)` | `80×80` | `0°` | Top-left badge on Hiragana/Katakana win sticky (`159:193`) |
+| M01 Jan 25 | Results | `Mind blown` | Sticker | `(174, 909)` | `84×84` | `0°` | Top-center of `"Some Screenshot of my progress"` |
+| M01 Jan 25 | Results | `Wow` | Sticker | `(337, 693)` | `245×244` | `-30°` | Overlapping bottom-right of Hiragana/Katakana win sticky |
+| **M02 Feb 25** | Tasks | `Thumbs up` | **STAMP** | `(1056, -688)` | `80×80` | `+25°` | Stamped on `Minna no Nihongo` purchase screenshot |
+| M02 Feb 25 | Tasks | `Money` | Sticker | `(1178, -609)` | `76×71` | `0°` | Bottom-right of `Minna no Nihongo` book screenshot |
+| M02 Feb 25 | Results | `Turnip Pointer` (`"February"`) | Pointer | `(1056, 368)` | `192×175` | `0°` | Crowning Feb `lil todo` (Ch 1–10) |
+| M02 Feb 25 | Results | `Done pencil` | Sticker | `(2368, 908)` | `200×200` | `0°` | Bottom-right of `"Minna No Nihongo 1 - 10 Notion"` |
+| M02 Feb 25 | Results | `FigPal: bird-grey` + `Hat Blue Cap` | Combo | `(2562, 400)` | `50×55` | `0°` | Perched atop `"Phew, in 1 full month... 10 chapters"` sticky |
+| **M03 Mar 25** | Steps | `FigPal: duck-yellow` + `Hat Think` | Combo | `(4659, 32)` | `141×161` | `0°` | Bottom-right of Ch 1–10 review catch-up sticky |
+| M03 Mar 25 | Results | `Turnip Pointer` (`"March"`) | Pointer | `(3792, 368)` | `192×175` | `0°` | Crowning Mar `lil todo` (Ch 11–20) |
+| M03 Mar 25 | Results | `Thumbs up` (Large) | Sticker | `(4018, 242)` | `361×361` | `+35°` | Giant win badge on `"Successfully got the JLPT quota, Yeyy!!"` |
+| M03 Mar 25 | Below | `Thumbtack` (Large) | Sticker | `(4608, 1174)` | `298×298` | `0°` | Pinning `"Listed New Opportunity"` job links sticky |
+| **M04 Apr 25** | Tasks | `FigPal: snake-green` + `Hat Propeller` | Combo | `(6400, -703)` | `54×55` | `0°` | Bottom-right of `"Anki > Duolingo"` sticky |
+| M04 Apr 25 | Results | `Done pencil` | Sticker | `(5728, 544)` | `169×169` | `0°` | Stamped on `"I have completed Review Chapter 1-10"` |
+| M04 Apr 25 | Results | `Turnip Pointer` (`"April"`) | Pointer | `(6016, 384)` | `192×175` | `0°` | Crowning Apr `lil todo` (Ch 21–30) |
+| M04 Apr 25 | Results | `Done pencil` | Sticker | `(7376, 510)` | `200×200` | `0°` | Stamped on `"Review Bab 11 - 20"` section |
+| **M05 May 25** | Steps | `No` | Sticker | `(7984, -48)` | `145×165` | `-10°` | Stamped on April workload/Duolingo critique sticky |
+| M05 May 25 | Steps | `FigPal: boolean-blue` | FigPal | `(8510, -218)` | `177×203` | `0°` | Right edge of `"Stop Making Excuses"` catch-up sticky |
+| M05 May 25 | Steps | `FigPal: intersect-blue` | FigPal | `(9442, -564)` | `156×179` | `0°` | Perched top-right of ChatGPT Notion prompt sticky |
+| M05 May 25 | Results | `Turnip Pointer` (`"May"`) | Pointer | `(8032, 384)` | `192×175` | `0°` | Crowning May `lil todo` (Ch 31–40) |
+| M05 May 25 | Results | `Love it!` | Sticker | `(8821, 658)` | `147×147` | `+20°` | Stamped on Notion AI Canvas output screenshot (`image 3`) |
+| M05 May 25 | Results | `Done pencil` | Sticker | `(9376, 534)` | `200×200` | `0°` | Stamped on `"Review Bab 21 - 30"` section |
+| **M06 Jun 25** | Tasks | `FigPal: pufferfish-pink` | FigPal | `(11600, -888)` | `398×456` | `0°` | Giant stressed pufferfish next to `"Ch 41–50 moved to July"` |
+| **M07 Jul 25** | Tasks | `Thumbtack` | Sticker | `(13408, -994)` | `96×96` | `0°` | Pinning `"JLPT Exam Date (July 6, 2025)"` card |
+| M07 Jul 25 | Tasks | `Alert` | Sticker | `(13520, -754)` | `144×144` | `+15°` | Bottom-right warning on `"JLPT Exam Date (July 6, 2025)"` |
+| M07 Jul 25 | Results | `FigPal: capybara-orange` + `Hat Red Toque` (`-15°`) + `Hat Think` | Trio | `(13664, 293)` | `160×183` | `0°` | Waiting anxiously above `"JLPT N4 Done, waiting for result..."` |
+| **M08 Aug 25** | Results | `Turnip Pointer` (`"August"`) | Pointer | `(15456, 389)` | `192×175` | `0°` | Crowning Aug `lil todo` (Ch 41–42) |
+| M08 Aug 25 | Results | `Nailed it!` | Sticker | `(16920, 340)` | `116×116` | `0°` | Top of JLPT N4 Result Certificate (`image 6`) |
+| M08 Aug 25 | Results | `Hat Sparkles` (×2) | Sparkle | `(17321, 367)` & `(16704, 910)` | `214×245` / `241×270` | `0°` / `175°` | Framing diagonal corners of JLPT N4 Result Certificate (`image 6`) |
+| M08 Aug 25 | Results | `Wow` | Sticker | `(17424, 927)` | `169×160` | `-15°` | Celebration badge between JLPT N4 Result & N3 Dec Registration |
+| **M09 Sep 25** | Results | `FigPal: egg-yellow` + `Hat Angry` + Speech Bubble | Combo | `(18240, 896)` | `82×94` | `0°` | Angry egg saying *"You better not slacking again next time"* |
+| M09 Sep 25 | Results | `FigPal: pen-grey` + `Hat Question` (`-25°`) + Speech Bubble | Combo | `(18976, 631)` | `80×91` | `0°` | Curious pen asking *"How does it work?"* about GPT+Notion workflow |
+| **M10 Oct 25** | Tasks | `Magic Card 1` (*"Spooky Wolf"*) | Card | `(21711, -982)` | `416×403` | `0°` | Halloween fantasy trading card (*"Wolf that stare at you spookily"*) |
+| M10 Oct 25 | Tasks | `Thumbtack` | Sticker | `(22069, -1070)` | `118×118` | `+75°` | Pinning `"Very Important Task: Build your CV... Rakuten"` |
+| M10 Oct 25 | Tasks | `Alert` | Sticker | `(22496, -656)` | `144×144` | `+15°` | Urgent alert on Oct 31 Rakuten CV submission deadline |
+| M10 Oct 25 | Steps | `Magic Card 2` (*"Lizard Man ?"*) | Card | `(20654, -445)` | `416×409` | `0°` | Halloween fantasy trading card (*"favourite snack actually salad"*) |
+| M10 Oct 25 | Results | `Turnip Pointer` (`"Oct"`) | Pointer | `(20288, 336)` | `192×175` | `0°` | Crowning Oct `lil todo` (Minna Ch 43–50 completion!) |
+| M10 Oct 25 | Results | `Intended behavior` | Sticker | `(20464, 930)` | `150×150` | `0°` | Bottom-right of Minna Ch 43–50 completion checklist |
+| M10 Oct 25 | Results | `Point` | Sticker | `(21280, 802)` | `128×128` | `0°` | Pointing from Sou Matome Part 2 → Dokkai weekly checklists |
+| M10 Oct 25 | Results | `ThumbsUp` | Sticker | `(21711, 401)` | `157×157` | `-15°` | Floating among the 3 Dokkai practice checklists (`Group 2323-2325`) |
+| **M11 Nov 25** | Steps | `Thumbtack` | Sticker | `(23632, -496)` | `64×64` | `0°` | Pinning Notion link *"Belajar itu susah banget"* on Sprint schedule |
+| M11 Nov 25 | Results | `FigPal: bird-blue` + `Hat Think` | Combo | `(22976, 467)` | `78×90` | `0°` | Top-right of Sprint Week 1 `lil todo` |
+| M11 Nov 25 | Results | `FigPal: capybara-red` + `Hat Plant` (`-10°`) | Combo | `(23456, 1034)` | `78×90` | `0°` | Bottom-left of Sprint Week 2 `lil todo` |
+| M11 Nov 25 | Results | `FigPal: duck-yellow` + `Hat Propeller` (`-10°`) | Combo | `(24382, 1034)` | `78×90` | `0°` | Bottom-right of Sprint Week 3 `lil todo` |
+| **M12 Dec 25** | Tasks | `Thumbtack` | Sticker | `(25648, -1070)` | `96×96` | `0°` | Pinning `"JLPT N3 07/12/2025"` exam card |
+| M12 Dec 25 | Tasks | `Alert` | Sticker | `(25696, -656)` | `144×144` | `+15°` | Urgent exam alert on `"JLPT N3 07/12/2025"` |
+| M12 Dec 25 | Tasks | `Needs thought` | Sticker | `(26272, -697)` | `202×189` | `0°` | Bottom-right of `"focusing on works and Passion Project"` |
+| M12 Dec 25 | Results | `FigPal: elephant-grey` + `Hat Lightbulb` (`+10°`) | Combo | `(25002, 886)` | `208×238` | `0°` | Right edge of Sprint Week 4 `lil todo` (crossing Nov→Dec boundary!) |
+| M12 Dec 25 | Results | `FigPal: capybara-orange` + `Hat Pink Toque` (`-15°`) + `Hat Think` | Trio | `(25728, 400)` | `160×183` | `0°` | Callback to July! Waiting anxiously above `"JLPT N3 Done, waiting for result..."` |
+| **M13 Jan 26** | Header | `Customizable award` (`"The Big League"`, Blue) | Award | `(27584, -1859)` | `177×216` | `0°` | Left emblem on `"New Milestones"` 2026 Banner |
+| M13 Jan 26 | Results | `Hat Sparkles` (`175°`) | Sparkle | `(28688, 336)` | `241×270` | `175°` | Top-left sparkle framing JLPT N3 Result Certificate (`image 11`) |
+| M13 Jan 26 | Results | `Thumbs Up Cherries` | Sticker | `(29231, 432)` | `145×145` | `0°` | Top-right celebration on JLPT N3 Result Certificate (`image 11`) |
+| M13 Jan 26 | Results | `Ooh` | Sticker | `(28656, 1065)` | `212×178` | `-10°` | Bottom-left reaction on JLPT N3 Result Certificate (`image 11`) |
+
+---
+
+## 5. Complete Month-by-Month Data & Layout Specification
+
+---
+
+### YEAR 2025 — Banner: `Kita Bikin Milestones Pribadi`
+- **Banner Plaque (`172:1232`):** Speech bubble `(-1380, -1826, 1652×226)`, fill `#DCCCFF`, text `Kita Bikin Milestones Pribadi` (`#1E1E1E`), icon sticker `Next level` (`172:1199`).
+
+---
+
+#### M01 — January 2025 (`x: -1380 .. 780`, width `2160 px`)
+- **Weeks:** `05/01 - 11/01` | `12/01 - 18/01` | `19/01 - 25/01` | `26/01 - 01/02`
+- **Theme Palette:** Primary `#DCCCFF`, Sticky `#D3BDFF`, Shape `#E4CCFF`, Section `#F8F5FF`
+- **Milestone (`1:2168`):** `(-896, -1234, 624×158)` — **`Milestone 1 "Fondasi dari Belajar"`**
+
+**Tasks Swimlane:**
+1. **Sticky (`1:2148`)** `(-1241, -1023, 330×374)` `#D3BDFF`:
+   > Consultation regarding :
+   > - what steps to learn Japanese ?
+   > - can it be done independently or do I need to take a course?
+   > - needs for JLPT certification type for me and you
+   > - find out schedules and important dates related to Japan this year
+2. **Sticky (`1:2164`)** `(-1044, -740, 164×179)` `#D3BDFF`:
+   > Need to discuss to determine the amount of my monthly savings for preparation
+3. **Sticky (`40:192`)** `(-855, -1023, 411×411)` `#D3BDFF`:
+   > **January Target** Until the end of January (January 31, 2025)
+   > - Memorize Hiragana
+   > - Memorize Katakana
+   > - Memorize some kanji
+
+**Steps & Strategies Swimlane:**
+1. **Sticky (`1:2151`)** `(-1248, -379, 128×128)` `#D3BDFF`: `"We have to discuss this saturday!"`
+2. **Sticky (`1:2158`)** `(-1156, -347, 240×240)` `#D3BDFF`: `"On January 25th, I have registered for the “Study & Work Abroad Festival 2025” event in Bogor"` *(Stamped with `Done pencil` sticker `164:254`)*
+3. **Link Card (`130:264`)** `(-892, -418, 304×123)`: **Crunchy Nihongo! — Hiragana Reading Practice** (`https://crunchynihongo.com/hiragana-reading-practice/`)
+4. **Sticky (`1:2165`)** `(-560, -418, 442×255)` `#D3BDFF`:
+   > - during commute to go practice via Duolingo
+   > - during commute home practice via duolingo
+   > - at home 30 minutes repeat writing hiragana / katakana / kanji
+
+**Results Swimlane:**
+1. **Sticky (`1:2161`)** `(-1264, 414, 410×279)` `#D3BDFF`:
+   > **(Q):** can I do it independently or do I need to take a course?
+   > **(A):** yes, it's better to do it independently with you
+   > **(Q):** what kind of JLPT certification do I need with you
+   > **(A):** we must at least be able to take JLPT N4, Rio's is better at N3, but it can be done while in Japan, the important thing is to get a job first
+   > **(Q):** find out the schedules and important dates related to going to Japan this year
+2. **Checklist Widget (`77:1963` `lil todo`)** `(-1264, 823, 384×359)` *(with `FigPal: fish-purple` at corner)*:
+   - `[x]` Hiragana (29 Jan 2025)
+   - `[x]` Katakana (31 Jan 2025)
+   - `[x]` Beberapa Kanji Mudah
+3. **Shape (`41:194`)** `(-779, 390, 272×104)` `#E4CCFF`: `"July 6, 2025 (JLPT Batch 1) Registration will likely open on March 7, 2025"`
+4. **Shape (`41:262`)** `(-779, 554, 272×72)` `#E4CCFF`: `"7 December 2025 (JLPT Batch 2)"`
+5. **Image Card (`49:194` `schedule-01 1`)** `(-368, 494, 368×368)`: Official 2025 JLPT Schedule Graphic
+6. **Section (`164:570`)** `(-816, 928, 496×254)` `#F8F5FF`: **`Dokumentasi "Study & Work Abroad Festival 2025" di Bogor`** — 3 event photos (`IMG_20250125_141952`, `142359`, `142837`) + date tag `25 Jan 2025`
+7. **Section (`164:586`)** `(-224, 912, 654×336)` `#F8F5FF`: **`Some Screenshot of my progress`** — 4 mobile screenshots (`Jan 28`, `Jan 29`, `Jan 31`, `Feb 03`) + date tag `31 Jan 2025` + stickers `color way=one`, `Skin tone=Dark`, `Mind blown`
+8. **Sticky (`159:193`)** `(107, 501, 430×300)` `#D3BDFF` *(with `Target` + `Wow` `-30°` stickers)*:
+   > "Yeyy, in 1 month I managed to memorize Hiragana and Katakana while having to commute to the office, work in the office and still have to be a responsible husband."
+
+**Connectors:** `1:2148 → 1:2158 → 164:570` | `1:2161 → 41:194 → 49:194` | `1:2161 → 41:262`
+
+---
+
+#### M02 — February 2025 (`x: 780 .. 3020`, width `2240 px`)
+- **Weeks:** `02/02 - 08/02` | `09/02 - 15/02` | `16/02 - 22/02` | `23/02 - 01/03`
+- **Theme Palette:** Primary `#BDE3FF`, Sticky `#A8DAFF` / `#75D7F0`
+- **Milestone (`40:228`):** `(1664, -1233, 654×158)` — **`Milestone 2 "Pedoman Belajar"`**
+
+**Tasks Swimlane:**
+1. **Sticky (`1:2149`)** `(862, -988, 392×392)` `#75D7F0`: `"In February i should start entering the book “Minna no Nihongo”"`
+2. **Image (`164:512` `Screenshot_20250105-151020`)** `(1104, -768, 134×230)` *(Book order screenshot with `Thumbs up` STAMP `+25°` & `Money` sticker)*
+3. **Shape (`142:200`)** `(1294, -988, 336×317)` `#BDE3FF`: `"Also prepare for 'WAR' to register for the JLPT test"`
+4. **Sticky (`167:6397`)** `(1600, -768, 205×219)` `#A8DAFF`: `"GPT said that the test registraion will be held on March 5 - March 28, 2025"`
+
+**Steps & Strategies Swimlane:**
+1. **Sticky (`164:427`)** `(903, -444, 527×689)` `#A8DAFF`:
+   > **Learning Method :**
+   > - During commute, keep practicing memorizing Kanji, hiragana and katakana but reduce the frequency
+   > - After/before Duolingo, study via YouTube playlist to learn “Minna No Nihongo”
+   > - Also study via the “Kanji Study” app (already installed)
+   > - Re-record each lesson in Notion when you have free time at the office
+2. **YouTube Embed (`164:318`)** `(1525, -444, 496×395)`: **`Minna no Nihongo | Lesson 1`** (`https://www.youtube.com/embed/1JephUxTHxg`)
+
+**Results Swimlane:**
+1. **Checklist Widget (`172:310` `lil todo`)** `(960, 451, 384×723)` *(crowned by `Turnip Pointer: "February"`)*:
+   - `[x]` Minna No Nihongo Chapter 1 through Chapter 10 (10 items)
+2. **Section (`213:945`)** `(1408, 442, 1072×548)` `#FFFFFF`: **`Minna No Nihongo 1 - 10 Notion`** *(with `Done pencil` sticker `213:967`)* — 2-column grid of 10 Notion Lesson links with completion dates:
+   - L1 (`6 Feb 2025`), L2 (`6 Feb 2025`), L3 (`9 Feb 2025`), L4 (`17 Feb 2025`), L5 (`19 Feb 2025`), L6 (`23 Feb 2025`), L7 (`25 Feb 2025`), L8 (`26 Feb 2025`), L9 (`26 Feb 2025`), L10 (`27 Feb 2025`).
+3. **Sticky (`217:484`)** `(2520, 451, 240×240)` `#A8DAFF` *(with `FigPal: bird-grey` + `Hat Blue Cap`)*: `"Phew, in 1 full month I managed to learn 10 chapters of Minna No Nihongo"`
+
+**Connectors:** `164:427 → 164:318 → 172:310 → 213:945`
+
+---
+
+#### M03 — March 2025 (`x: 3020 .. 5500`, width `2480 px`)
+- **Weeks:** `02/03 - 08/03` | `09/03 - 15/03` | `16/03 - 22/03` | `23/03 - 29/03`
+- **Theme Palette:** Primary `#FFE8A3`, Accent `#FFC943`, Sticky `#FFE299` / `#FFC470` / `#FFD966`
+- **Milestone (`51:241`):** `(3904, -1233, 736×158)` — **`Milestone 3 "Pendaftaran JLPT"`**
+
+**Tasks Swimlane:**
+1. **Sticky (`1:2157`)** `(3073, -996, 416×240)` `#FFD966`: `"There is a strong possibility that registration will start in March, so prepare to compete for JLPT registration."`
+2. **Sticky (`1:2150`)** `(3529, -922, 240×240)` `#FFC470`: `"This month you have to decide which N test you want to choose."`
+3. **Sticky (`213:479`)** `(3825, -996, 416×364)` `#FFC470`: `"This month, because I paid for the Kaiwa Basic N5/N4 class, I have to study 3 times a week after work, namely at 9 am."`
+4. **Shape (`237:492`)** `(4281, -996, 327×293)` `#FFC943`: `"On March 12th JLPT registration opens!!"`
+
+**Steps & Strategies Swimlane:**
+1. **Large Strategy Sticky (`213:494`)** `(3073, -430, 1198×691)` `#FFE299`:
+   > **More Effective Schedule Alternatives:**
+   > - February: Chapters 1-10 ✅ (DONE!)
+   > - March: Chapters 11-20 + Review Chapters 1-10
+   > - April: Chapters 21-30 + Review Chapters 11-20
+   > - May: Chapters 31-40 + Start N4 practice questions
+   > - June: Total review of Chapters 1-40 + JLPT N4 simulation practice
+   > - July: Focus on listening practice & test simulation before the exam
+   > 💡 **Why aren't Chapters 41-50 mandatory?** Chapters 41-50 mostly cover JLPT N3 material, not N4. If your main target is N4, it's better to use June for review and practice questions rather than studying new chapters.
+2. **Sticky (`282:489`)** `(4316, -430, 484×484)` `#FFE299` *(with `FigPal: duck-yellow` + `Hat Think`)*: `"Because the review of Chapters 1 to 10 is behind, I still have to catch up on the review in April."`
+
+**Results Swimlane:**
+1. **Image (`237:482` `Jadwal-2025A 1`)** `(3073, 408, 586×732)`: Official JLPT 2025A Registration Schedule Poster
+2. **Checklist Widget (`172:517` `lil todo`)** `(3696, 451, 384×723)` *(crowned by `Turnip Pointer: "March"`)*:
+   - `[x]` Minna No Nihongo Chapter 11 through Chapter 20 (10 items)
+3. **Shape (`282:486`)** `(4173, 408, 584×240)` `#FFC943` *(with giant `Thumbs up` `+35°` sticker `282:533`)*: **`"Successfully got the JLPT quota, Yeyy!!"`**
+4. **Image (`283:572` `image 2`)** `(4784, 408, 521×120)` + date tag `12 Mar 2025`: JLPT N4 Registration Confirmation Banner
+5. **Section (`550:723`)** `(4173, 699, 1069×548)` `#FFFFFF`: **`Minna No Nihongo 11 - 20 Notion`** — 10 Notion Lesson links with dates:
+   - L11 (`6 Mar`), L12 (`10 Mar`), L13 (`13 Mar`), L14 (`14 Mar`), L15 (`18 Mar`), L16 (`19 Mar`), L17 (`21 Mar`), L18 (`24 Mar`), L19 (`27 Mar`), L20 (`28 Mar 2025`).
+
+**Connectors:** `1:2157 → 237:482` | `1:2150 → 283:572` | `237:492 → 282:486` | **Cross-Month:** `282:489 (Mar) → 326:525 (Apr)`
+
+---
+
+#### M04 — April 2025 (`x: 5500 .. 7900`, width `2400 px`)
+- **Weeks:** `30/03 - 05/04` | `06/04 - 12/04` | `13/04 - 19/04` | `20/04 - 26/04` | `27/04 - 03/05`
+- **Theme Palette:** Primary `#AFF4C6`, Sticky `#B3EFBD`
+- **Milestone (`63:484`):** `(6304, -1233, 736×158)` — **`Milestone 4 "Strategi Konsistensi Belajar"`**
+
+**Tasks Swimlane:**
+1. **Sticky (`326:549`)** `(5541, -986, 550×317)` `#B3EFBD`: `"Because last month's review was close to the end of the month, this month a to do list was added to review chapters 11 - 20."`
+2. **Sticky (`517:645`)** `(6131, -996, 336×348)` `#B3EFBD` *(with `FigPal: snake-green` + `Hat Propeller`)*: `"This month the frequency of studying via Anki is much higher than Duolingo."`
+
+**Results Swimlane:**
+1. **Sticky (`326:525`)** `(5472, 368, 416×260)` `#B3EFBD` *(with `Done pencil` sticker `535:703`)*: `"I have completed Review Chapter 1-10"`
+2. **Checklist Widget (`172:639` `lil todo`)** `(5920, 467, 384×723)` *(crowned by `Turnip Pointer: "April"`)*:
+   - `[x]` Minna No Nihongo Chapter 21 through Chapter 30 (10 items)
+3. **Section (`326:1040`)** `(6327, 368, 1184×274)` `#FFFFFF`: **`Review Bab 11 - 20`** — 10 individual `To Do` checklist pills (Bab 11–20) + `Done pencil` sticker (`534:757`)
+4. **Section (`550:1148`)** `(6327, 699, 1069×548)` `#FFFFFF`: **`Minna No Nihongo 21 - 30 Notion`** — 10 Notion Lesson links with dates:
+   - L21 (`4 Apr`), L22 (`6 Apr`), L23 (`11 Apr`), L24 (`16 Apr`), L25 (`23 Apr`), L26 (`29 Apr`), L27 (`7 May`), L28 (`15 May`), L29 (`17 May`), L30 (`19 May 2025`).
+
+**Connectors:** `326:549 → 326:1040` | **Cross-Month:** `393:762 (May) → 326:824 (Apr Review Bab 11-20)`
+
+---
+
+#### M05 — May 2025 (`x: 7900 .. 10380`, width `2480 px`)
+- **Weeks:** `04/05 - 10/05` | `11/05 - 17/05` | `18/05 - 24/05` | `25/05 - 31/05`
+- **Theme Palette:** Primary `#C6FAF6`, Sticky `#B3F4EF`
+- **Milestone (`393:698`):** `(8768, -1233, 736×158)` — **`Milestone 5 "Harus lebih extra miles"`**
+
+**Tasks Swimlane:**
+1. **Shape (`393:762`)** `(7920, -960, 240×216)` `#C6FAF6`: `"On May 3rd & 4th must finish Review of Minna no Nihongo Chapter 16 - 20"`
+2. **Sticky (`438:583`)** `(8256, -971, 240×240)` `#B3F4EF`: `"Because watching YouTube channels is considered less effective and slow, there must be a new way to consume learning."`
+3. **Sticky (`438:597`)** `(8576, -960, 240×240)` `#B3F4EF`: `"It seems like asking AI to create material with writing that is tailored to the previous writing style could be a try."`
+
+**Steps & Strategies Swimlane:**
+1. **Sticky (`393:567`)** `(7697, -423, 416×408)` `#B3F4EF` *(with `No` `-10°` sticker)*:
+   > In April, Japanese language learning activities to prepare for the JLPT decreased due to several factors:
+   > - A fairly large workload in the 3rd week of April (April 17-29, 2025) due to preparations for the release of a new module on the system
+   > - A less effective learning method is Duolingo (does not include grammar, only repetitive sentence structures)
+   > - The forgotten routine "One sentence a day" was not done at all during April
+2. **Sticky (`393:568`)** `(8192, -432, 416×360)` `#B3F4EF` *(with `FigPal: boolean-blue`)*:
+   > **Plan to catch up next month :**
+   > - Ignore Ranking on Duolingo (ineffective & interferes with real goal)
+   > - Return to "one sentence a day" routine (increases kaiwa insight)
+   > - Increase Anki (kotoba) and Notion (review Minna No Nihongo)
+   > - Create a daily reminder (find app or build own reminder)
+   > - **Stop Making Excuses**
+3. **Sticky (`438:632`)** `(8687, -432, 384×406)` `#B3F4EF` *(with tilted `+20°` badge `438:646`: **`"Change of Plan !"`**)*:
+   > **To do :**
+   > - Ask GPT Chat to create a material template to be rewritten in Notion
+   > - Send previous notes to GPT to learn his writing style
+   > - Rewrite in Notion so you can catch up to Chapter 40 this month!
+4. **Prompt Sticky (`550:1725`)** `(9152, -464, 384×711)` `#B3F4EF` *(with `FigPal: intersect-blue`)*:
+   > **Prompt :** *"Buat sebuah template Materi untuk di tulis ulang di aplikasi Notion dengan pola penulisan yang sama seperti yang pernah aku tulis, dengan sumber materi dari buku Minna no Nihongo 2 Terutama di bab 31 sampai dengan 40. Aku juga melampirkan export file .md dari Notion, pelajari pola penulisan, gaya penulisan dan struktur menulis kalimat bahasa jepang dengan memisahkan 3 bagian (sentences, romaji, terjemahan bahasa indonesia). Furigana di dalam Sentence bisa ditulis rapat setelah kanji spesifik nya. Renshuu ditulis teks asli nya saja, kemudian berikan penjelasan yang komprehensif namun singkat dan padat dari masing-masing struktur pola kalimat disertai aturan pola kalimat atau syntax kalimat nya kemudian berikan contoh 2-3 kalimat setelahnya dan diakhiri dengan Catatan dan Tips JLPT terkait Pembelajaran. Buat semua di dalam bentuk Canvas dan mulai generate template materi dengan menunggu arahan selanjutnya"*
+
+**Results Swimlane:**
+1. **Checklist Widget (`206:478` `lil todo`)** `(7936, 467, 384×723)` *(crowned by `Turnip Pointer: "May"`)*:
+   - `[x]` Minna No Nihongo Chapter 31 through Chapter 40 (10 items)
+2. **Section (`327:1174`)** `(8352, 384, 1184×274)` `#FFFFFF`: **`Review Bab 21 - 30`** — 10 individual `To Do` checklist pills + `Done pencil` sticker (`534:745`)
+3. **Images (`439:695` `image 3` & `550:1762` `image 4`)** `(8352, 704, 584×272)` & `(8352, 1002, 573×250)` *(with `Love it!` `+20°` sticker)*: Screenshots of ChatGPT Canvas Notion Markdown output
+4. **Section (`550:1568`)** `(8968, 688, 1069×548)` `#FFFFFF`: **`Minna No Nihongo 31 - 40 Notion`** — 10 Notion Lesson links with dates:
+   - L31 (`21 May`), L32 (`21 May`), L33 (`22 May`), L34 (`23 May`), L35 (`24 May`), L36 (`26 May`), L37 (`28 May`), L38 (`31 May`), L39 (`31 May`), L40 (`31 May 2025`).
+
+**Connectors:** `438:583 → 438:597 → 438:632 → 550:1725 → 439:695` | `393:567 → 393:568`
+
+---
+
+#### M06 — June 2025 (`x: 10380 .. 12780`, width `2400 px`)
+- **Weeks:** `01/06 - 07/06` | `08/06 - 14/06` | `15/06 - 21/06` | `22/06 - 28/06`
+- **Theme Palette:** Primary `#FFC2EC`, Sticky `#FFA8DB`, Bold Accent `#F849C1` (white text)
+- **Milestone (`519:985`):** `(11088, -1233, 736×158)` — **`Milestone 6 "Tetap semangat walaupun keteteran"`**
+
+**Tasks Swimlane:**
+1. **Shape (`517:679`)** `(10425, -923, 256×231)` `#FFC2EC`: `"Before moving on to the next exercise, complete the review of Chapters 21 - 30."` *(Links back to May `Review Bab 21-30`)*
+2. **Shape (`517:732`)** `(10544, -714, 176×176)` `#F849C1` (`#FFFFFF` text): `"And don't forget to review Chapters 31 - 40!!"`
+3. **Sticky (`517:621`)** `(10752, -1008, 777×531)` `#FFA8DB`:
+   > **Main focus of June Study:**
+   > - JLPT N4 practice questions
+   > - Memorization of Vocabulary and Kanji
+   > - Reading practice
+   > - Listening practice
+4. **Sticky (`519:930`)** `(11568, -994, 437×252)` `#FFA8DB` *(with giant `FigPal: pufferfish-pink` `578:2162`)*: `"Continuation of learning Minna no Nihongo 41 to 50 moved to July"`
+
+**Steps & Strategies Swimlane:**
+1. **Sticky (`550:2072`)** `(10432, -432, 416×240)` `#FFA8DB`:
+   > **Daily Task :**
+   > - 午後 → Anki Flashcard N4
+   > - 午前 → Anki Flashcard N5
+   > **Notes :** While commuting to work do N4 when go to work and then N5 while going home
+2. **Shape (`550:2115`)** `(10880, -432, 176×176)` `#F849C1`: `"Use AI Assistant to create Test from Internet sources"`
+3. **Checklist Widget (`551:2248` `lil todo`)** `(10432, -114, 384×371)`:
+   - `[x]` Find Sources about past JLPT Test Sheets
+   - `[x]` Give all the Test Sheets Content to GPT so GPT would understand the goal
+4. **Link Cards:**
+   - `550:2036`: **Learn Japanese Free — JLPT N4** (`https://learnjapaneseaz.com/jlpt/jlpt-n4`)
+   - `550:2170`: **JLPT N4 - 7/2024 with Answers** (`https://learnjapaneseaz.com/jlpt-n4-7-2024.html`)
+   - `550:2223`: **Google Docs — `[Learnjapaneseaz.com]_jlpt-n4-test-7-2023.pdf`** (`https://drive.google.com/file/d/1mgvqb8NxAb5aQWGFsecjsxuPKx4fCemd/view`)
+5. **Shape (`551:2571`)** `(10944, -56, 224×176)` `#F849C1`: `"Next things, Make AI as your personal asistants to your learning journey"`
+6. **Sticky (`551:2590`)** `(11239, -56, 416×240)` `#FFA8DB`: `"Make GPTs to check and correct your answers, then make a summary of each questions appears in Minna no Nihongo’s chapter (what topics) and make a Material to Re-Learn old Topics / Chapter from every wrong answered questions"`
+7. **Shape (`551:2816`)** `(11408, -466, 160×163)` `#F849C1`: `"Use Youtube Video to practice Listening"`
+8. **YouTube Embed (`551:2763`)** `(11600, -466, 496×395)`: **`JLPT N4 JAPANESE LISTENING PRACTICE TEST 2025 WITH ANSWERS ちょうかい`** (`https://www.youtube.com/embed/v38qUhLDFTM`)
+
+**Results Swimlane:**
+1. **Section (`327:1393`)** `(10359, 400, 1184×274)` `#FFFFFF`: **`Review Bab 31 - 40`** — 10 individual `To Do` checklist pills (Bab 31–40).
+
+**Connectors:** `517:679 → 327:1174 (May)` | `517:732 → 327:1393` | `517:621 → 550:2072` | `550:2115 → 551:2248 → 551:2571 → 551:2590` | `551:2816 → 551:2763` | **Cross-Month:** `519:930 (Jun) → 607:948 (Jul)`
+
+---
+
+#### M07 — July 2025 (`x: 12780 .. 15260`, width `2480 px`)
+- **Weeks:** `29/06 - 05/07` | `06/07 - 12/07` | `13/07 - 19/07` | `20/07 - 26/07` | `27/07 - 02/08`
+- **Theme Palette:** Primary `#F24822` (white text), Sticky `#FFAFA3`, Shape `#F29B93`
+- **Milestone (`422:580`):** `(13632, -1233, 736×158)` — **`Milestone 7 "The Test"`**
+
+**Tasks Swimlane:**
+1. **Exam Card (`77:2086`, inside `Group 2313`)** `(13216, -953, 416×298)` `#F29B93` *(with `Thumbtack` & `Alert` `+15°`)*: **`"JLPT Exam Date (July 6, 2025)"`**
+2. **Sticky (`422:606`)** `(13689, -975, 416×380)` `#FFAFA3`: `"I want to start learning to make an AI / LLM Project on using Google Cloud Feature"`
+
+**Steps & Strategies Swimlane:**
+1. **Sticky (`586:955`)** `(13481, -431, 416×260)` `#FFAFA3`: **`"New Milestone : Build a product that integrating AI"`**
+
+**Results Swimlane:**
+1. **Sticky (`607:948`)** `(12800, 476, 416×292)` `#FFAFA3`: `"Due to workload from the office that requires primary focus, studying has been moved to the following month and is expected to be completed in the following month."`
+2. **Shape (`578:811`, inside `Group 2313`)** `(13408, 466, 416×192)` `#F29B93` *(with `FigPal: capybara-orange` + `Hat Red Toque` + `Hat Think`)*: **`"JLPT N4 Done, waiting for result..."`**
+3. **Image (`607:965` `image 5`)** `(13408, 720, 954×342)` + overlapping **Shape (`607:1128`)** `(13408, 720, 416×192)` `#F29B93`: **`"Currently working on the landing page"`** (AI product landing page preview)
+
+**Connectors:** `77:2086 → 578:811` | `422:606 → 586:955 → 607:965` | **Cross-Month:** `607:948 (Jul) → 206:634 (Aug lil todo)`
+
+---
+
+#### M08 — August 2025 (`x: 15260 .. 17740`, width `2480 px`)
+- **Weeks:** `03/08 - 09/08` | `10/08 - 16/08` | `17/08 - 23/08` | `24/08 - 30/08`
+- **Theme Palette:** Primary `#BD1563` (white text), Sticky `#FFA8DB`
+- **Milestone (`615:1004`):** `(16128, -1233, 736×158)` — **`Milestone 8 "Hasil dari Kerja keras"`**
+
+**Tasks Swimlane:**
+1. **Sticky (`615:1022`)** `(15456, -953, 416×320)` `#FFA8DB`: `"This month i must complete Minna no Nihongo up to Chapter 50!!!"`
+2. **Shape (`615:1105`)** `(15920, -954, 624×339)` `#BD1563` (`#FFFFFF` text): `"This month you must also create at least a program that integrates with AI / LLM"`
+3. **Shape (`615:1031`)** `(16592, -954, 464×339)` `#BD1563` (`#FFFFFF` text): **`"See the JLPT Test result in 25th August 2025"`**
+4. **Shape (`840:2633`)** `(17106, -954, 523×339)` `#BD1563` (`#FFFFFF` text): **`"26th August also have the open registration for upcoming JLPT Test in December!!!"`**
+
+**Results Swimlane:**
+1. **Checklist Widget (`206:634` `lil todo`)** `(15360, 478, 384×307)` *(crowned by `Turnip Pointer: "August"`)*:
+   - `[x]` Minna No Nihongo Chapter 41
+   - `[x]` Minna No Nihongo Chapter 42
+2. **Sticky (`628:1036`)** `(15792, 429, 416×364)` `#FFA8DB`: `"Currently there is an Agent running on the Cloud side to process Emails with LLM integration to automate replies."`
+3. **Image (`628:1070` `image 7`)** `(15952, 950, 549×209)`: Cloud Email AI/LLM Agent Workflow Screenshot
+4. **Sticky (`629:1281`)** `(16234, 430, 429×371)` `#FFA8DB`: `"Because Minna no Nihongo is not yet completely finished, we will try to pay it off in installments over the next month."`
+5. **Hero Certificate Image (`615:1121` `image 6`)** `(16753, 455, 738×600)` *(Celebration cluster: `Nailed it!`, `Hat Sparkles` ×2, `Wow` `-15°`)*: **Official JLPT N4 PASSED Result Certificate!**
+6. **Image (`840:2658` `image 10`)** `(17376, 1087, 459×158)`: JLPT N3 December 2025 Registration Confirmation
+
+**Connectors:** `615:1022 → 206:751` | `206:634 → 629:1281 → 672:1159 (Sep)` | `615:1105 → 628:1036 → 628:1070` | `615:1031 → 615:1121` | `840:2633 → 840:2658`
+
+---
+
+#### M09 — September 2025 (`x: 17740 .. 20140`, width `2400 px`)
+- **Weeks:** `31/08 - 06/09` | `07/09 - 13/09` | `14/09 - 20/09` | `21/09 - 27/09`
+- **Theme Palette:** Primary `#6915BD` (white text), Sticky `#D3BDFF`
+- **Milestone (`629:1273`):** `(18576, -1233, 736×158)` — **`Milestone 9 "1st Month into the N3"`**
+
+**Tasks Swimlane:**
+1. **Shape (`638:1123`)** `(17776, -1023, 624×281)` `#6915BD`: `"This month I have to study Japanese more intensively!!"`
+2. **Sticky (`638:1110`)** `(18566, -1023, 612×502)` `#D3BDFF`:
+   > **Main Task in this month :**
+   > - Learn Nihongo Sou Matome N3
+   > - Continue Learn N3 Kanji
+   > - Attending class in 7 p.m. (not mandatory)
+   > - Re-learn Katakana
+   > - Continue Minna no Nihongo in weekend maybe ?
+
+**Steps & Strategies Swimlane:**
+1. **Sticky (`638:1237`)** `(17776, -436, 416×240)` `#D3BDFF`: `"I have registered for private classes to get Job Matching so that the possibility of going to Japan increases."`
+2. **Sticky (`638:1264`)** `(17776, -176, 416×240)` `#D3BDFF`: `"Even though I am not required to attend all the beginner classes, I will try to attend and pay attention."`
+3. **Shape (`638:1331`)** `(18224, -436, 464×240)` `#6915BD`: `"Nihongo Sou Matome N3 in 7 p.m."`
+4. **Shape (`638:1299`)** `(18224, -176, 464×281)` `#6915BD`: `"Daily N3 Kanji using Anki App while commuting (40 + 40 Minutes)"`
+5. **Shape (`638:1357`)** `(18784, -176, 464×240)` `#6915BD`: `"Re-learn Katakana in duolingo"`
+
+**Results Swimlane:**
+1. **Shape (`672:1159`)** `(17955, 606, 464×240)` `#6915BD`: `"Decided to continue Minna no Nihongo in October..."` *(Accompanied by `FigPal: egg-yellow` + `Hat Angry` + Speech Bubble `Group 2322`: `"You better not slacking again next time"`!)*
+2. **Sticky (`655:1099`)** `(18560, 367, 416×240)` `#D3BDFF`: `"So i learn Nihongo Sou Matome N3 with GPT helps to generate a material for me to taking the notes"` *(Accompanied by `FigPal: pen-grey` + `Hat Question` + Speech Bubble `Group 2318`: `"How does it work?"`)*
+3. **Sticky (`655:1321`)** `(18560, 688, 396×528)` `#D3BDFF`:
+   > "Ok, First i found this Material while searching in the internet for the knowledge base for GPT’s to consume. Next, i prompt GPT’s to consume all my founded material on the internet and also my previous notes from Notion to mimic my writing template. I also explain to the GPT’s what i want to achieve and how this knowledge must be consumed, so the AI could focus on the important things that it should aim when. Lastly i order GPT’s to generate / write the material in my writing style so i could re-write it again in my Notion"
+   *(Accompanied by Speech Bubble `Group 2320`: `"I’m currently finished 24 Chapters"`)*
+4. **Section (`672:1339`)** `(19081, 415, 1081×804)` `#FFFFFF`: **`Nihongo Sou Matome N3`** — 3-column grid of **24 Notion Day Links** (`Day 1` to `Day 24`, dated `2 Sept 2025` → `30 Sept 2025`!).
+
+**Connectors:** `638:1110 → 638:1237, 638:1331, 638:1299, 638:1357, 672:1159` | **Cross-Month:** `672:1159 (Sep) → 629:1097 (Oct lil todo)`
+
+---
+
+#### M10 — October 2025 (`x: 20140 .. 22620`, width `2480 px`)
+- **Weeks:** `28/09 - 04/10` | `05/10 - 11/10` | `12/10 - 18/10` | `19/10 - 25/10` | `26/10 - 01/11`
+- **Theme Palette:** Primary `#FF9E42`, Sticky `#FFD3A8`, Speech Bubble `#FFE0C2` *(Halloween Orange!)*
+- **Milestone (`663:1161`):** `(20960, -1233, 736×158)` — **`Milestone 10 "2nd Month into the N3"`**
+
+**Tasks Swimlane:**
+1. **Shape (`525:1211`)** `(20176, -1008, 336×158)` `#FF9E42`: `"This October is recommended to take the TOEFL test"`
+2. **Sticky (`525:1177`)** `(20176, -839, 465×318)` `#FFD3A8`:
+   > 🎯 **Best Recommendation: October 2025**
+   > **Reason:** After JLPT N4 (July), relax in Aug; start TOEFL in Sep; October is the sweet spot before JLPT N3 sprint (Dec).
+   > **Pros:** Not too close to JLPT N3; TOEFL results ready for year-end/early-next-year CV/portfolio.
+3. **Shape (`663:1237`)** `(20525, -1008, 116×159)` `#FF9E42`: `"I’m subscribed to GPT Plus for 3 Months!"`
+4. **Shape (`663:1188`)** `(20654, -1008, 272×487)` `#FF9E42`: `"This month i have to be more consistent with grammar practice and reading practice"`
+5. **Sticky (`663:1262`)** `(20939, -1008, 465×268)` `#FFD3A8`:
+   > 🎯 **Big To do this Month :**
+   > - Daily Sentence from GPTs
+   > - Generate Bunpou from GPTs
+   > - Focusing on Dokkai
+6. **Halloween Trading Card (`771:1996` `Magic Card 1`)** `(21711, -982, 416×403)`: **"Spooky Wolf"** — *"Wolf that stare at you spookily. Fun Fact: This wolf is spooky"*
+7. **Urgent Sticky (`700:1204`)** `(22128, -1011, 465×466)` `#FFD3A8` *(with `Thumbtack` `+75°` & `Alert` `+15°`)*:
+   > **Very Important Task :**
+   > Build your CV in English and Japanese!!!
+   > In **October 31** You must Submit your English CV and Japanese CV to **jobconnect Rakuten Online Interview!!!**
+
+**Steps & Strategies Swimlane:**
+1. **Halloween Trading Card (`771:2857` `Magic Card 2`)** `(20654, -445, 416×409)`: **"Lizard Man ?"** — *"Humanoid Lizard shape figure man wearing red hood. Fun Fact: his favourite snack actually salad"*
+2. **Widget (`771:1796` `Pumpkin carving`)** `(21571, 72, 392×264)` + Carved Pumpkin Image (`771:1820`, `179×159`)
+3. **Sticky (`700:1427`)** `(22069, -325, 465×442)` `#FFD3A8`:
+   > **Steps to do :**
+   > - Discuss with GPT’s about your upcoming task about new Opportunity
+   > - Discussing how to build the best CV for English and Japanese with GPTs
+   > - Discuss your CV with your sensei
+   > - Discuss how to mensetsu with your Sensei
+
+**Results Swimlane:**
+1. **Checklist Widget (`629:1097` `lil todo`)** `(20192, 415, 384×619)` *(crowned by `Turnip Pointer: "Oct"` + `Intended behavior` sticker)*:
+   - `[x]` Minna No Nihongo Chapter 43 through Chapter 50 (8 items — **BOOK COMPLETED!!**)
+2. **Section (`676:2313`)** `(20630, 415, 726×804)` `#FFFFFF`: **`Nihongo Sou Matome N3 Part 2`** — 12 Notion Day Links (`Day 25` to `Day 36`, dated `2 Oct 2025` → `8 Oct 2025`!) + `Point` sticker (`771:2735`)
+3. **3 Chained Dokkai Checklists** *(with `ThumbsUp` `-15°` sticker `771:2780`)*:
+   - `Group 2323` (`771:1219` + bubble `"Dokkai"`): **Week 1 Day 1 – Day 6** (6 items)
+   - `Group 2324` (`771:1613` + bubble `"Dokkai"`): **Week 2 Day 1 – Day 6** *(same 6-day height `515px`)*
+   - `Group 2325` (`771:1708` + bubble `"Dokkai"`): **Week 3 Day 1 – Day 6** *(same 6-day height `515px`)*
+4. **Checklist Widget (`700:1257` `lil todo`)** `(22278, 396, 384×431)`: Connected from `700:1427` — CV & Rakuten Interview Preparation checklist (~4–5 items).
+
+**Connectors:** `525:1211 → 525:1177` | `663:1262 → 771:1219 → 771:1613 → 771:1708` | `700:1204 → 700:1427 → 700:1257`
+
+---
+
+#### M11 — November 2025 (`x: 22620 .. 25020`, width `2400 px`)
+- **Weeks:** `02/11 - 08/11` | `09/11 - 15/11` | `16/11 - 22/11` | `23/11 - 29/11`
+- **Theme Palette:** Primary `#5AD8CC`, Sticky `#B3F4EF`
+- **Milestone (`765:1215`):** `(23440, -1233, 736×158)` — **`Milestone 11 "Last Month into the N3"`**
+
+**Tasks Swimlane:**
+1. **Sticky (`765:1225`)** `(22704, -1011, 687×396)` `#B3F4EF`: `"Me and GPTs decided to build a 4 week sprint to prepare for the exam"`
+2. **Shape (`796:2452`)** `(24224, -784, 176×176)` `#5AD8CC`: `"I need a formal suit for the job fair"`
+3. **Shape (`753:1206`)** `(24512, -1011, 464×256)` `#5AD8CC`: `"I Decided to go to this Job Fair in 29 November 2025 — https://japaninternshipglobal.go.jp/jobfair/forindonesians"`
+
+**Steps & Strategies Swimlane:**
+1. **Image (`797:5301` `image 9`)** `(22705, -448, 948×480)`: ChatGPT 4-Week JLPT N3 Exam Sprint Schedule Screenshot
+2. **Link Card (`797:5320`)** `(23184, -464, 480×84)` *(pinned with `Thumbtack` `797:5352`)*: Notion — **`"Belajar itu susah banget"`** (`https://www.notion.so/rmdhn-learnings/Belajar-itu-susah-banget-29dd06b0409280f89b7dc2a7eb243fad?source=copy_link`)
+3. **Image (`796:2509` `image 8`)** `(23824, -432, 1152×349)`: Formal Suit Shopping / Job Fair Outfit Reference
+
+**Results Swimlane (4-Week Exam Sprint Columns):**
+Four side-by-side weekly `lil todo` checklists (`384×567` each, fanned out from `image 9`), each guarded by a unique **FigPal + Hat** companion:
+1. **Week 1 Todo (`797:5364`)** `(22768, 557)` — Guarded by `FigPal: bird-blue` + `Hat Think`
+2. **Week 2 Todo (`797:5526`)** `(23422, 557)` — Guarded by `FigPal: capybara-red` + `Hat Plant` (`-10°`)
+3. **Week 3 Todo (`798:5612`)** `(24076, 557)` — Guarded by `FigPal: duck-yellow` + `Hat Propeller` (`-10°`)
+4. **Week 4 Todo (`798:5804`)** `(24730, 557)` — Guarded by `FigPal: elephant-grey` + `Hat Lightbulb` (`+10°`, visually spanning into Dec edge!)
+
+**Connectors:** `765:1225 → 797:5301 → [797:5364, 797:5526, 798:5612, 798:5804]` | `753:1206 → 796:2452 → 796:2509`
+
+---
+
+#### M12 — December 2025 (`x: 25020 .. 27500`, width `2480 px`)
+- **Weeks:** `30/11 - 06/12` | `07/12 - 13/12` | `14/12 - 20/12` | `21/12 - 27/12` | `28/12 - 03/01`
+- **Theme Palette:** Minimalist High-Contrast **Pure White `#FFFFFF`** cards with crisp black ink (`#000000`) — visually representing the calm, decisive climax of Year 2025!
+- **Milestone (`840:2579`):** `(25840, -1233, 736×158)` — **`Milestone 12 "The Test to Prove Everything"`**
+
+**Tasks Swimlane:**
+1. **Exam Card (`840:2570`)** `(25504, -1011, 304×466)` `#FFFFFF` *(with `Thumbtack` & `Alert` `+15°`)*: **`"JLPT N3 — 07/12/2025"`**
+2. **Card (`881:2990`)** `(25904, -1010, 480×466)` `#FFFFFF` *(with `Needs thought` sticker)*: `"The rest of December is focusing on works and Passion Project"`
+
+**Results Swimlane:**
+1. **Card (`840:2759`)** `(25424, 573, 464×355)` `#FFFFFF` *(with `FigPal: capybara-orange` + `Hat Pink Toque` + `Hat Think` — direct visual callback to July's N4 waiting scene!)*: **`"JLPT N3 Done, waiting for result..."`**
+
+**Connectors:** `840:2570 → 840:2759` | **DRAMATIC CROSS-YEAR CONNECTOR (`974:3119`):** `840:2759 (Dec 2025) ───► 974:3036 (Jan 2026 JLPT N3 Result Certificate!!)`
+
+---
+
+### YEAR 2026 (Q1) — Banner: `New Milestones`
+- **Banner Plaque (`849:2735`):** Speech bubble `(27536, -1804, 1120×226)`, fill `#C2E5FF`, text `New Milestones` (`#1E1E1E`), crowned by Blue Ribbon **`Customizable award: "The Big League"`** (`849:3091`).
+- **Design Shift in 2026:** The layout transitions from exploratory sticky notes into a **structured 3-Tier OKR Flow** (`Task Pillar Boxes` → `Actionable Strategy Boxes` → `Success Criteria Sticky` → `Results & Todo`).
+
+---
+
+#### M13 — January 2026 (`x: 27500 .. 29980`, width `2480 px`)
+- **Weeks:** `04/01 - 10/01` | `11/01 - 17/01` | `18/01 - 24/01` | `25/01 - 31/01`
+- **Theme Palette:** Vibrant Hot Pink `#F849C1` (white text), Sticky `#FFA8DB`
+- **Milestone (`852:2845`):** `(28304, -1233, 736×158)` — **`Milestone 13 "The Foundation of Speaking"`**
+
+**Tasks Swimlane (4 Pillar Blocks, `352×324` each, `#F849C1`):**
+1. **`Practice`** (`853:3293`)
+2. **`自己紹介`** (`853:3316`)
+3. **`Listening`** (`853:3322`)
+4. **`Rerun Learning`** (`901:2990`)
+
+**Steps & Strategies Swimlane:**
+1. **Box (`852:3055`)** `#F849C1`: **Daily routine (min 5 days/week):** 10–15 min shadowing (Nihongo con Teppei / easy Japanese) + 5–10 min self-talk about your day, work, feelings.
+2. **Box (`852:3105`)** `#F849C1`: **Answer 5 basic mensetsu questions with notes:** `自己紹介をしてください` / `長所と短所は何ですか` / `今の仕事で何を担当していますか` / `今までで一番大変だった仕事は何ですか` / `なぜ日本で働きたいですか`.
+3. **Box (`852:3098`)** `#F849C1`: **Solid Jiko-shoukai (2 versions):** Short (30–40s small talk) & Interview (60–90s). Criteria: no reading, max 1–2 forgotten words, recorded ≥3 times.
+4. **Box (`852:3120`)** `#F849C1`: **Listening mensetsu exposure:** Watch ≥8–10 Japanese interview videos (HR / 転職 / 就活) in January; log phrases in Notion.
+5. **Box (`901:3026`)** `#F849C1`: **Rerun learning:** Write Hiragana, Katakana, and Kanji.
+6. **Success Criteria Sticky (`852:3200`)** `#FFA8DB`: All answers drafted in Notion (JP + romaji + ID); speak ≥3 fluently from cues; no reading; recorded ≥3 times.
+
+**Results Swimlane:**
+1. **Checklist Widget (`863:3265` `lil todo`)** `(27472, 432, 384×563)`: January Q1 Speaking & Mensetsu checklist.
+2. **Sticky (`946:2996`)** `(27530, 1040, 267×154)` `#FFA8DB`:
+   > **Upcoming Projects Ideas :**
+   > - Movie Booking App (showcase favourite movies)
+   > - Music, Podcast & Audiobook player app (showcase music)
+   > - Coffee App? Implement the Burma App
+3. **Speech Bubble (`920:3099`)** `#F849C1`: **`"Good Videos to Watch"`** pointing to 2 YouTube Embeds:
+   - `920:3073`: **`会話のアドバイス/Get better slowly (Japanese Podcast)`** (`https://www.youtube.com/embed/C9VabhxOPbA`)
+   - `921:3177`: **`言語学習に必要なこと/ Language training to learn to speak`** (`https://www.youtube.com/embed/S3I_sUtcN_E`)
+4. **Hero Certificate Image (`974:3036` `image 11`)** `(28752, 487, 545×661)` *(Connected from Dec 2025! Celebration stickers: `Hat Sparkles` `175°`, `Thumbs Up Cherries`, `Ooh` `-10°`)*: **JLPT N3 Result Certificate Reveal!!**
+
+---
+
+#### M14 — February 2026 (`x: 29980 .. 32220`, width `2240 px`)
+- **Weeks:** `01/02 - 07/02` | `08/02 - 14/02` | `15/02 - 21/02` | `22/02 - 28/02`
+- **Theme Palette:** Electric Blue `#3DADFF` (white text), Sticky `#A8DAFF`
+- **Milestone (`852:2866`):** `(30736, -1233, 736×158)` — **`Milestone 14 "Mensetsu Mentality"`**
+
+**Tasks Swimlane (3 Pillar Blocks, `352×324` each, `#3DADFF`):**
+1. **`Answering`** (`854:3425`)
+2. **`Explaining`** (`854:3431`)
+3. **`Questioning`** (`854:3446`)
+
+**Steps & Strategies Swimlane:**
+1. **Box (`854:3476`)** `#3DADFF`: **10 Mensetsu Questions ready:** `志望動機を教えてください` / `あなたの強みは何ですか` / `チームでの役割は何が多いですか` / `失敗した経験とそこから学んだことは何ですか` / `5年後、どのようになっていたいですか`.
+2. **Box (`854:3501`)** `#3DADFF`: **Current job description:** Position & role, main tech stack (`VB.NET`, `C#`, `Flutter`, etc.), daily tasks.
+3. **Box (`854:3519`)** `#3DADFF`: **1–2 project stories ready:** Top picks: `Project DMS internal / IPE`, `Project insentif operator / sistem laporan tertentu`. Structure: `「プロジェクトの背景 → 自分の役割 → 困ったこと → どう対応したか → 結果」`.
+4. **Box (`854:3566`)** `#3DADFF`: **Min 2× 15-min mock interviews** + reverse questions (company, tech, benefits).
+5. **Success Criteria Sticky (`854:3491`)** `#A8DAFF`: All 10 Q&As in Notion; ≥7/10 spoken from bullets; 2–3 min non-stop work intro; ≥2 recorded sessions; 1.5–2 min project story; evaluation ("3 things worked well, 3 to improve").
+
+**Results Swimlane:**
+1. **Checklist Widget (`863:3491` `lil todo`)** `(30016, 487, 384×659)`: February Mensetsu checklist.
+2. **Sticky (`988:3098`)** `(30480, 409, 448×509)` `#A8DAFF`:
+   > "From 19th Jan to 23rd Feb, i’m focusing on finishing the JTC class in the last moments. The results of taking the JTC class are as follows:"
+   > - Finished draft 1 Rirekisho (履歴書)
+   > - Finished draft 1 Shokureki (職務経歴書)
+   > - Finished Mensetsu Questions (50 Questions)
+   > - Knowing about Mensetsu etiquette
+
+---
+
+#### M15 — March 2026 (`x: 32220 .. 34700`, width `2480 px`)
+- **Weeks:** `01/03 - 07/03` | `08/03 - 14/03` | `15/03 - 21/03` | `22/03 - 28/03` | `29/03 - 31/03`
+- **Theme Palette:** Fresh Green `#66D575` (black text), Sticky `#B3EFBD`
+- **Milestone (`852:2885`):** `(33040, -1233, 736×158)` — **`Milestone 15 "Real, Fluency and Confidence"`**
+
+**Tasks Swimlane:**
+1. **3 Pillar Blocks (`#66D575`):** **`Full mock Interview`** (`863:2986`) | **`Refinement`** (`863:2949`) | **`Self-assessment`** (`863:3015`)
+2. **North Star Quote (`852:3019`)** `#66D575`: *"“Q1 2026 dianggap sukses jika aku bisa melakukan 20–30 menit mock mensetsu dalam bahasa Jepang (campur sedikit Inggris jika perlu) dengan percaya diri, mencakup jiko-shoukai, penjelasan job, dan 10 pertanyaan interview umum.”"*
+3. **Final Definition of Done (`852:2917`)** `(34112, -1030, 544×510)` `#66D575`:
+   - `自己紹介` 1–2 min without script using `丁寧語`
+   - Explain current job (role, tech stack, tasks) in 2–3 min Japanese
+   - Answer ≥10 mensetsu questions without reading full notes
+   - Present 1–2 key projects (`背景 → 役割 → 課題 → 対応 → 結果`)
+   - ≥3 full 20–30 min mock interviews (recorded & reviewed)
+   - Understand ≥70% of slow–medium Japanese interviewer speech
+
+**Steps & Strategies Swimlane:**
+1. **Box (`863:3033`)** `#66D575`: **Full mock interview 20–30 min (3×):** 3–5m jiko-shoukai + 10–15m Q&A + 5m project & closing.
+2. **Box (`863:3042`)** `#66D575`: **Refinement of 10 core questions:** Polish grammar, reduce `"eee... ano..."`, add concrete examples (`具体的な例`).
+3. **Box (`863:3049`)** `#66D575`: **Listening mensetsu:** Min 10 hours total interview / keigo / business Japanese content.
+4. **Box (`863:3068`)** `#66D575`: **Self-assessment akhir in Notion:** What I can do now, what's still hard, next steps after March (sensei, more mocks, TOEIC).
+5. **Success Criteria Sticky (`863:3077`)** `#B3EFBD`: ≥3 full mocks; by mock #3 answer from muscle memory without freezing; 1 real work example per answer; 70–80% satisfaction on playback; reuse ≥10 frequent phrases.
+
+**Results Swimlane:**
+1. **Checklist Widget (`863:3615` `lil todo`)** `(32256, 557, 384×471)`: March Final Readiness checklist.
+
+---
+
+## 6. Below-Timeline Archive (`y >= 1324`): "Kata Chat GPT" & Job Opportunities
+
+Below the main swimlanes live **8 deep-dive vertical columns** (`#D9B8FF` purple stickies + `Chat bubble` Q&A instances + 2 structured tables). In the portfolio web app, surface these via a sleek **"AI Mentor Log / Career Research" button** at the bottom of the corresponding month column:
+
+| Anchored Month | Column Title | Prompt / Content Summary |
+|---|---|---|
+| **M01 Jan 2025** | `Kata Chat GPT` (`37:424`) | Complete 8-pillar JLPT Study Resources Guide (Vocab, Kanji, Grammar, Listening, Reading, Speaking, Mock Exams, Daily Study Plan). |
+| **M02 Feb 2025** | `Kata Chat GPT` (`37:1095`) | Weekly Study Schedule (Mon–Fri 2h, Sat–Sun 4h) + **9-Row Resource Frequency Table (`37:1162`)** + Monthly KPIs. |
+| **M03 Mar 2025** | `Listed New Opportunity` (`109:192`) | Pink sticky pinned by giant `Thumbtack` (`109:201`) listing Japan tech career portals: **RiseFor Career, Money Forward, Woven by Toyota, Rakuten (Fullstack & Android), Indeed JP, Wantedly, Findy Code, Mercari**. |
+| **M04 Apr 2025** | `Kata Chat GPT` (`170:6434`) | 5-Month Accelerated JLPT N4 Roadmap (Feb → June) tailored for full-time working developers. |
+| **M05 May 2025** | `Kata Chat GPT` (`310:520`) | Japan Fullstack Developer Salary Benchmark (4 yrs exp: C#, Kotlin/Java Android, Flutter, VB.NET, SQL Server, Figma) — **¥5M–¥8M/year (~¥416k–¥666k/mo)**. |
+| **M06 Jun 2025** | `Kata Chat GPT` (`522:1004`) | 3-Part AI Career Strategy: (1) How Japanese recruiters evaluate JLPT level vs sub-scores, (2) Integrating Kaiwa into N3 prep, (3) Multi-Focus Strategy + **6-Row Focus Table (`522:1143`)** & AI/LLM Portfolio Project Ideas. |
+| **M07 Jul 2025** | `Kata Chat GPT` (`616:1013`) | Complete JLPT N3 Roadmap (Aug → Dec 7, 2025) built around *Nihongo Sou Matome N3*. |
+| **M08 Aug 2025** | `Kata Chat GPT` (`655:1514`) | Live Example of AI-Generated Notion Grammar Note: **Day 24 (`〜つまり / 〜そのため / 〜その結果 / 〜なぜなら`)**. |
+
+---
+
+## 7. Implementation Blueprint for `Vite + TypeScript + Three.js + Lenis`
+
+### 7.1 Recommended Hybrid Rendering Architecture (Why Hybrid Beats Pure WebGL Textures)
+This timeline has **hundreds of crisp English, Indonesian, and Japanese (`漢字・ひらがな・カタカナ`) text blocks**, clickable Notion links, and playable YouTube embeds.
+- **Layer 1 — Three.js WebGL Background Canvas (`position: fixed; inset: 0; z-index: 0`):**
+  - Infinite subtle FigJam dot-grid shader plane that shifts tint smoothly to match the **current active Month's HEX theme** (`THREE.Color.lerp()`).
+  - 3D floating ambient geometric particles / soft glow orbs & glowing **3D `TubeGeometry` / `Line2` animated connector paths** connecting milestones across months (especially the epic Dec 2025 → Jan 2026 JLPT N3 reveal beam!).
+  - Interactive 3D tilted holographic meshes for **Magic Cards (`Spooky Wolf`, `Lizard Man ?`)**, **Award Ribbon (`The Big League`)**, and floating **3D Sticker/FigPal Planes** with mouse-raycast spring physics!
+- **Layer 2 — Synchronized Spatial Board Stage (`CSS3DRenderer` OR Lenis-Driven 3D-Transformed DOM Track at `z-index: 1`):**
+  - Renders crisp DOM/HTML cards (Stickies with realistic paper fold shadow, Shapes, Notion Link Grid Cards, interactive `lil todo` checklists, YouTube embeds, and SVG die-cut Stickers/Stamps/FigPals) positioned using the exact `FigJam (x, y, w, h)` layout inside each Month column (`width = month.width * scale`).
+  - Applies subtle **velocity-based 3D skew/parallax (`rotateY`, `translateZ`)** fed directly from Lenis's `velocity` value!
+- **Layer 3 — Fixed Portfolio HUD (`z-index: 10`):**
+  - **Top Sticky Year/Month Timeline Scrubber:** Displays `2025` / `2026` pill switchers + `M01`–`M15` clickable progress dots + current active Milestone title (`Milestone X — "..."`).
+  - **Zoom / View Mode Toggle:** `"Timeline Cruise"` (100% readable) vs `"Bird's-Eye Overview"` (zoomed-out FigJam canvas mode) + `"AI Mentor Archive"` drawer button.
+
+### 7.2 Lenis Smooth Scroll → Horizontal Three.js Camera Sync
+Use a vertical scroll spacer (or native horizontal Lenis with wheel-to-horizontal mapping) so both trackpad gestures and desktop mouse wheels glide effortlessly across the 15-month track:
+
+```ts
+// src/core/scrollSync.ts
+import Lenis from 'lenis';
+import * as THREE from 'three';
+
+export interface TimelineCameraController {
+  lenis: Lenis;
+  progress: number;       // 0.0 (Jan 2025) -> 1.0 (Mar 2026)
+  velocity: number;
+  currentMonthIndex: number;
+  jumpToMonth: (monthIndex: number) => void;
+}
+
+export function createTimelineScroll(
+  totalWorldWidth: number,
+  camera: THREE.PerspectiveCamera,
+  onUpdate: (progress: number, velocity: number, worldX: number) => void
+) {
+  const lenis = new Lenis({
+    duration: 1.35,
+    easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+    orientation: 'vertical', // Standard mouse wheel drives horizontal timeline cleanly
+    gestureOrientation: 'both',
+    smoothWheel: true,
+    wheelMultiplier: 1.1,
+  });
+
+  function raf(time: number) {
+    lenis.raf(time);
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const progress = THREE.MathUtils.clamp(lenis.scroll / maxScroll, 0, 1);
+    const worldX = progress * totalWorldWidth;
+
+    // Smooth camera glide + subtle velocity banking
+    camera.position.x = THREE.MathUtils.lerp(camera.position.x, worldX, 0.12);
+    camera.rotation.y = THREE.MathUtils.clamp(-lenis.velocity * 0.0008, -0.08, 0.08);
+
+    onUpdate(progress, lenis.velocity, camera.position.x);
+    requestAnimationFrame(raf);
+  }
+  requestAnimationFrame(raf);
+  return lenis;
+}
+```
+
+### 7.3 Core TypeScript Data Schema (`src/data/timeline.types.ts`)
+```ts
+export type SwimlaneId = 'header' | 'milestones' | 'tasks' | 'steps' | 'results';
+
+export type CardKind =
+  | 'milestone'
+  | 'sticky'
+  | 'shape'
+  | 'todo_widget'
+  | 'notion_section'
+  | 'review_section'
+  | 'youtube_embed'
+  | 'link_unfurl'
+  | 'image_card'
+  | 'speech_bubble';
+
+export type StickerCategory =
+  | 'stamp'
+  | 'status_sticker'
+  | 'reaction_sticker'
+  | 'turnip_pointer'
+  | 'figpal'
+  | 'hat'
+  | 'magic_card'
+  | 'award_ribbon';
+
+export interface Bounds2D {
+  x: number;      // Raw FigJam X
+  y: number;      // Raw FigJam Y
+  w: number;
+  h: number;
+  rot?: number;   // Degrees
+}
+
+export interface TimelineItem {
+  id: string;
+  monthId: string; // e.g. '2025-01' .. '2026-03'
+  lane: SwimlaneId;
+  kind: CardKind;
+  bounds: Bounds2D;
+  fillHex: string;
+  textHex?: string;
+  title?: string;
+  body?: string;
+  url?: string;
+  checklist?: { label: string; done: boolean; date?: string }[];
+  links?: { label: string; url: string; date?: string }[];
+  imagePlaceholder?: string; // Semantic description for asset replacement
+}
+
+export interface StickerInstance {
+  id: string;
+  monthId: string;
+  lane: SwimlaneId;
+  category: StickerCategory;
+  assetKey: string;         // e.g. 'figpal-capybara-orange', 'stamp-thumbs-up', 'sticker-done-pencil'
+  label?: string;           // e.g. 'February', 'The Big League', 'Spooky Wolf'
+  bounds: Bounds2D;
+  zOffset: number;          // 0.35 - 0.55 for 3D float parallax
+}
+
+export interface ConnectorEdge {
+  id: string;
+  fromNodeId: string;
+  toNodeId: string;
+  crossMonth?: boolean;
+  crossYear?: boolean;      // True for 974:3119 (Dec 2025 -> Jan 2026 JLPT N3 Reveal!)
+  style: 'elbowed' | 'straight';
+  endCap: 'arrow' | 'circle' | 'none';
+}
+
+export interface MonthDivision {
+  id: string;               // '2025-01' .. '2026-03'
+  index: number;            // 1..15
+  year: 2025 | 2026;
+  monthName: string;
+  xStart: number;
+  xEnd: number;
+  width: number;
+  weeks: string[];
+  milestoneTitle: string;
+  themePrimaryHex: string;
+  themeStickyHex: string;
+  themeTextHex: string;
+  items: TimelineItem[];
+  stickers: StickerInstance[];
+  aiMentorArchive?: {
+    title: string;
+    promptSummary: string;
+    highlights: string[];
+  };
+}
+```
+
+### 7.4 Suggested Vite Project Directory Structure
+```text
+portfolio-timeline/
+├── index.html
+├── package.json            # vite, typescript, three, @types/three, lenis
+├── src/
+│   ├── main.ts             # Entry: boot Three.js scene, DOM/CSS3D stage, Lenis & HUD
+│   ├── styles/
+│   │   ├── tokens.css      # 15 monthly HEX themes + FigJam paper shadows & dot-grid
+│   │   └── timeline.css    # Swimlane tracks, die-cut sticker animations, HUD styles
+│   ├── data/
+│   │   ├── timeline.types.ts
+│   │   ├── months-2025.ts  # M01–M12 structured data from Section 5
+│   │   ├── months-2026.ts  # M13–M15 structured data from Section 5
+│   │   ├── stickers.ts     # All 72 stickers/stamps/FigPals from Section 4
+│   │   └── connectors.ts   # Intra-month & cross-year connector edges
+│   ├── three/
+│   │   ├── SceneManager.ts     # WebGLRenderer, Camera, dynamic month-color fog/dot-grid
+│   │   ├── ConnectorLayer.ts   # Glowing animated 3D elbowed paths between nodes
+│   │   └── StickerFXLayer.ts   # 3D holographic Magic Cards, Award ribbon & celebration particles
+│   ├── components/
+│   │   ├── TimelineBoard.ts    # Maps FigJam coordinates -> responsive swimlane DOM stage
+│   │   ├── StickerSprite.ts    # Custom SVG/Canvas renderer for Stamps, FigPals, Hats & Pointers
+│   │   ├── TodoWidget.ts       # Interactive FigJam "lil todo" card component
+│   │   ├── MonthHud.ts         # Sticky 2025/2026 Year Switcher + M01–M15 Minimap + Zoom toggle
+│   │   └── DetailModal.ts      # Lightbox for Certificates, YouTube players, & ChatGPT Mentor Logs
+│   └── core/
+│       └── scrollSync.ts       # Lenis smooth scroll <-> Three.js camera & CSS parallax
+```
+
+### 7.5 Key Portfolio UX & Polish Directives for Google AI Studio
+1. **Year Transition Moment (`M12 Dec 2025` → `M13 Jan 2026`):** Create a dramatic visual threshold at `x = 27500` where the minimalist white December 2025 canvas bursts into the electric `"New Milestones / The Big League"` 2026 Q1 zone, with an animated golden/pink glowing connector beam carrying the user's eye from `"JLPT N3 Done, waiting for result..."` straight into the framed **JLPT N3 Certificate Reveal**!
+2. **Replaceable Real Media Slots:** Every `[IMG]` card (`schedule-01`, Bogor Festival photos, Duolingo progress screenshots, JLPT N4 Certificate `image 6`, Cloud Email LLM Agent `image 7`, JLPT N3 Certificate `image 11`) should render as a realistic styled polaroid/frame placeholder with a clean `public/assets/...` path map so Rio can drop in the real PNGs effortlessly.
+3. **Interactive Hover & Click:** Clicking any `Notion Lesson` card opens the real extracted `notion.so` URL; clicking any `YouTube` card opens an inline playable iframe modal; hovering any `FigPal + Hat` mascot triggers a spring bounce and reveals its contextual quip (e.g., Angry Egg: *"You better not slacking again next time"*!).
+4. **Responsive & Accessible:** Support mouse wheel, trackpad two-finger swipe, keyboard `←` / `→` arrows to step month-by-month, and an automatic vertical-accordion fallback on narrow mobile viewports (`< 768px`).

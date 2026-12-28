@@ -1,7 +1,16 @@
 // Shared zero-dependency SEO metadata & build-time prerender registry
 // Consumed by both Vite build-time prerendering and runtime React head sync.
 
-export type SeoRouteId = 'overview' | 'projects' | 'social' | 'notes' | 'graph' | 'about' | 'archive' | 'notFound';
+export type SeoRouteId =
+  | 'overview'
+  | 'projects'
+  | 'social'
+  | 'notes'
+  | 'graph'
+  | 'timeline'
+  | 'about'
+  | 'archive'
+  | 'notFound';
 
 export const SITE_URL = 'https://rmdhn.vercel.app';
 export const SITE_NAME = 'RMDHN — Rio Ramadhan Portfolio';
@@ -178,6 +187,23 @@ export const ROUTE_SEO_SPECS: Record<SeoRouteId, RouteSeoSpec> = {
       <main>
         <h1>Neural Constellation Graph — Rio Ramadhan</h1>
         <p>Fullscreen interactive constellation view for Nikki Mainichi and Engineering Index notes. Return to <a href="/notes">/notes</a> to browse all notes and audio logs.</p>
+      </main>
+    `,
+  },
+  timeline: {
+    id: 'timeline',
+    path: '/notes/timeline',
+    outFile: 'notes/timeline.html',
+    priority: '0.75',
+    robots: 'index, follow',
+    title: 'Japanese 0 → N3 1-Year Roadmap Timeline — Rio Ramadhan (RMDHN)',
+    description:
+      'Interactive fullscreen horizontal milestone timeline documenting Rio Ramadhan’s 1-year Japanese learning journey from Zero Kana to JLPT N3 (Jan 2025 – Jan 2026) with galaxy dust backdrop and Sagittarius constellation easter egg.',
+    ogType: 'website',
+    noscriptHtml: `
+      <main>
+        <h1>Japanese 0 → N3 · 1-Year Milestone Timeline — Rio Ramadhan</h1>
+        <p>Chronological 12-month Japanese roadmap from Zero Kana to JLPT N4 (Aug 2025) and JLPT N3 (Jan 2026) while working full-time. Return to <a href="/notes">/notes</a> for engineering logs and the neural knowledge graph.</p>
       </main>
     `,
   },

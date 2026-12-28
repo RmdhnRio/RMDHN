@@ -1,8 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, BookOpen, CheckCircle2, Network, Search, Table2, X } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  CheckCircle2,
+  Compass,
+  Maximize2,
+  Network,
+  Search,
+  Table2,
+  X,
+} from 'lucide-react';
 import { Locale, TRANSLATIONS } from '../i18n/translations';
 import { LEARNING_NOTES, LearningNote, STUDY_TRACKERS } from '../data/portfolioData';
 import { ENGINEERING_LOGS } from '../data/optimizationData';
+import {
+  FIGMA_TIMELINE_BOARD_URL,
+  JAPANESE_ROADMAP_STATS,
+  JAPANESE_TIMELINE_MILESTONES,
+} from '../data/japaneseTimelineData';
 import { TechnicalLeaderCallout } from './NegativeSpaceGlyphs';
 import { AsciiHoverText } from './AsciiHoverText';
 import { ScrollReveal } from './ScrollReveal';
@@ -15,6 +31,7 @@ interface NotesPageProps {
   isDark: boolean;
   soundEnabled: boolean;
   onOpenFullscreenGraph?: (dataset: GraphDataset) => void;
+  onOpenFullscreenTimeline?: () => void;
 }
 
 const TOPICS: Array<'all' | LearningNote['topic']> = [
@@ -36,6 +53,12 @@ const EXTRA_COPY: Record<
     logsTitle: string;
     logsSubtitle: string;
     openLog: string;
+    timelineEyebrow: string;
+    timelineTitle: string;
+    timelineSubtitle: string;
+    expandTimeline: string;
+    directFigJam: string;
+    timelineScrollHint: string;
   }
 > = {
   en: {
@@ -48,6 +71,13 @@ const EXTRA_COPY: Record<
     logsSubtitle:
       'Dated logs documenting architecture migrations, SEO engineering, and Japanese study cadence—open evidence of consistent iteration.',
     openLog: 'Inspect',
+    timelineEyebrow: 'JAPANESE 0 → N3 // 1-YEAR MILESTONE ROADMAP',
+    timelineTitle: 'From Zero Kana to JLPT N3 in 12 Months.',
+    timelineSubtitle:
+      'Documented month-by-month sprint from Jan 2025 to Jan 2026 alongside full-time engineering. Open the fullscreen horizontal cosmic timeline or inspect the original FigJam board directly.',
+    expandTimeline: 'Open Horizontal Timeline',
+    directFigJam: 'Direct Link · FigJam Board',
+    timelineScrollHint: 'Fullscreen horizontal Lenis warp view + hidden constellation',
   },
   id: {
     audioEyebrow: 'CATATAN AUDIO // LATIHAN MENSETSU SINKRON',
@@ -59,6 +89,13 @@ const EXTRA_COPY: Record<
     logsSubtitle:
       'Log bertanggal yang merekam migrasi arsitektur, optimasi SEO, dan disiplin belajar bahasa Jepang sebagai bukti konsistensi.',
     openLog: 'Lihat',
+    timelineEyebrow: 'BAHASA JEPANG 0 → N3 // ROADMAP 1 TAHUN',
+    timelineTitle: 'Timeline Belajar Jepang: 0 hingga JLPT N3 dalam 1 Tahun.',
+    timelineSubtitle:
+      'Peta milestone bulan demi bulan dari Jan 2025 hingga lulus JLPT N3 pada Jan 2026 di sela pekerjaan penuh waktu. Perluas ke mode horizontal layar penuh atau buka langsung board FigJam.',
+    expandTimeline: 'Perluas Timeline Horizontal',
+    directFigJam: 'Direct Link · Board FigJam',
+    timelineScrollHint: 'Mode horizontal layar penuh dengan Lenis warp & rasi bintang tersembunyi',
   },
   jp: {
     audioEyebrow: '音声ノート // 面接リスニング＆リード・アロング',
@@ -70,6 +107,13 @@ const EXTRA_COPY: Record<
     logsSubtitle:
       'アーキテクチャ刷新、SEOプリレンダー実装、日本語学習の記録を時系列で公開しています。',
     openLog: '詳細',
+    timelineEyebrow: '日本語 0 → N3 // 1年間学習ロードマップ',
+    timelineTitle: 'ゼロから1年でJLPT N3到達までのタイムライン。',
+    timelineSubtitle:
+      '2025年1月から2026年1月のN3合格まで、フルタイム開発と並行した12ヶ月間の軌跡。全画面横スクロール表示またはFigJamボード本体へ直接アクセスできます。',
+    expandTimeline: '全画面横タイムラインを開く',
+    directFigJam: 'FigJam ボードへ直接移動',
+    timelineScrollHint: '全画面横スクロール・Lenisワープ演出＆隠し星座付き',
   },
 };
 
@@ -78,6 +122,7 @@ export function NotesPage({
   isDark,
   soundEnabled,
   onOpenFullscreenGraph,
+  onOpenFullscreenTimeline,
 }: NotesPageProps) {
   const t = TRANSLATIONS[locale].notes;
   const extra = EXTRA_COPY[locale];
@@ -151,88 +196,7 @@ export function NotesPage({
         </p>
       </section>
 
-      {/* Active Study Sprint Progress Trackers — Hairline 0px Matrix */}
-      <section className="space-y-6">
-        <ScrollReveal className="border-b border-[#141413]/18 pb-4 dark:border-white/14">
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#C9561E] dark:text-[#F47C3C]">
-            {t.trackerEyebrow}
-          </p>
-          <h2 className="mt-1.5 font-display text-2xl font-extrabold uppercase tracking-[-0.025em] text-[#141413] sm:text-3xl dark:text-[#F4F1EA]">
-            {t.trackerTitle}
-          </h2>
-        </ScrollReveal>
-
-        <div className="grid grid-cols-1 gap-px border border-[#141413]/20 bg-[#141413]/20 sm:grid-cols-2 lg:grid-cols-4 dark:border-white/16 dark:bg-white/16">
-          {STUDY_TRACKERS.map((tracker) => {
-            const isAmber = tracker.accent === 'amber';
-            return (
-              <div
-                key={tracker.id}
-                className="flex h-full flex-col justify-between bg-[#FAF8F3] p-6 dark:bg-[#0D1014]"
-              >
-                <div>
-                  <div className="flex items-center justify-between font-mono text-[11px]">
-                    <span
-                      className={
-                        isAmber
-                          ? 'font-bold text-[#C9561E] dark:text-[#F47C3C]'
-                          : 'font-bold text-[#008A60] dark:text-[#34F5B5]'
-                      }
-                    >
-                      {tracker.code}
-                    </span>
-                    <span className="font-bold tabular-nums text-[#141413] dark:text-[#F4F1EA]">
-                      {tracker.progress}%
-                    </span>
-                  </div>
-
-                  <h3 className="mt-3 font-display text-base font-extrabold uppercase leading-snug tracking-[-0.015em] text-[#141413] dark:text-[#F4F1EA]">
-                    {tracker.title[locale]}
-                  </h3>
-
-                  <p className="mt-2 text-xs leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
-                    {tracker.milestone[locale]}
-                  </p>
-                </div>
-
-                {/* Sharp 0px Progress Meter */}
-                <div className="mt-6 h-2 w-full bg-[#141413]/12 dark:bg-white/12">
-                  <div
-                    className={`h-full ${
-                      isAmber
-                        ? 'bg-[#C9561E] dark:bg-[#F47C3C]'
-                        : 'bg-[#008A60] dark:bg-[#34F5B5]'
-                    }`}
-                    style={{ width: `${tracker.progress}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Dedicated Audio Study Notes Card (Mensetsu Prep + Synchronized Read-Along Transcript) */}
-      <section className="space-y-6">
-        <ScrollReveal className="border-b border-[#141413]/18 pb-4 dark:border-white/14">
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#008A60] dark:text-[#34F5B5]">
-            {extra.audioEyebrow}
-          </p>
-          <h2 className="mt-1.5 font-display text-2xl font-extrabold uppercase tracking-[-0.025em] text-[#141413] sm:text-3xl dark:text-[#F4F1EA]">
-            {extra.audioTitle}
-          </h2>
-        </ScrollReveal>
-
-        <ScrollReveal delayMs={60}>
-          <AudioNotePlayerCard
-            locale={locale}
-            isDark={isDark}
-            soundEnabled={soundEnabled}
-          />
-        </ScrollReveal>
-      </section>
-
-      {/* Neural Knowledge Graph (POC) + Filterable Knowledge Base Table */}
+      {/* 01. Neural Knowledge Graph · Notion (Placed immediately after Hero H1) + Filterable Table */}
       <section className="space-y-6">
         <ScrollReveal>
           <div className="border border-[#141413]/22 bg-[#FAF8F3] p-5 sm:p-7 dark:border-white/18 dark:bg-[#0D1014]">
@@ -423,6 +387,245 @@ export function NotesPage({
               </div>
             )}
           </div>
+        </ScrollReveal>
+      </section>
+
+      {/* 02. Japanese 0 -> N3 · 1-Year Milestone Timeline Section (Slightly Dark Cosmic V2 Plate) */}
+      <section className="space-y-6">
+        <ScrollReveal className="border-b border-[#141413]/18 pb-4 dark:border-white/14">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+            <div>
+              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#008A60] dark:text-[#34F5B5]">
+                {extra.timelineEyebrow}
+              </p>
+              <h2 className="mt-1.5 font-display text-2xl font-extrabold uppercase tracking-[-0.025em] text-[#141413] sm:text-3xl dark:text-[#F4F1EA]">
+                {extra.timelineTitle}
+              </h2>
+              <p className="mt-2 max-w-[64ch] text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                {extra.timelineSubtitle}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onOpenFullscreenTimeline && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playKeyClick(soundEnabled);
+                    onOpenFullscreenTimeline();
+                  }}
+                  className="press-scale subtle-neon-ring inline-flex items-center gap-2 border border-[#141413] bg-[#141413] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#F4F1EA] transition-colors hover:border-[#008A60] hover:bg-[#008A60] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:border-[#F4F1EA] dark:hover:bg-[#F4F1EA] whitespace-nowrap cursor-pointer"
+                >
+                  <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>{extra.expandTimeline}</span>
+                </button>
+              )}
+
+              <a
+                href={FIGMA_TIMELINE_BOARD_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => playHoverTick(soundEnabled)}
+                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 border border-[#C9561E] bg-[#C9561E]/10 px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#C9561E] transition-colors hover:bg-[#C9561E] hover:text-[#F4F1EA] dark:border-[#F47C3C] dark:bg-[#F47C3C]/10 dark:text-[#F47C3C] dark:hover:bg-[#F47C3C] dark:hover:text-[#08090B] whitespace-nowrap"
+              >
+                <span>{extra.directFigJam}</span>
+                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+              </a>
+            </div>
+          </div>
+        </ScrollReveal>
+
+        <ScrollReveal delayMs={60}>
+          <div className="relative overflow-hidden border border-[#141413]/25 bg-[#080B11] p-6 text-[#F4F1EA] sm:p-8 dark:border-white/18">
+            {/* Subtle V2 Corner Marks & Restrained Cosmic Tint */}
+            <span aria-hidden="true" className="absolute left-0 top-0 h-3 w-3 bg-[#34F5B5]" />
+            <span aria-hidden="true" className="absolute bottom-0 right-0 h-3 w-3 bg-[#F47C3C]" />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_14%_18%,rgba(52,245,181,0.08),transparent_42%),radial-gradient(circle_at_88%_76%,rgba(244,124,60,0.07),transparent_42%)]"
+            />
+
+            <div className="relative space-y-6">
+              {/* Top 15-Month Roadmap Summary Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/12 pb-4 font-mono text-[11px]">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span className="font-bold text-[#34F5B5]">
+                    {JAPANESE_ROADMAP_STATS.boardName}
+                  </span>
+                  <span aria-hidden="true" className="text-white/25">
+                    //
+                  </span>
+                  <span className="tabular-nums text-[#B9B5AA]">
+                    {JAPANESE_ROADMAP_STATS.duration[locale]}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums text-[#9A9891]">
+                  <span>{JAPANESE_ROADMAP_STATS.chaptersCount}</span>
+                  <span>·</span>
+                  <span>{JAPANESE_ROADMAP_STATS.swimlanesCount}</span>
+                  <span>·</span>
+                  <span className="font-semibold text-[#F47C3C]">
+                    {JAPANESE_ROADMAP_STATS.archiveCount}
+                  </span>
+                </div>
+              </div>
+
+              {/* 4-Stage Authentic Preview Matrix (Click any chapter to launch fullscreen horizontal timeline) */}
+              <div className="grid grid-cols-1 gap-px border border-white/14 bg-white/14 md:grid-cols-2 xl:grid-cols-4">
+                {[
+                  JAPANESE_TIMELINE_MILESTONES[0],
+                  JAPANESE_TIMELINE_MILESTONES[7],
+                  JAPANESE_TIMELINE_MILESTONES[12],
+                  JAPANESE_TIMELINE_MILESTONES[14],
+                ].map((stage) => (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    onClick={() => {
+                      if (onOpenFullscreenTimeline) {
+                        playKeyClick(soundEnabled);
+                        onOpenFullscreenTimeline();
+                      }
+                    }}
+                    className="group relative flex h-full flex-col justify-between bg-[#0B0F17] p-5 text-left transition-colors hover:bg-[#101622] cursor-pointer"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-0 top-0 h-[3px]"
+                      style={{ backgroundColor: stage.themeHex }}
+                    />
+                    <div>
+                      <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
+                        <span
+                          className="font-bold uppercase tracking-[0.14em]"
+                          style={{ color: stage.themeHex }}
+                        >
+                          {stage.code} // {stage.monthLabel[locale]}
+                        </span>
+                        <span className="truncate uppercase text-[#7E8492]">
+                          {stage.highlights[0]}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-3 font-display text-sm font-extrabold uppercase leading-snug tracking-[-0.015em] text-[#F4F1EA] group-hover:text-[#34F5B5] transition-colors">
+                        “{stage.milestoneTitle}”
+                      </h3>
+
+                      <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[#9A9891]">
+                        {stage.summary[locale]}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-3 font-mono text-[10px] text-[#7E8492]">
+                      <span className="truncate uppercase">{stage.phaseTag}</span>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[#34F5B5] transition-transform duration-150 group-hover:translate-x-1" />
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {/* Bottom Hint Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1 font-mono text-[10.5px] text-[#8B909C]">
+                <span className="inline-flex items-center gap-2">
+                  <Compass className="h-3.5 w-3.5 text-[#34F5B5]" strokeWidth={1.75} />
+                  <span>{extra.timelineScrollHint}</span>
+                </span>
+                {onOpenFullscreenTimeline && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playKeyClick(soundEnabled);
+                      onOpenFullscreenTimeline();
+                    }}
+                    className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.12em] text-[#34F5B5] hover:underline cursor-pointer"
+                  >
+                    <span>8 MILESTONES →</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </ScrollReveal>
+      </section>
+
+      {/* 03. Active Study Sprint Progress Trackers — Hairline 0px Matrix */}
+      <section className="space-y-6">
+        <ScrollReveal className="border-b border-[#141413]/18 pb-4 dark:border-white/14">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#C9561E] dark:text-[#F47C3C]">
+            {t.trackerEyebrow}
+          </p>
+          <h2 className="mt-1.5 font-display text-2xl font-extrabold uppercase tracking-[-0.025em] text-[#141413] sm:text-3xl dark:text-[#F4F1EA]">
+            {t.trackerTitle}
+          </h2>
+        </ScrollReveal>
+
+        <div className="grid grid-cols-1 gap-px border border-[#141413]/20 bg-[#141413]/20 sm:grid-cols-2 lg:grid-cols-4 dark:border-white/16 dark:bg-white/16">
+          {STUDY_TRACKERS.map((tracker) => {
+            const isAmber = tracker.accent === 'amber';
+            return (
+              <div
+                key={tracker.id}
+                className="flex h-full flex-col justify-between bg-[#FAF8F3] p-6 dark:bg-[#0D1014]"
+              >
+                <div>
+                  <div className="flex items-center justify-between font-mono text-[11px]">
+                    <span
+                      className={
+                        isAmber
+                          ? 'font-bold text-[#C9561E] dark:text-[#F47C3C]'
+                          : 'font-bold text-[#008A60] dark:text-[#34F5B5]'
+                      }
+                    >
+                      {tracker.code}
+                    </span>
+                    <span className="font-bold tabular-nums text-[#141413] dark:text-[#F4F1EA]">
+                      {tracker.progress}%
+                    </span>
+                  </div>
+
+                  <h3 className="mt-3 font-display text-base font-extrabold uppercase leading-snug tracking-[-0.015em] text-[#141413] dark:text-[#F4F1EA]">
+                    {tracker.title[locale]}
+                  </h3>
+
+                  <p className="mt-2 text-xs leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                    {tracker.milestone[locale]}
+                  </p>
+                </div>
+
+                {/* Sharp 0px Progress Meter */}
+                <div className="mt-6 h-2 w-full bg-[#141413]/12 dark:bg-white/12">
+                  <div
+                    className={`h-full ${
+                      isAmber
+                        ? 'bg-[#C9561E] dark:bg-[#F47C3C]'
+                        : 'bg-[#008A60] dark:bg-[#34F5B5]'
+                    }`}
+                    style={{ width: `${tracker.progress}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 04. Dedicated Audio Study Notes Card (Mensetsu Prep + Synchronized Read-Along Transcript) */}
+      <section className="space-y-6">
+        <ScrollReveal className="border-b border-[#141413]/18 pb-4 dark:border-white/14">
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#008A60] dark:text-[#34F5B5]">
+            {extra.audioEyebrow}
+          </p>
+          <h2 className="mt-1.5 font-display text-2xl font-extrabold uppercase tracking-[-0.025em] text-[#141413] sm:text-3xl dark:text-[#F4F1EA]">
+            {extra.audioTitle}
+          </h2>
+        </ScrollReveal>
+
+        <ScrollReveal delayMs={60}>
+          <AudioNotePlayerCard
+            locale={locale}
+            isDark={isDark}
+            soundEnabled={soundEnabled}
+          />
         </ScrollReveal>
       </section>
 

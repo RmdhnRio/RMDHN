@@ -72,6 +72,11 @@ const UiVersionArchivePage = lazy(() =>
 const NeuralKnowledgeGraph = lazy(() =>
   import('./components/NeuralKnowledgeGraph').then((m) => ({ default: m.NeuralKnowledgeGraph }))
 );
+const JapaneseTimelineFullscreen = lazy(() =>
+  import('./components/JapaneseTimelineFullscreen').then((m) => ({
+    default: m.JapaneseTimelineFullscreen,
+  }))
+);
 
 type ViewMode = 'console' | 'brief';
 type GraphTransitionPhase =
@@ -107,6 +112,11 @@ function resolveRouteFromLocation(): { route: SeoRouteId; rawPath: string } {
   // Standalone unlisted Neural Constellation Graph route (strictly accessed via Notes / Nikki & Engineering Index)
   if (cleanPath === '/notes/graph') {
     return { route: 'graph', rawPath: '/notes/graph' };
+  }
+
+  // Standalone Fullscreen Horizontal Japanese 0 -> N3 1-Year Timeline
+  if (cleanPath === '/notes/timeline') {
+    return { route: 'timeline', rawPath: '/notes/timeline' };
   }
 
   // Footer-only full-page UI Version Archive (V1 preservation)
@@ -325,7 +335,7 @@ export default function App() {
 
   // Initialize Snappy Lenis Smooth Scroll strictly in Console Mode (zero React state updates per tick!)
   useEffect(() => {
-    if (viewMode === 'brief' || activeRoute === 'archive') return;
+    if (viewMode === 'brief' || activeRoute === 'archive' || activeRoute === 'timeline') return;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion) return;
 
@@ -368,11 +378,17 @@ export default function App() {
     return () => window.removeEventListener('scroll', onNativeScroll);
   }, [viewMode, activeRoute, syncScrollVisuals]);
 
-  // Pause Lenis while onboarding, inquiry modal, or fullscreen deep-space graph is active
+  // Pause Lenis while onboarding, inquiry modal, fullscreen deep-space graph, or horizontal timeline is active
   useEffect(() => {
     const lenis = lenisRef.current;
     if (!lenis) return;
-    if (showOnboarding || inquiryModalOpen || activeRoute === 'graph' || graphTransition !== 'idle') {
+    if (
+      showOnboarding ||
+      inquiryModalOpen ||
+      activeRoute === 'graph' ||
+      activeRoute === 'timeline' ||
+      graphTransition !== 'idle'
+    ) {
       lenis.stop();
     } else {
       lenis.start();
@@ -485,6 +501,35 @@ export default function App() {
 
     graphTransitionTimersRef.current = [commitTimer, revealTimer, settleTimer];
   }, [soundEnabled, clearGraphTransitionTimers]);
+
+  // Enter & exit Fullscreen Horizontal Japanese 0 -> N3 Timeline (/notes/timeline)
+  const handleOpenFullscreenTimeline = useCallback(() => {
+    playKeyClick(soundEnabled);
+    clearGraphTransitionTimers();
+    setGraphTransition('idle');
+    setActiveRoute('timeline');
+    setAttemptedPath('/notes/timeline');
+    if (window.location.pathname !== '/notes/timeline' || window.location.hash) {
+      window.history.pushState(null, '', '/notes/timeline');
+    }
+    syncScrollVisuals(0);
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(0, { immediate: true });
+    } else {
+      window.scrollTo({ top: 0 });
+    }
+  }, [soundEnabled, clearGraphTransitionTimers, syncScrollVisuals]);
+
+  const handleExitFullscreenTimeline = useCallback(() => {
+    playKeyClick(soundEnabled);
+    setActiveRoute('notes');
+    setAttemptedPath('/notes');
+    if (window.location.pathname !== '/notes' || window.location.hash) {
+      window.history.pushState(null, '', '/notes');
+    }
+    syncScrollVisuals(0);
+    window.scrollTo({ top: 0 });
+  }, [soundEnabled, syncScrollVisuals]);
 
   const navigateToPage = useCallback(
     (page: PageId) => {
@@ -662,7 +707,11 @@ export default function App() {
   };
 
   const isRecessedUnderOnboarding = showOnboarding && !onboardingExiting;
-  const isV2InteractiveSurface = !showOnboarding && activeRoute !== 'graph' && activeRoute !== 'archive';
+  const isV2InteractiveSurface =
+    !showOnboarding &&
+    activeRoute !== 'graph' &&
+    activeRoute !== 'timeline' &&
+    activeRoute !== 'archive';
 
   if (embedConfig.isNotionEmbed && activeRoute === 'notes') {
     return (
@@ -903,6 +952,27 @@ export default function App() {
           )}
         </main>
       </>
+    );
+  }
+
+  // Dedicated Standalone Fullscreen Horizontal Japanese 0 -> N3 Timeline (/notes/timeline — NO Header / NO Footer)
+  if (activeRoute === 'timeline') {
+    return (
+      <main id="main-content" className="fixed inset-0 z-30 h-dvh w-screen overflow-hidden bg-[#070A10] text-[#F4F1EA]">
+        <Suspense
+          fallback={
+            <div className="flex h-full w-full items-center justify-center bg-[#070A10] font-mono text-xs tracking-[0.14em] text-[#9A958B] uppercase">
+              Charting 0 → N3 cosmic timeline...
+            </div>
+          }
+        >
+          <JapaneseTimelineFullscreen
+            locale={locale}
+            soundEnabled={soundEnabled}
+            onExit={handleExitFullscreenTimeline}
+          />
+        </Suspense>
+      </main>
     );
   }
 
@@ -1742,6 +1812,7 @@ export default function App() {
                   isDark={isDark}
                   soundEnabled={soundEnabled}
                   onOpenFullscreenGraph={handleEnterFullscreenGraph}
+                  onOpenFullscreenTimeline={handleOpenFullscreenTimeline}
                 />
               )}
 
