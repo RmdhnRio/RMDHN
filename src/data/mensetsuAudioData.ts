@@ -17,6 +17,7 @@ export interface AudioStudyNote {
   durationSec: number;
   recordedDate: string;
   language: string;
+  isDefault?: boolean;
   eyebrow: Record<Locale, string>;
   title: Record<Locale, string>;
   subtitle: Record<Locale, string>;
@@ -56,12 +57,20 @@ export function splitJapaneseCueForProgress(
   let activeEnd = Math.min(total, cursor + windowSize);
 
   // Snap activeStart back slightly to avoid splitting mid-alphanumeric token
-  while (activeStart > 0 && /[A-Za-z0-9./_-]/.test(chars[activeStart - 1]) && /[A-Za-z0-9./_-]/.test(chars[activeStart])) {
+  while (
+    activeStart > 0 &&
+    /[A-Za-z0-9./_-]/.test(chars[activeStart - 1]) &&
+    /[A-Za-z0-9./_-]/.test(chars[activeStart])
+  ) {
     activeStart -= 1;
   }
 
   // Snap activeEnd forward across alphanumeric tokens or stop neatly at punctuation
-  while (activeEnd < total && /[A-Za-z0-9./_-]/.test(chars[activeEnd - 1]) && /[A-Za-z0-9./_-]/.test(chars[activeEnd])) {
+  while (
+    activeEnd < total &&
+    /[A-Za-z0-9./_-]/.test(chars[activeEnd - 1]) &&
+    /[A-Za-z0-9./_-]/.test(chars[activeEnd])
+  ) {
     activeEnd += 1;
   }
 
@@ -77,9 +86,471 @@ export function splitJapaneseCueForProgress(
   };
 }
 
-export const MENSETSU_AUDIO_NOTE: AudioStudyNote = {
-  id: 'sankyo-mensetsu-prep-01',
+export const TECHNOPRO_AUDIO_NOTE: AudioStudyNote = {
+  id: 'technopro-it-mensetsu-prep-01',
   code: 'AUD-01',
+  audioSrc: '/assets/aistudio/Generated_Audio_December_23__2026_-_4_32PM_a2d4a907.ogg',
+  durationSec: 1287.75,
+  recordedDate: '2026-12',
+  language: 'JA (N3–N2)',
+  isDefault: true,
+  eyebrow: {
+    en: 'Audio Study Notes · Mensetsu Preparation',
+    id: 'Catatan Audio · Persiapan Mensetsu',
+    jp: '音声学習ノート · 面接対策',
+  },
+  title: {
+    en: 'TechnoPro IT Co. — Full Japanese Mock Interview',
+    id: 'TechnoPro IT (株式会社テクノプロ・IT社) — Simulasi Mensetsu Lengkap',
+    jp: '株式会社テクノプロ・IT社 — 模擬面接フルセッション',
+  },
+  subtitle: {
+    en: '30-question Japanese interview drill covering Web/Open systems, .NET 8 Clean Architecture CMS release, Go microservices migration, SQL Server tuning, CI/CD, and CDA career plan — synchronized verbatim with audio.',
+    id: 'Latihan wawancara kerja Jepang 30 pertanyaan seputar sistem Web/Open, rilis CMS .NET 8 Clean Architecture, migrasi microservices Go, tuning SQL Server, CI/CD, dan rencana karier CDA — transkrip sinkron langsung dengan audio.',
+    jp: 'Web・オープン系志望動機、.NET 8 Clean Architecture CMS本番リリース、Goマイクロサービス移行、SQL改善、CI/CD、CDAキャリア計画まで全30問を収録。音声と完全同期するリード・アロング字幕付き。',
+  },
+  speakerLabels: {
+    en: {
+      interviewer: 'Interviewer · TechnoPro IT',
+      candidate: 'Rio Ramadhan',
+    },
+    id: {
+      interviewer: 'Pewawancara · TechnoPro IT',
+      candidate: 'Rio Ramadhan',
+    },
+    jp: {
+      interviewer: '面接官 · テクノプロ・IT社',
+      candidate: 'リオ・ラマダン',
+    },
+  },
+  // Exact verbatim 60-cue SRT transcript from TechnoPro_IT_Mensetsu_JP_Only_0a4e7136.srt
+  cues: [
+    {
+      id: 1,
+      start: 0.0,
+      end: 11.18,
+      speaker: 'interviewer',
+      text: '本日はお忙しい中、株式会社テクノプロ・IT社の面接にお越しいただき、ありがとうございます。リラックスしてお話しくださいね。ではまず、自己紹介をお願いします。',
+    },
+    {
+      id: 2,
+      start: 11.77,
+      end: 43.38,
+      speaker: 'candidate',
+      text: 'リオ・ラマダンと申します。インドモービル・グループで5年間、フルスタック開発者として働いています。C#・.NETやSQL ServerのWeb・業務システム、AndroidやFlutterのアプリ、そしてGo APIやCI/CDまで、設計からリリースまで担当してきました。本日は、これまで5年間の経験を御社のWeb・オープン系プロジェクトでどう活かせるかお話しできれば嬉しいです。よろしくお願いいたします。',
+    },
+    {
+      id: 3,
+      start: 43.72,
+      end: 52.03,
+      speaker: 'interviewer',
+      text: 'ありがとうございます。なぜ日本で働きたいですか。今の会社から転職する理由も教えてください。',
+    },
+    {
+      id: 4,
+      start: 52.62,
+      end: 78.78,
+      speaker: 'candidate',
+      text: '日本の品質や時間・ルールを大切にする文化がとても好きだからです。中学のアニメと大学の日本文化コミュニティで興味を持ちました。今の会社でも5年間たくさんの経験を積みましたが、もっと大きな日本のIT環境で自分のスキルを伸ばしたいと考えました。自分と家族の将来のためにも、日本で長く働いてチームに貢献したいです。',
+    },
+    {
+      id: 5,
+      start: 79.27,
+      end: 86.58,
+      speaker: 'interviewer',
+      text: 'なるほど、よく分かりました。数あるIT企業の中で、なぜテクノプロ・IT社に応募されましたか。',
+    },
+    {
+      id: 6,
+      start: 87.07,
+      end: 130.18,
+      speaker: 'candidate',
+      text: '一番の理由は、ボギーさんの紹介と社員インタビュー・VOICEを見て、「徹底的にエンジニア」とエンジニアをとても大切にする文化に魅力を感じたからです。さらに、約900社のクライアントがあるので、私のC#・.NETやSQL、モバイルの経験をWeb・オープン系や業務システムですぐ活かせると思いました。また、CDA制度や研修・資格サポートがあるので、日本語N2と技術を伸ばしながら長く貢献したいです。',
+    },
+    {
+      id: 7,
+      start: 130.52,
+      end: 143.03,
+      speaker: 'interviewer',
+      text: '承知しました。社員のボギー・スティアワンさんからのご紹介ですね。どのようなご関係で、当社についてどんな話を聞きましたか。',
+    },
+    {
+      id: 8,
+      start: 143.22,
+      end: 175.18,
+      speaker: 'candidate',
+      text: 'ボギーさんはインドネシアの知り合いのエンジニアで、日本で働くことについて相談したのをきっかけにご紹介いただきました。御社はエンジニアへのサポートがしっかりしていて、いろいろなプロジェクトで技術を伸ばせる環境だと聞きました。自分でもVOICEや社員インタビューを読んで、ここなら安心して長く成長できると思い応募しました。',
+    },
+    {
+      id: 9,
+      start: 175.47,
+      end: 187.98,
+      speaker: 'interviewer',
+      text: 'ありがとうございます。自社開発の会社ではなく、なぜ客先常駐（派遣・請負）の当社を選びましたか。',
+    },
+    {
+      id: 10,
+      start: 188.27,
+      end: 218.83,
+      speaker: 'candidate',
+      text: '一番の理由は、転職しなくても、いろいろな大手企業のプロジェクトや新しい技術を経験できるからです。私は新しい技術や環境を早く覚えるのが強みなので、いろいろな現場で市場価値を高めたいです。御社は営業や技術チーム、CDAのサポートがしっかりしているので、クライアント先でも安心してチャレンジできると思いました。',
+    },
+    {
+      id: 11,
+      start: 219.17,
+      end: 232.93,
+      speaker: 'interviewer',
+      text: 'なるほど、よく分かりました。履歴書に「Web・オープン系」が第一希望とありますが、なぜですか。業務系の案件は大丈夫ですか。',
+    },
+    {
+      id: 12,
+      start: 233.02,
+      end: 268.98,
+      speaker: 'candidate',
+      text: '私の5年間の経験は、C#・.NETのWebアプリ、API、Android・Flutterのモバイル開発がメインなので、Web・オープン系が一番即戦力になれると思ったからです。もちろん、業務系も大丈夫です。インドモービルで採用・研修管理や法務管理、インセンティブ計算など業務システムを4年間作ってきました。Web・オープン系を第一希望にしつつ、経験を活かせる業務系プロジェクトも柔軟にご相談したいです。',
+    },
+    {
+      id: 13,
+      start: 269.62,
+      end: 286.23,
+      speaker: 'interviewer',
+      text: '承知しました。勤務地は東京・大阪がご希望ですね。もしほかの地域のプロジェクトになった場合はどうですか。',
+    },
+    {
+      id: 14,
+      start: 286.32,
+      end: 303.73,
+      speaker: 'candidate',
+      text: 'Web・オープン系のプロジェクトが多く、生活もしやすいので、東京と大阪を第一希望にしています。ただ、スキルが伸びるプロジェクトであれば、周辺の地域やリモートワークも含めて柔軟にご相談したいです。',
+    },
+    {
+      id: 15,
+      start: 304.27,
+      end: 311.03,
+      speaker: 'interviewer',
+      text: 'ありがとうございます。あなたの長所と短所は何ですか。',
+    },
+    {
+      id: 16,
+      start: 311.22,
+      end: 335.83,
+      speaker: 'candidate',
+      text: '長所は、新しいスキルを早く覚えてすぐ仕事で使えることです。例えば、Goを覚えてすぐマイクロサービスのAPIとDB設計を担当しました。短所は、気をつけすぎて、全部のチェックに時間がかかりすぎることです。今はAIでダブルチェックをして、ミスを防ぎながら速く仕事を終わらせています。',
+    },
+    {
+      id: 17,
+      start: 336.37,
+      end: 350.03,
+      speaker: 'interviewer',
+      text: 'なるほど、よく分かりました。チームで働いた経験はありますか。もしチームで意見が違った時はどうしますか。',
+    },
+    {
+      id: 18,
+      start: 350.37,
+      end: 372.28,
+      speaker: 'candidate',
+      text: 'はい、いつも3人から5人のチームで働いており、ほかのチームとも設計を合わせながら早めに報連相をしています。意見が違う時は、まず相手の考えをしっかり聞いてから、感情ではなく事実や図で丁寧に説明します。最終的には、チームで決まった方針を大切にして、プロとして協力します。',
+    },
+    {
+      id: 19,
+      start: 372.72,
+      end: 376.23,
+      speaker: 'interviewer',
+      text: '承知しました。今までの仕事の経験を教えてください。',
+    },
+    {
+      id: 20,
+      start: 376.42,
+      end: 411.13,
+      speaker: 'candidate',
+      text: 'インドモービルで5年間、C#・.NETとSQL ServerのWebシステム、Kotlin・Java・Flutterのモバイルアプリ、そしてJenkinsの自動デプロイ（CI/CD）を作ってきました。最近は、古いモノリス（VB.NET 2008）のシステムを、Go・Next.js・SQL Serverのマイクロサービスに変えるプロジェクトを担当しています。3人のチームで、業務の整理・データベース設計・GoのバックエンドAPI開発まで担当しました。',
+    },
+    {
+      id: 21,
+      start: 411.72,
+      end: 422.68,
+      speaker: 'interviewer',
+      text: 'ありがとうございます。志望動機にある「.NET 8（Clean Architecture）のCMS本番リリース」について詳しく教えてください。',
+    },
+    {
+      id: 22,
+      start: 422.87,
+      end: 458.28,
+      speaker: 'candidate',
+      text: '警備スタッフのスケジュールを管理するWeb CMS（Indomobil MCA）を.NET 8（ASP.NET Core MVC）で作り、2026年10月に本番リリースしました。古いモノリスからClean Architectureの4つの層に分けて、DapperでSQL Serverとつなぎ、Microsoft GraphでOneDrive連携も作りました。DockerとJenkinsの自動デプロイにも対応し、これから機能を追加しやすいガイドラインも整えました。',
+    },
+    {
+      id: 23,
+      start: 459.02,
+      end: 468.38,
+      speaker: 'interviewer',
+      text: 'なるほど、よく分かりました。レガシーシステムのマイクロサービス移行（Go・BA兼務）では、どんな課題をどう解決しましたか。',
+    },
+    {
+      id: 24,
+      start: 468.57,
+      end: 520.18,
+      speaker: 'candidate',
+      text: '古い.NET Framework 3.5では1つ直すとほかの機能にエラーが出ました。そこでメインのストアドプロシージャ5本を読んでフローチャートにまとめ、税金計算が3か所で重なっている問題を見つけました。3人のチームでBAとバックエンドを兼務し、新しいDB設計とGo（DDD・Hexagonal）でB2B注文の4機能のAPIを作りました。今は内部テストとバグ修正の段階で、古いデータと100%合うことを確認してからUATへ進む予定です。',
+    },
+    {
+      id: 25,
+      start: 520.67,
+      end: 531.98,
+      speaker: 'interviewer',
+      text: '承知しました。Javaの経験が3年とありますが、Web開発（Spring Bootなど）ですか、それともAndroidですか。',
+    },
+    {
+      id: 26,
+      start: 532.67,
+      end: 563.63,
+      speaker: 'candidate',
+      text: '正直に言いますと、実務のJavaはAndroidのPOSアプリ開発で、Spring BootなどのJava Webはまだ経験がありません。ただ、WebバックエンドはC#・.NETを4年間使っており、オブジェクト指向やMVC、API、DIの考え方はJavaととても似ています。Goも短期間で覚えてAPIを作れたので、JavaのWeb案件でも早くキャッチアップできる自信があります。',
+    },
+    {
+      id: 27,
+      start: 563.87,
+      end: 574.48,
+      speaker: 'interviewer',
+      text: 'ありがとうございます。CI/CDの構築経験や、バグ・リリースミスを防ぐために気をつけていることは何ですか。',
+    },
+    {
+      id: 28,
+      start: 574.77,
+      end: 609.93,
+      speaker: 'candidate',
+      text: '手作業のリリースミスを減らすため、GitHubとJenkinsでサーバー3台とGoogle Playへの自動デプロイを作りました。さらに、SQLの変更はローカルに記録して本番と比較し、GitHubのブランチを分けてメインのコードを正しい1つに保っています。リリース前にはAIでコードをチェックして見落としを防ぎつつ、完璧なコードはないのでいつも改善を続けています。',
+    },
+    {
+      id: 29,
+      start: 610.17,
+      end: 617.28,
+      speaker: 'interviewer',
+      text: 'なるほど、よく分かりました。今までで一番成功したプロジェクトは何ですか。',
+    },
+    {
+      id: 30,
+      start: 617.52,
+      end: 647.38,
+      speaker: 'candidate',
+      text: '現場の問題を報告するチケット管理と、無料で導入しやすいFirebase（FCM）の通知システムを作ったプロジェクトです。スマホのトークンを登録して担当者へ自動で通知が届くように、API・Web管理画面・Androidアプリを一貫して作りました。その結果、担当を決めて連絡する時間が1日から1秒になり、別の担当へもすぐ引き継げるようになりました。',
+    },
+    {
+      id: 31,
+      start: 647.92,
+      end: 656.33,
+      speaker: 'interviewer',
+      text: '承知しました。SQL Serverの経験が4年ありますね。データベース設計や重いSQLの改善はどうしていますか。',
+    },
+    {
+      id: 32,
+      start: 656.62,
+      end: 686.08,
+      speaker: 'candidate',
+      text: '設計では、ステータスを別のマスターテーブルに分けて、後から機能を追加しやすい形にしています。SQLが遅い時は、まず実行計画で重い箇所を調べ、インデックスを追加したり、必要なカラムだけ取るように改善します。また、大切な処理はトランザクションとロックを使って、データにズレが出ないように守っています。',
+    },
+    {
+      id: 33,
+      start: 686.67,
+      end: 696.58,
+      speaker: 'interviewer',
+      text: 'ありがとうございます。得意なスキルは何ですか。また、AWSやPython、AIなどまだ経験が少ない技術の案件はどう対応しますか。',
+    },
+    {
+      id: 34,
+      start: 696.82,
+      end: 733.33,
+      speaker: 'candidate',
+      text: '一番の強みは、5年間のWeb・アプリ・API・DBの実用プログラミング経験と、AIをうまく使って開発やコード確認を速く進められることです。正直に言いますと、AWSやPython、AIシステムの本番開発はまだ経験がありませんが、とても興味を持っています。TOEIC840点を活かして英語の公式ドキュメントを読み、小さなコードを書いてAIで確認すれば、GoやFlutterのように早く覚えられます。',
+    },
+    {
+      id: 35,
+      start: 733.97,
+      end: 740.73,
+      speaker: 'interviewer',
+      text: 'なるほど、よく分かりました。大学時代に一番がんばったこと・誇りに思っていることは何ですか。',
+    },
+    {
+      id: 36,
+      start: 741.42,
+      end: 774.18,
+      speaker: 'candidate',
+      text: '一番誇りに思っているのは、卒業論文のプロジェクトで、高校生の食事をゲームみたいに管理するアプリ（ゲーミフィケーション）を作ったことです。その時はまだとても新しくて、チュートリアルもほとんどなかったFlutterを使って作りました。ドキュメントを自分で調べて完成させた経験が、今の新しい技術を早く覚える力になっています。',
+    },
+    {
+      id: 37,
+      start: 774.82,
+      end: 784.48,
+      speaker: 'interviewer',
+      text: '承知しました。仕事で大変だった経験や失敗はありますか。ストレスやプレッシャーはどう対処していますか。',
+    },
+    {
+      id: 38,
+      start: 784.92,
+      end: 824.58,
+      speaker: 'candidate',
+      text: '入社したばかりの頃、共有が遅れて期限に間に合わなかった失敗があります。それからは早めに報連相をして、優先順位を決めて進めています。プレッシャーがある時は、まず一度静かになって冷静に問題を整理し、「改善のチャンス」と前向きに考えます。仕事中はヘッドホンで音楽を聞いて集中し、休日はガンプラなどで気分転換をしてストレスを上手にコントロールしています。',
+    },
+    {
+      id: 39,
+      start: 825.07,
+      end: 838.78,
+      speaker: 'interviewer',
+      text: 'ありがとうございます。日本語は今N3ですね。クライアント先での会話や、N2に向けての勉強はどうしていますか。',
+    },
+    {
+      id: 40,
+      start: 839.22,
+      end: 875.08,
+      speaker: 'candidate',
+      text: '正直に言いますと、速いビジネス会話はまだ完璧ではありません。ただ、仕事をしながら通勤やAIノートで毎日勉強し、1年でN3に合格しました。クライアント先では、大切な仕様は必ず復唱して、チャットや図で文字に残して確認するようにします。入社後の1ヶ月の日本語・マナー研修もフルに活かして、一日も早くN2合格を目指します。',
+    },
+    {
+      id: 41,
+      start: 875.77,
+      end: 890.73,
+      speaker: 'interviewer',
+      text: 'なるほど、よく分かりました。新しい常駐先に入った時、どうやって環境に慣れてお客様とコミュニケーションを取りますか。',
+    },
+    {
+      id: 42,
+      start: 891.12,
+      end: 926.08,
+      speaker: 'candidate',
+      text: '新しい環境に入ったら、まず先輩やメンバーに積極的に質問して、現場のルールと仕事の進め方を早く覚えます。これまで採用・法務・店舗のスタッフと直接話してきたので、難しいITの言葉を使わず、図やデモで分かりやすく伝えます。また、不安なことがあれば御社の営業担当の方にも早めに相談し、いつも良い関係を作ります。',
+    },
+    {
+      id: 43,
+      start: 926.77,
+      end: 936.18,
+      speaker: 'interviewer',
+      text: '承知しました。入社後のキャリアプランや、5年後にどんなエンジニアになりたいか教えてください。',
+    },
+    {
+      id: 44,
+      start: 936.37,
+      end: 967.63,
+      speaker: 'candidate',
+      text: 'まず最初は、Web・オープン系や業務システムの案件でしっかり結果を出し、日本語N2に合格することが目標です。3〜5年後は、Clean Architectureやマイクロサービスの経験をさらに伸ばし、要件定義や設計もできる、チームから信頼されるエンジニアになりたいです。御社のCDA制度でキャリアを相談しながら、クラウドなどの資格も取って市場価値を高めたいです。',
+    },
+    {
+      id: 45,
+      start: 967.97,
+      end: 976.38,
+      speaker: 'interviewer',
+      text: 'ありがとうございます。入社時期のご希望と、ご家族の日本への引っ越しについて教えていただけますか。',
+    },
+    {
+      id: 46,
+      start: 976.52,
+      end: 1003.68,
+      speaker: 'candidate',
+      text: '今の会社の引き継ぎに1〜2ヶ月ほどかかりますが、ビザの手続きに合わせて柔軟に調整できます。ビザや渡航、社宅、1ヶ月の研修など海外からのサポートがあることにとても感謝しています。まず私が日本の生活と仕事に慣れて落ち着いてから、妻も呼んで長く住みたいと考えています。',
+    },
+    {
+      id: 47,
+      start: 1004.27,
+      end: 1009.93,
+      speaker: 'interviewer',
+      text: 'なるほど、よく分かりました。ご希望の給与・年収はどのくらいですか。',
+    },
+    {
+      id: 48,
+      start: 1010.32,
+      end: 1048.23,
+      speaker: 'candidate',
+      text: '5年間のC#・.NET、SQL Server、モバイル、CI/CDの開発経験を考えまして、月給28万円から32万円、ボーナス込みで年収450万円から500万円を希望しております。もちろん御社のルールに合わせて、詳しくはメールでも改めてご相談できれば嬉しいです。',
+    },
+    {
+      id: 49,
+      start: 1048.52,
+      end: 1058.58,
+      speaker: 'interviewer',
+      text: '承知しました。休日の過ごし方や趣味、日本で行ってみたい場所はありますか。',
+    },
+    {
+      id: 50,
+      start: 1059.17,
+      end: 1085.98,
+      speaker: 'candidate',
+      text: '趣味はガンプラを作ることです。パーツを順番に組み立てて完成させるのが、システム作りに似ていてとても楽しいです。日本に行ったら、好きなバンドのONE OK ROCKのライブを見に東京ドームへ行ってみたいです。',
+    },
+    {
+      id: 51,
+      start: 1086.47,
+      end: 1099.23,
+      speaker: 'interviewer',
+      text: '現場では、まだ使ったことがないツールや技術を聞かれることもあります。その時はどう答えますか。',
+    },
+    {
+      id: 52,
+      start: 1099.67,
+      end: 1114.88,
+      speaker: 'candidate',
+      text: '正直に言いますと、そのツールは仕事でまだ使った経験がありません。ただ、5年間の開発経験があるので、早く覚えて御社の役に立ちたいです。',
+    },
+    {
+      id: 53,
+      start: 1115.42,
+      end: 1126.83,
+      speaker: 'interviewer',
+      text: '細かい手当や給与条件について、その場で決めきれない場合はどうお伝えいただけますか。',
+    },
+    {
+      id: 54,
+      start: 1127.47,
+      end: 1142.78,
+      speaker: 'candidate',
+      text: '私の希望レンジは月給28万〜32万円前後です。詳しい条件や手当につきましては、メールでも改めてご相談できれば嬉しいです。',
+    },
+    {
+      id: 55,
+      start: 1143.02,
+      end: 1149.13,
+      speaker: 'interviewer',
+      text: 'ありがとうございます。最後に、何か質問はありますか。',
+    },
+    {
+      id: 56,
+      start: 1163.67,
+      end: 1207.43,
+      speaker: 'candidate',
+      text: '私のようなC#・.NETやSQLの経験と日本語N3のエンジニアは、最初はどのようなWeb・オープン系案件に入ることが多いですか。御社の先輩と同じ現場に入ることもありますか。案件を選ぶ時やクライアント面談の前に、営業担当の方やCDAとはどのように進めていきますか。入社後の1ヶ月の日本語研修や現場で、外国人エンジニアが早く活躍するために大切なポイントは何でしょうか。',
+    },
+    {
+      id: 57,
+      start: 1207.87,
+      end: 1214.23,
+      speaker: 'interviewer',
+      text: 'ありがとうございます。もし他にも確認しておきたいご質問があれば、ぜひどうぞ。',
+    },
+    {
+      id: 58,
+      start: 1215.12,
+      end: 1244.28,
+      speaker: 'candidate',
+      text: '配属後、営業担当の方やメンターとのフォロー面談はどのくらいの頻度で行われますか。TOEIC840点を持っていますが、英語やグローバル環境を活かせるプロジェクトもありますでしょうか。資格取得支援の制度をぜひ活かしたいのですが、Web・オープン系エンジニアにおすすめの資格はありますか。',
+    },
+    {
+      id: 59,
+      start: 1254.77,
+      end: 1271.68,
+      speaker: 'interviewer',
+      text: 'ありがとうございます。こちらからの質問は以上になります。今後の選考結果につきましては、採用担当の日名子よりメールにてご連絡いたします。本日は本当にありがとうございました。',
+    },
+    {
+      id: 60,
+      start: 1272.37,
+      end: 1287.75,
+      speaker: 'candidate',
+      text: '本日は貴重なお時間をいただき、本当にありがとうございました。御社のこともよく分かり、ぜひ一緒に働きたいという気持ちが強くなりました。今後ともよろしくお願いいたします。失礼いたします。',
+    },
+  ],
+};
+
+export const SANKYO_AUDIO_NOTE: AudioStudyNote = {
+  id: 'sankyo-mensetsu-prep-01',
+  code: 'AUD-02',
   audioSrc: '/assets/aistudio/Sankyo_Mensetsu_-_Podcast_7befa72b.ogg',
   durationSec: 1241.77,
   recordedDate: '2026-04',
@@ -565,3 +1036,11 @@ export const MENSETSU_AUDIO_NOTE: AudioStudyNote = {
     },
   ],
 };
+
+// Playlist ordered with TechnoPro IT first as the default active track
+export const MENSETSU_AUDIO_PLAYLIST: AudioStudyNote[] = [
+  TECHNOPRO_AUDIO_NOTE,
+  SANKYO_AUDIO_NOTE,
+];
+
+export const MENSETSU_AUDIO_NOTE: AudioStudyNote = MENSETSU_AUDIO_PLAYLIST[0];

@@ -9,12 +9,15 @@ import {
 import { createPortal } from 'react-dom';
 import {
   Headphones,
+  ListMusic,
   Maximize2,
   Minimize2,
   Pause,
   Play,
   RotateCcw,
   RotateCw,
+  SkipBack,
+  SkipForward,
   Volume2,
   VolumeX,
   Crosshair,
@@ -23,7 +26,8 @@ import {
 import { Locale } from '../i18n/translations';
 import {
   AudioTranscriptCue,
-  MENSETSU_AUDIO_NOTE,
+  MENSETSU_AUDIO_PLAYLIST,
+  TranscriptSpeaker,
   formatAudioTime,
 } from '../data/mensetsuAudioData';
 import { playHoverTick, playKeyClick } from '../utils/sound';
@@ -56,6 +60,13 @@ const UI_COPY: Record<
     turnLabel: string;
     audioError: string;
     visualizerLabel: string;
+    playlistTitle: string;
+    tracksLabel: string;
+    prevTrack: string;
+    nextTrack: string;
+    defaultBadge: string;
+    nowPlaying: string;
+    selectedTrack: string;
   }
 > = {
   en: {
@@ -76,6 +87,13 @@ const UI_COPY: Record<
     turnLabel: 'Segment',
     audioError: 'Audio stream could not be loaded. Please refresh and try again.',
     visualizerLabel: 'Live audio spectrum visualizer',
+    playlistTitle: 'Playlist · Mensetsu Drills',
+    tracksLabel: 'tracks',
+    prevTrack: 'Previous track',
+    nextTrack: 'Next track',
+    defaultBadge: 'Default',
+    nowPlaying: 'Now Playing',
+    selectedTrack: 'Active',
   },
   id: {
     readAlongTitle: 'Read Along · Transkrip Sinkron',
@@ -95,6 +113,13 @@ const UI_COPY: Record<
     turnLabel: 'Segmen',
     audioError: 'File audio gagal dimuat. Silakan muat ulang halaman dan coba lagi.',
     visualizerLabel: 'Visualizer spektrum audio langsung',
+    playlistTitle: 'Playlist · Latihan Mensetsu',
+    tracksLabel: 'audio',
+    prevTrack: 'Audio sebelumnya',
+    nextTrack: 'Audio berikutnya',
+    defaultBadge: 'Default',
+    nowPlaying: 'Sedang Diputar',
+    selectedTrack: 'Aktif',
   },
   jp: {
     readAlongTitle: 'リード・アロング · 同期トランスクリプト',
@@ -114,6 +139,13 @@ const UI_COPY: Record<
     turnLabel: 'パート',
     audioError: '音声ファイルを読み込めませんでした。ページを再読み込みしてお試しください。',
     visualizerLabel: 'リアルタイム音声ビジュアライザー',
+    playlistTitle: 'プレイリスト · 面接ドリル',
+    tracksLabel: 'トラック',
+    prevTrack: '前のトラック',
+    nextTrack: '次のトラック',
+    defaultBadge: 'デフォルト',
+    nowPlaying: '再生中',
+    selectedTrack: '選択中',
   },
 };
 
@@ -418,9 +450,10 @@ function SpeedPicker({ playbackRate, onSelect, label, soundEnabled }: SpeedPicke
 }
 
 interface ReadAlongTranscriptProps {
+  trackId: string;
   cues: AudioTranscriptCue[];
+  speakerLabels: Record<TranscriptSpeaker, string>;
   activeCueIndex: number;
-  locale: Locale;
   fullscreen?: boolean;
   autoFollow: boolean;
   onUserManualScroll: () => void;
@@ -428,9 +461,10 @@ interface ReadAlongTranscriptProps {
 }
 
 function ReadAlongTranscript({
+  trackId,
   cues,
+  speakerLabels,
   activeCueIndex,
-  locale,
   fullscreen = false,
   autoFollow,
   onUserManualScroll,
@@ -438,7 +472,14 @@ function ReadAlongTranscript({
 }: ReadAlongTranscriptProps) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const speakerLabels = MENSETSU_AUDIO_NOTE.speakerLabels[locale];
+
+  // Reset transcript scroll cleanly whenever user switches playlist tracks
+  useEffect(() => {
+    itemRefs.current = [];
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [trackId]);
 
   // Auto-scroll ONLY inside the transcript scroll container (never hijacks page scroll)
   useEffect(() => {
@@ -461,7 +502,7 @@ function ReadAlongTranscript({
       top: targetTop,
       behavior: reducedMotion ? 'auto' : 'smooth',
     });
-  }, [activeCueIndex, autoFollow, fullscreen]);
+  }, [activeCueIndex, autoFollow, fullscreen, trackId]);
 
   return (
     <div
@@ -576,7 +617,11 @@ export function AudioNotePlayerCard({
   soundEnabled,
 }: AudioNotePlayerCardProps) {
   const copy = UI_COPY[locale];
-  const note = MENSETSU_AUDIO_NOTE;
+  const tracks = MENSETSU_AUDIO_PLAYLIST;
+
+  // TechnoPro IT (index 0) is selected by default on initial mount
+  const [activeTrackIndex, setActiveTrackIndex] = useState(0);
+  const note = tracks[activeTrackIndex] ?? tracks[0];
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -584,6 +629,8 @@ export function AudioNotePlayerCard({
   const sourceConnectedRef = useRef(false);
   const expandBtnRef = useRef<HTMLButtonElement | null>(null);
   const closeFullscreenBtnRef = useRef<HTMLButtonElement | null>(null);
+  const pendingAutoPlayRef = useRef(false);
+  const prevTrackIdRef = useRef(note.id);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -594,6 +641,11 @@ export function AudioNotePlayerCard({
   const [autoFollow, setAutoFollow] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [loadError, setLoadError] = useState(false);
+
+  const playbackRateRef = useRef(playbackRate);
+  const isMutedRef = useRef(isMuted);
+  playbackRateRef.current = playbackRate;
+  isMutedRef.current = isMuted;
 
   const activeCueIndex = useMemo(
     () => findActiveCueIndex(note.cues, currentTime),
@@ -678,6 +730,61 @@ export function AudioNotePlayerCard({
       audioEl.pause();
     }
   }, [ensureAudioAnalyser, soundEnabled]);
+
+  // Reload the single shared <audio> element cleanly whenever the user switches tracks
+  useEffect(() => {
+    if (prevTrackIdRef.current === note.id) return;
+    prevTrackIdRef.current = note.id;
+
+    const audioEl = audioRef.current;
+    if (!audioEl) return;
+
+    audioEl.pause();
+    audioEl.currentTime = 0;
+    audioEl.load();
+    audioEl.playbackRate = playbackRateRef.current;
+    audioEl.muted = isMutedRef.current;
+
+    if (pendingAutoPlayRef.current) {
+      pendingAutoPlayRef.current = false;
+      ensureAudioAnalyser();
+      if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+      audioEl.play().catch(() => {
+        setIsPlaying(false);
+      });
+    } else {
+      setIsPlaying(false);
+    }
+  }, [ensureAudioAnalyser, note.audioSrc, note.id]);
+
+  const handleSelectTrack = useCallback(
+    (index: number) => {
+      if (index < 0 || index >= tracks.length) return;
+      if (index === activeTrackIndex) {
+        void togglePlayPause();
+        return;
+      }
+      playKeyClick(soundEnabled);
+      pendingAutoPlayRef.current = true;
+      setLoadError(false);
+      setAutoFollow(true);
+      setCurrentTime(0);
+      setDuration(tracks[index].durationSec);
+      setActiveTrackIndex(index);
+    },
+    [activeTrackIndex, soundEnabled, togglePlayPause, tracks]
+  );
+
+  const handleStepTrack = useCallback(
+    (delta: number) => {
+      if (tracks.length <= 1) return;
+      const nextIndex = (activeTrackIndex + delta + tracks.length) % tracks.length;
+      handleSelectTrack(nextIndex);
+    },
+    [activeTrackIndex, handleSelectTrack, tracks.length]
+  );
 
   const seekTo = useCallback(
     (targetSec: number, shouldPlay = false) => {
@@ -1089,14 +1196,191 @@ export function AudioNotePlayerCard({
             </div>
 
             <ReadAlongTranscript
+              trackId={note.id}
               cues={note.cues}
+              speakerLabels={note.speakerLabels[locale]}
               activeCueIndex={activeCueIndex}
-              locale={locale}
               autoFollow={autoFollow}
               onUserManualScroll={handleUserManualScroll}
               onSelectCue={handleSelectCue}
             />
           </div>
+        </div>
+
+        {/* Playlist Section Below Single Shared Player + Synchronized Read-Along */}
+        <div className="mt-5 border-t border-[#141413]/15 pt-5 dark:border-white/12">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs">
+              <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.08em] text-[#141413] dark:text-[#F4F1EA]">
+                <ListMusic className="h-3.5 w-3.5 text-[#008A60] dark:text-[#34F5B5]" strokeWidth={1.75} />
+                <span>{copy.playlistTitle}</span>
+              </span>
+              <span aria-hidden="true" className="text-[#76736B] dark:text-[#848179]">
+                //
+              </span>
+              <span className="tabular-nums text-[#76736B] dark:text-[#848179]">
+                {String(tracks.length).padStart(2, '0')} {copy.tracksLabel}
+              </span>
+            </div>
+
+            {tracks.length > 1 && (
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] font-semibold tabular-nums text-[#76736B] dark:text-[#848179]">
+                  {String(activeTrackIndex + 1).padStart(2, '0')} /{' '}
+                  {String(tracks.length).padStart(2, '0')}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleStepTrack(-1)}
+                    aria-label={copy.prevTrack}
+                    className="press-scale subtle-neon-ring inline-flex h-8 w-8 items-center justify-center border border-[#141413]/22 text-[#52504A] transition-[background-color,color,border-color] duration-150 hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/18 dark:text-[#B9B5AA] dark:hover:border-[#34F5B5] dark:hover:bg-[#34F5B5] dark:hover:text-[#08090B] cursor-pointer"
+                  >
+                    <SkipBack className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleStepTrack(1)}
+                    aria-label={copy.nextTrack}
+                    className="press-scale subtle-neon-ring inline-flex h-8 w-8 items-center justify-center border border-[#141413]/22 text-[#52504A] transition-[background-color,color,border-color] duration-150 hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/18 dark:text-[#B9B5AA] dark:hover:border-[#34F5B5] dark:hover:bg-[#34F5B5] dark:hover:text-[#08090B] cursor-pointer"
+                  >
+                    <SkipForward className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <ul
+            aria-label={copy.playlistTitle}
+            className="mt-3 divide-y divide-[#141413]/14 border border-[#141413]/18 bg-[#F4F1EA] dark:divide-white/12 dark:border-white/14 dark:bg-[#090B0E]"
+          >
+            {tracks.map((track, idx) => {
+              const isSelected = idx === activeTrackIndex;
+              const isTrackPlaying = isSelected && isPlaying;
+              const trackDuration = isSelected ? duration : track.durationSec;
+
+              return (
+                <li key={track.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectTrack(idx)}
+                    aria-current={isSelected ? 'true' : undefined}
+                    className={`group subtle-neon-ring flex w-full items-center gap-3.5 border-l-2 px-3.5 py-3 text-start transition-[background-color,border-color,color] duration-150 sm:gap-4 sm:px-4 sm:py-3.5 cursor-pointer ${
+                      isSelected
+                        ? 'border-l-[#008A60] bg-[#008A60]/[0.07] dark:border-l-[#34F5B5] dark:bg-[#34F5B5]/[0.09]'
+                        : 'border-l-transparent hover:bg-[#141413]/[0.04] dark:hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    {/* Sharp Square Index / Play-Pause Indicator */}
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center border font-mono text-xs font-bold tabular-nums transition-[background-color,color,border-color] duration-150 ${
+                        isTrackPlaying
+                          ? 'border-[#008A60] bg-[#008A60] text-[#F4F1EA] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                          : isSelected
+                          ? 'border-[#141413] bg-[#141413] text-[#F4F1EA] dark:border-[#34F5B5] dark:bg-[#34F5B5]/15 dark:text-[#34F5B5]'
+                          : 'border-[#141413]/20 bg-[#FAF8F3] text-[#52504A] group-hover:border-[#141413] group-hover:bg-[#141413] group-hover:text-[#F4F1EA] dark:border-white/16 dark:bg-[#11151B] dark:text-[#B9B5AA] dark:group-hover:border-[#34F5B5] dark:group-hover:bg-[#34F5B5] dark:group-hover:text-[#08090B]'
+                      }`}
+                    >
+                      {isTrackPlaying ? (
+                        <Pause className="h-3.5 w-3.5 fill-current" strokeWidth={2} />
+                      ) : isSelected ? (
+                        <Play className="h-3.5 w-3.5 translate-x-[1px] fill-current" strokeWidth={2} />
+                      ) : (
+                        <>
+                          <span className="group-hover:hidden">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          <Play
+                            className="hidden h-3.5 w-3.5 translate-x-[1px] fill-current group-hover:block"
+                            strokeWidth={2}
+                          />
+                        </>
+                      )}
+                    </span>
+
+                    {/* Track Title, Code & Concise Summary */}
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px]">
+                        <span
+                          className={`font-bold ${
+                            isSelected
+                              ? 'text-[#008A60] dark:text-[#34F5B5]'
+                              : 'text-[#76736B] dark:text-[#848179]'
+                          }`}
+                        >
+                          {track.code}
+                        </span>
+                        <span aria-hidden="true" className="text-[#76736B]/50 dark:text-[#848179]/50">
+                          ·
+                        </span>
+                        <span className="font-semibold text-[#C9561E] dark:text-[#F47C3C]">
+                          {track.language}
+                        </span>
+                        {track.isDefault && (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="text-[#76736B]/50 dark:text-[#848179]/50"
+                            >
+                              ·
+                            </span>
+                            <span className="font-semibold uppercase tracking-[0.06em] text-[#52504A] dark:text-[#B9B5AA]">
+                              {copy.defaultBadge}
+                            </span>
+                          </>
+                        )}
+                        {isSelected && (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="text-[#76736B]/50 dark:text-[#848179]/50"
+                            >
+                              ·
+                            </span>
+                            <span className="font-bold uppercase tracking-[0.06em] text-[#008A60] dark:text-[#34F5B5]">
+                              {isTrackPlaying ? copy.nowPlaying : copy.selectedTrack}
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      <p
+                        className={`truncate font-display text-sm font-extrabold tracking-[-0.015em] sm:text-base ${
+                          isSelected
+                            ? 'text-[#141413] dark:text-[#F4F1EA]'
+                            : 'text-[#141413]/85 group-hover:text-[#141413] dark:text-[#F4F1EA]/82 dark:group-hover:text-[#F4F1EA]'
+                        }`}
+                      >
+                        {track.title[locale]}
+                      </p>
+
+                      <p className="line-clamp-1 text-xs text-[#52504A] dark:text-[#B9B5AA]">
+                        {track.subtitle[locale]}
+                      </p>
+                    </div>
+
+                    {/* Right Metadata: Duration + Cue Count */}
+                    <div className="shrink-0 text-right font-mono tabular-nums">
+                      <div
+                        className={`text-xs font-bold ${
+                          isSelected
+                            ? 'text-[#141413] dark:text-[#F4F1EA]'
+                            : 'text-[#52504A] dark:text-[#B9B5AA]'
+                        }`}
+                      >
+                        {formatAudioTime(trackDuration)}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[#76736B] dark:text-[#848179]">
+                        {track.cues.length} {copy.turnLabel.toLowerCase()}
+                      </div>
+                    </div>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </article>
 
@@ -1136,6 +1420,27 @@ export function AudioNotePlayerCard({
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
+                {tracks.length > 1 && (
+                  <div className="hidden items-center gap-1 sm:flex">
+                    <button
+                      type="button"
+                      onClick={() => handleStepTrack(-1)}
+                      aria-label={copy.prevTrack}
+                      className="press-scale subtle-neon-ring inline-flex h-10 w-10 items-center justify-center border border-[#141413]/25 bg-transparent text-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/20 dark:text-[#F4F1EA] dark:hover:bg-[#34F5B5] dark:hover:text-[#08090B] cursor-pointer"
+                    >
+                      <SkipBack className="h-4 w-4" strokeWidth={1.75} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStepTrack(1)}
+                      aria-label={copy.nextTrack}
+                      className="press-scale subtle-neon-ring inline-flex h-10 w-10 items-center justify-center border border-[#141413]/25 bg-transparent text-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/20 dark:text-[#F4F1EA] dark:hover:bg-[#34F5B5] dark:hover:text-[#08090B] cursor-pointer"
+                    >
+                      <SkipForward className="h-4 w-4" strokeWidth={1.75} />
+                    </button>
+                  </div>
+                )}
+
                 <button
                   ref={closeFullscreenBtnRef}
                   type="button"
@@ -1153,9 +1458,10 @@ export function AudioNotePlayerCard({
             {/* Full-Viewport Responsive Synchronized Transcript */}
             <div className="relative z-10 flex min-h-0 flex-1 flex-col">
               <ReadAlongTranscript
+                trackId={note.id}
                 cues={note.cues}
+                speakerLabels={note.speakerLabels[locale]}
                 activeCueIndex={activeCueIndex}
-                locale={locale}
                 fullscreen
                 autoFollow={autoFollow}
                 onUserManualScroll={handleUserManualScroll}
