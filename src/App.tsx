@@ -45,7 +45,13 @@ import {
 } from './data/portfolioData';
 import { SeoRouteId } from './seo/staticRoutes';
 import { usePageMeta } from './seo/usePageMeta';
-import { playHoverTick, playKeyClick } from './utils/sound';
+import {
+  fadeOutSpaceAmbient,
+  playHoverTick,
+  playKeyClick,
+  stopSpaceAmbient,
+  syncSpaceAmbient,
+} from './utils/sound';
 
 // Lazy-load Three.js WebGL and secondary route pages for fast initial load
 const ConsoleViewport3D = lazy(() =>
@@ -187,7 +193,7 @@ export default function App() {
   const initialMode = useMemo(() => getInitialViewMode(), []);
   const embedConfig = useMemo(() => resolveEmbedConfig(), []);
 
-  const [isDark, setIsDark] = useState(embedConfig.embedTheme === 'dark');
+  const [isDark, setIsDark] = useState(embedConfig.embedTheme !== 'light');
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [locale, setLocale] = useState<Locale>('en');
   const [activeRoute, setActiveRoute] = useState<SeoRouteId>(initialLocation.route);
@@ -292,6 +298,24 @@ export default function App() {
       document.documentElement.lang = match.htmlLang;
     }
   }, [locale]);
+
+  // Procedural Deep Space Ambient Background SFX strictly on Onboarding, fading out cleanly into Overview
+  useEffect(() => {
+    if (embedConfig.isNotionEmbed) return;
+    const shouldPlayAmbient =
+      showOnboarding && viewMode === 'console' && !onboardingExiting && soundEnabled;
+    if (shouldPlayAmbient) {
+      syncSpaceAmbient(true, 'hero');
+    } else {
+      fadeOutSpaceAmbient(onboardingExiting ? 1.85 : 0.65);
+    }
+  }, [soundEnabled, showOnboarding, viewMode, onboardingExiting, embedConfig.isNotionEmbed]);
+
+  useEffect(() => {
+    return () => {
+      stopSpaceAmbient();
+    };
+  }, []);
 
   // Sync browser Back/Forward (popstate) and legacy hash changes with clean URL routing
   useEffect(() => {
@@ -1050,12 +1074,24 @@ export default function App() {
           </div>
         )}
 
-        {/* Main Index Page Layer */}
+        {/* Main Index Page Layer (Dimensional Horizon Reveal Landing — Frame 6) */}
         <div
-          className="relative z-10 origin-center transition-[transform,opacity,filter] duration-[560ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
+          className="relative z-10 origin-center"
           style={
             isRecessedUnderOnboarding
-              ? { transform: 'scale3d(0.91, 0.91, 1)', opacity: 0, filter: 'blur(8px)' }
+              ? {
+                  transform: 'perspective(1000px) translate3d(0, 14px, -160px) scale(0.955)',
+                  opacity: 0,
+                  willChange: 'transform, opacity',
+                }
+              : onboardingExiting
+              ? {
+                  transform: 'perspective(1000px) translate3d(0, 0, 0) scale(1)',
+                  opacity: 1,
+                  transition:
+                    'transform 1.15s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1)',
+                  willChange: 'transform, opacity',
+                }
               : undefined
           }
         >

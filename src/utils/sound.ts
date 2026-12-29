@@ -218,3 +218,454 @@ export function playDuckFlee(enabled: boolean): void {
   triggerSingleQuack(ctx, now + 0.095, 1.32, 0.095, 0.14);
   triggerSingleQuack(ctx, now + 0.195, 1.48, 0.125, 0.12);
 }
+
+/* --------------------------------------------------------------------------
+ * Procedural Deep Space Ambient Background Engine + Smooth Space-Glide Swell
+ * -------------------------------------------------------------------------- */
+
+interface SpaceAmbientRig {
+  masterGain: GainNode;
+  nodes: AudioNode[];
+  sources: Array<OscillatorNode | AudioBufferSourceNode>;
+  isRunning: boolean;
+}
+
+let ambientRig: SpaceAmbientRig | null = null;
+let cachedSpaceNoiseBuffer: AudioBuffer | null = null;
+let desiredAmbientEnabled = false;
+let desiredAmbientIntensity: 'hero' | 'subtle' = 'hero';
+let gestureUnlockBound = false;
+
+function getSpaceNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (cachedSpaceNoiseBuffer && cachedSpaceNoiseBuffer.sampleRate === ctx.sampleRate) {
+    return cachedSpaceNoiseBuffer;
+  }
+  const durationSec = 4;
+  const length = ctx.sampleRate * durationSec;
+  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buffer.getChannelData(ch);
+    // Warm pink/brown-weighted noise with crossfaded loop boundary for zero seam clicks
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    for (let i = 0; i < length; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.996 * b0 + white * 0.045;
+      b1 = 0.985 * b1 + white * 0.055;
+      b2 = 0.94 * b2 + white * 0.045;
+      data[i] = (b0 + b1 + b2) * 0.65;
+    }
+    // Smooth 120ms crossfade at loop end -> start
+    const fadeSamples = Math.floor(ctx.sampleRate * 0.12);
+    for (let i = 0; i < fadeSamples; i++) {
+      const t = i / fadeSamples;
+      const tailIdx = length - fadeSamples + i;
+      data[tailIdx] = data[tailIdx] * (1 - t) + data[i] * t;
+    }
+  }
+
+  cachedSpaceNoiseBuffer = buffer;
+  return buffer;
+}
+
+function createSpaceAmbientRig(ctx: AudioContext): SpaceAmbientRig {
+  const now = ctx.currentTime;
+  const masterGain = ctx.createGain();
+  masterGain.gain.setValueAtTime(0.0001, now);
+  masterGain.connect(ctx.destination);
+
+  const nodes: AudioNode[] = [masterGain];
+  const sources: Array<OscillatorNode | AudioBufferSourceNode> = [];
+
+  // 1. Deep Sub-Orbital Drone (A1 55Hz + gentle binaural detune 55.28Hz + E2 82.41Hz)
+  const droneFilter = ctx.createBiquadFilter();
+  droneFilter.type = 'lowpass';
+  droneFilter.frequency.setValueAtTime(175, now);
+  droneFilter.Q.setValueAtTime(1.35, now);
+
+  const droneGain = ctx.createGain();
+  droneGain.gain.setValueAtTime(0.56, now);
+
+  const droneLfo = ctx.createOscillator();
+  droneLfo.type = 'sine';
+  droneLfo.frequency.setValueAtTime(0.062, now);
+  const droneLfoGain = ctx.createGain();
+  droneLfoGain.gain.setValueAtTime(78, now);
+  droneLfo.connect(droneLfoGain);
+  droneLfoGain.connect(droneFilter.frequency);
+
+  const subA = ctx.createOscillator();
+  subA.type = 'sine';
+  subA.frequency.setValueAtTime(55.0, now);
+
+  const subB = ctx.createOscillator();
+  subB.type = 'triangle';
+  subB.frequency.setValueAtTime(55.28, now);
+  const subBGain = ctx.createGain();
+  subBGain.gain.setValueAtTime(0.32, now);
+
+  const fifth = ctx.createOscillator();
+  fifth.type = 'sine';
+  fifth.frequency.setValueAtTime(82.41, now);
+  const fifthGain = ctx.createGain();
+  fifthGain.gain.setValueAtTime(0.34, now);
+
+  subA.connect(droneFilter);
+  subB.connect(subBGain);
+  subBGain.connect(droneFilter);
+  fifth.connect(fifthGain);
+  fifthGain.connect(droneFilter);
+
+  droneFilter.connect(droneGain);
+  droneGain.connect(masterGain);
+
+  // 2. Ethereal Cosmic Shimmer Pad (E3 164.81Hz + B3 246.94Hz slow breathing overtones)
+  const padFilter = ctx.createBiquadFilter();
+  padFilter.type = 'lowpass';
+  padFilter.frequency.setValueAtTime(520, now);
+  padFilter.Q.setValueAtTime(0.8, now);
+
+  const padGain = ctx.createGain();
+  padGain.gain.setValueAtTime(0.11, now);
+
+  const padLfo = ctx.createOscillator();
+  padLfo.type = 'sine';
+  padLfo.frequency.setValueAtTime(0.041, now);
+  const padLfoGain = ctx.createGain();
+  padLfoGain.gain.setValueAtTime(0.055, now);
+  padLfo.connect(padLfoGain);
+  padLfoGain.connect(padGain.gain);
+
+  const padOscA = ctx.createOscillator();
+  padOscA.type = 'sine';
+  padOscA.frequency.setValueAtTime(164.81, now);
+
+  const padOscB = ctx.createOscillator();
+  padOscB.type = 'sine';
+  padOscB.frequency.setValueAtTime(246.94, now);
+  const padOscBGain = ctx.createGain();
+  padOscBGain.gain.setValueAtTime(0.55, now);
+
+  padOscA.connect(padFilter);
+  padOscB.connect(padOscBGain);
+  padOscBGain.connect(padFilter);
+  padFilter.connect(padGain);
+  padGain.connect(masterGain);
+
+  // 3. Soft Filtered Solar Wind / Cosmic Dust Atmosphere
+  const windSource = ctx.createBufferSource();
+  windSource.buffer = getSpaceNoiseBuffer(ctx);
+  windSource.loop = true;
+
+  const windFilter = ctx.createBiquadFilter();
+  windFilter.type = 'bandpass';
+  windFilter.frequency.setValueAtTime(310, now);
+  windFilter.Q.setValueAtTime(0.95, now);
+
+  const windLfo = ctx.createOscillator();
+  windLfo.type = 'sine';
+  windLfo.frequency.setValueAtTime(0.048, now);
+  const windLfoGain = ctx.createGain();
+  windLfoGain.gain.setValueAtTime(115, now);
+  windLfo.connect(windLfoGain);
+  windLfoGain.connect(windFilter.frequency);
+
+  const windGain = ctx.createGain();
+  windGain.gain.setValueAtTime(0.32, now);
+
+  windSource.connect(windFilter);
+  windFilter.connect(windGain);
+  windGain.connect(masterGain);
+
+  const allSources: Array<OscillatorNode | AudioBufferSourceNode> = [
+    droneLfo,
+    subA,
+    subB,
+    fifth,
+    padLfo,
+    padOscA,
+    padOscB,
+    windLfo,
+    windSource,
+  ];
+  allSources.forEach((src) => {
+    src.start(now);
+    sources.push(src);
+  });
+
+  nodes.push(
+    droneFilter,
+    droneGain,
+    droneLfoGain,
+    subBGain,
+    fifthGain,
+    padFilter,
+    padGain,
+    padLfoGain,
+    padOscBGain,
+    windFilter,
+    windLfoGain,
+    windGain
+  );
+
+  return { masterGain, nodes, sources, isRunning: true };
+}
+
+function bindAmbientGestureUnlock(): void {
+  if (gestureUnlockBound || typeof window === 'undefined') return;
+  gestureUnlockBound = true;
+
+  const onUserGesture = () => {
+    gestureUnlockBound = false;
+    window.removeEventListener('pointerdown', onUserGesture);
+    window.removeEventListener('keydown', onUserGesture);
+    window.removeEventListener('wheel', onUserGesture);
+    window.removeEventListener('touchstart', onUserGesture);
+    if (desiredAmbientEnabled) {
+      syncSpaceAmbient(true, desiredAmbientIntensity);
+    }
+  };
+
+  window.addEventListener('pointerdown', onUserGesture, { passive: true, once: true });
+  window.addEventListener('keydown', onUserGesture, { passive: true, once: true });
+  window.addEventListener('wheel', onUserGesture, { passive: true, once: true });
+  window.addEventListener('touchstart', onUserGesture, { passive: true, once: true });
+}
+
+let ambientStopTimer: number | null = null;
+
+/**
+ * Starts, modulates, or smoothly mutes the procedural deep-space ambient soundtrack.
+ * Automatically unlocks on the first user gesture when browser autoplay pauses Web Audio.
+ */
+export function syncSpaceAmbient(
+  enabled: boolean,
+  intensity: 'hero' | 'subtle' = 'hero'
+): void {
+  desiredAmbientEnabled = enabled;
+  desiredAmbientIntensity = intensity;
+
+  if (ambientStopTimer !== null) {
+    window.clearTimeout(ambientStopTimer);
+    ambientStopTimer = null;
+  }
+
+  if (!enabled) {
+    if (ambientRig && audioCtx) {
+      const now = audioCtx.currentTime;
+      const g = ambientRig.masterGain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(Math.max(0.0001, g.value), now);
+      g.exponentialRampToValueAtTime(0.0001, now + 0.6);
+    }
+    return;
+  }
+
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  if (ctx.state === 'suspended') {
+    bindAmbientGestureUnlock();
+    ctx.resume().catch(() => {});
+  }
+
+  try {
+    if (!ambientRig || !ambientRig.isRunning) {
+      ambientRig = createSpaceAmbientRig(ctx);
+    }
+
+    const now = ctx.currentTime;
+    const targetVolume = intensity === 'hero' ? 0.14 : 0.06;
+    const g = ambientRig.masterGain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(Math.max(0.0001, g.value), now);
+    g.linearRampToValueAtTime(targetVolume, now + 1.5);
+  } catch {
+    // Gracefully ignore blocked autoplay states until user interacts
+    bindAmbientGestureUnlock();
+  }
+}
+
+/**
+ * Smoothly fades out the onboarding space ambient background SFX and fully tears down
+ * all audio oscillators/noise buffers once silent, ensuring zero background SFX on Overview.
+ */
+export function fadeOutSpaceAmbient(durationSec = 1.85): void {
+  desiredAmbientEnabled = false;
+  if (ambientStopTimer !== null) {
+    window.clearTimeout(ambientStopTimer);
+    ambientStopTimer = null;
+  }
+  if (!ambientRig) return;
+
+  const rig = ambientRig;
+  ambientRig = null;
+  rig.isRunning = false;
+
+  try {
+    if (audioCtx) {
+      const now = audioCtx.currentTime;
+      const fadeDur = Math.max(0.25, durationSec);
+      const g = rig.masterGain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(Math.max(0.0001, g.value), now);
+      g.exponentialRampToValueAtTime(0.0001, now + fadeDur);
+
+      ambientStopTimer = window.setTimeout(() => {
+        ambientStopTimer = null;
+        rig.sources.forEach((s) => {
+          try {
+            s.stop();
+          } catch {
+            // Already stopped
+          }
+        });
+        rig.nodes.forEach((n) => {
+          try {
+            n.disconnect();
+          } catch {
+            // Already disconnected
+          }
+        });
+      }, Math.round((fadeDur + 0.14) * 1000));
+      return;
+    }
+  } catch {
+    // Ignore cleanup errors
+  }
+
+  rig.sources.forEach((s) => {
+    try {
+      s.stop();
+    } catch {
+      // Already stopped
+    }
+  });
+  rig.nodes.forEach((n) => {
+    try {
+      n.disconnect();
+    } catch {
+      // Already disconnected
+    }
+  });
+}
+
+export function stopSpaceAmbient(): void {
+  fadeOutSpaceAmbient(0.35);
+}
+
+/**
+ * 6.75s Seamless Blackhole Portal Transition SFX:
+ *   1. 0.00s–2.15s: Slow linear deep gravitational approach & engulfment rumble (64Hz -> 34Hz)
+ *   2. 2.15s–2.65s: Quiet dark obsidian bridge dip separating the 3D approach from the swirl warp
+ *   3. 2.65s–4.55s: Smooth fade-in swirling vortex sweep peaking at ~3.55s, fading smoothly to black
+ *   4. 4.78s–6.75s: Restrained warm harmonic light aperture bloom dissolving cleanly to zero on Overview
+ */
+export function playSpaceTransitionSwell(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const totalDur = 6.75;
+
+    const outGain = ctx.createGain();
+    outGain.gain.setValueAtTime(0.0001, now);
+    // Beat 1: Approach & engulfment rumble
+    outGain.gain.linearRampToValueAtTime(0.115, now + 0.95);
+    outGain.gain.linearRampToValueAtTime(0.14, now + 2.02);
+    // Beat 2: Smooth black bridge dip (2.15s -> 2.65s)
+    outGain.gain.exponentialRampToValueAtTime(0.014, now + 2.38);
+    outGain.gain.setValueAtTime(0.014, now + 2.62);
+    // Beat 3: Seamless 360° swirl fade-in -> swell -> fade-out (2.65s -> 4.55s)
+    outGain.gain.linearRampToValueAtTime(0.155, now + 3.55);
+    outGain.gain.exponentialRampToValueAtTime(0.016, now + 4.55);
+    // Beat 4–6: Restrained warm center light & slow horizon reveal (4.78s -> 6.75s)
+    outGain.gain.linearRampToValueAtTime(0.085, now + 5.55);
+    outGain.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
+    outGain.connect(ctx.destination);
+
+    // 1. Deep steady sub-gravity approach & engulfment rumble (0.00s -> 2.45s)
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(64, now);
+    sub.frequency.linearRampToValueAtTime(48, now + 1.25);
+    sub.frequency.exponentialRampToValueAtTime(32, now + 2.25);
+
+    const subGain = ctx.createGain();
+    subGain.gain.setValueAtTime(0.0001, now);
+    subGain.gain.linearRampToValueAtTime(0.46, now + 0.9);
+    subGain.gain.linearRampToValueAtTime(0.56, now + 2.0);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.45);
+
+    sub.connect(subGain);
+    subGain.connect(outGain);
+    sub.start(now);
+    sub.stop(now + 2.52);
+
+    // 2. Smooth fade-in / fade-out swirling vortex sweep (2.62s -> 4.58s)
+    const vortexStart = now + 2.62;
+    const noise = ctx.createBufferSource();
+    noise.buffer = getSpaceNoiseBuffer(ctx);
+    noise.loop = true;
+
+    const sweep = ctx.createBiquadFilter();
+    sweep.type = 'bandpass';
+    sweep.Q.setValueAtTime(1.55, vortexStart);
+    sweep.frequency.setValueAtTime(135, vortexStart);
+    sweep.frequency.exponentialRampToValueAtTime(680, now + 3.58);
+    sweep.frequency.exponentialRampToValueAtTime(95, now + 4.55);
+
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.0001, vortexStart);
+    noiseGain.gain.linearRampToValueAtTime(0.72, now + 3.45);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 4.55);
+
+    const vortexSub = ctx.createOscillator();
+    vortexSub.type = 'sine';
+    vortexSub.frequency.setValueAtTime(44, vortexStart);
+    vortexSub.frequency.exponentialRampToValueAtTime(28, now + 4.55);
+
+    const vortexSubGain = ctx.createGain();
+    vortexSubGain.gain.setValueAtTime(0.0001, vortexStart);
+    vortexSubGain.gain.linearRampToValueAtTime(0.38, now + 3.45);
+    vortexSubGain.gain.exponentialRampToValueAtTime(0.0001, now + 4.55);
+
+    noise.connect(sweep);
+    sweep.connect(noiseGain);
+    noiseGain.connect(outGain);
+    vortexSub.connect(vortexSubGain);
+    vortexSubGain.connect(outGain);
+
+    noise.start(vortexStart);
+    noise.stop(now + 4.62);
+    vortexSub.start(vortexStart);
+    vortexSub.stop(now + 4.62);
+
+    // 3. Restrained warm horizon aperture harmonic dissolving cleanly into Overview silence (4.78s -> 6.75s)
+    const apertureNotes = [246.94, 329.63, 493.88];
+    apertureNotes.forEach((freq, idx) => {
+      const startAt = now + 4.78 + idx * 0.16;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, startAt);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, startAt);
+      g.gain.linearRampToValueAtTime(0.078 - idx * 0.015, startAt + 0.68);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
+
+      osc.connect(g);
+      g.connect(outGain);
+      osc.start(startAt);
+      osc.stop(now + totalDur + 0.05);
+    });
+  } catch {
+    // Ignore audio errors gracefully
+  }
+}
+
+
