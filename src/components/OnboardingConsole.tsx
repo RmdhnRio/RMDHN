@@ -31,14 +31,12 @@ interface OnboardingConsoleProps {
  *   2. Raised bold narrow "RMDHN" with its lower edge tucked gently behind grainy sand dunes
  *   3. Full-viewport HD multi-pass Three.js 3D Blackhole suspended high in the zenith sky
  *   4. On Enter / Scroll:
- *        - Beat 1 (0.00s -> 2.15s): The real 3D Blackhole flies linearly toward the screen over the
- *          live DOM (wider than canvas!) with synchronized subtle camera shake until its pitch-black
- *          event horizon engulfs the entire screen
- *        - Beat 2 (2.15s -> 2.65s): Smooth fade-to-black & 500ms dark obsidian bridge delay
- *        - Beat 3 (2.65s -> 4.55s): Smooth fade-in -> 100% seamless 360° swirling vortex warp ->
- *          smooth fade-out back to black
- *        - Beat 4-6 (4.55s -> 6.80s): Slow restrained warm bone-white center light in shadow &
- *          vignette -> slow horizontal horizon reveal of Overview
+ *        - Beat 1 (0.00s -> 1.80s): The real 3D Blackhole flies linearly toward the screen over the
+ *          live DOM (wider than canvas!) with continuous subtle camera shake
+ *        - Beat 2 (1.56s -> 3.05s): Zero-delay direct crossfade right out of the zooming 3D Blackhole
+ *          into the 100% seamless 360° swirling vortex warp -> smooth fade-out
+ *        - Beat 3-4 (2.98s -> 4.25s): Direct warm bone-white center light immediately stretching
+ *          into the horizon seam and parting cleanly onto Overview
  *        - Space ambient background SFX fades smoothly out to silence before Overview opens
  */
 export function OnboardingConsole({
@@ -105,7 +103,7 @@ export function OnboardingConsole({
     exitingRef.current = true;
 
     // Smoothly fade out background space ambient SFX so Overview is completely silent
-    fadeOutSpaceAmbient(2.2);
+    fadeOutSpaceAmbient(1.7);
     playSpaceTransitionSwell(soundEnabledRef.current);
 
     const reducedMotion =

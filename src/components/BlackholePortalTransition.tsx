@@ -20,25 +20,22 @@ void main() {
 `;
 
 /**
- * Seamless 360-Degree Blackhole Portal Transition (6.80s, ZERO Screenshot, ZERO Horizontal Seam):
- *   - Beat 1 (0.00s -> 2.15s): Real full-viewport 3D Blackhole approaches linearly (wider than canvas!)
- *                              with subtle camera shake and expands pitch-black across the screen
- *   - Beat 2 (2.15s -> 2.65s): Smooth fade-to-black & calm dark obsidian bridge (500ms delay)
- *                              separating the 3D approach cleanly from the swirl warp
- *   - Beat 3 (2.65s -> 4.55s): Smooth fade-in from black -> 100% seamless 360° Cartesian-rotated
- *                              logarithmic spiral vortex (zero atan() seam!) with Emerald-left /
- *                              Amber-right / Bone-white chromatic ribbons -> smooth fade-out to black
- *   - Beat 4 (4.55s -> 5.48s): Quiet void pause -> slow restrained warm bone-white center light in
- *                              shadow & vignette (minimal flare)
- *   - Beat 5 (5.48s -> 5.98s): Slow horizontal horizon seam framed by shadow & vignette
- *   - Beat 6 (5.98s -> 6.80s): Slow horizon aperture opening with soft inner cast shadow onto Overview
+ * Seamless 360-Degree Blackhole Portal Transition (4.25s, ZERO Screenshot, ZERO Delay, ZERO Seam):
+ *   - Beat 1 (0.00s -> 1.80s): Real full-viewport 3D Blackhole approaches linearly (wider than canvas!)
+ *                              with continuous subtle camera shake as its core fills the screen
+ *   - Beat 2 (1.56s -> 3.05s): Zero-delay direct crossfade right out of the zooming 3D Blackhole into
+ *                              the 100% seamless 360° Cartesian-rotated logarithmic spiral vortex
+ *                              (zero atan() seam!) -> smooth fade-out
+ *   - Beat 3 (2.98s -> 3.56s): Direct warm bone-white center light in shadow & vignette immediately
+ *                              extending into the horizontal horizon seam (zero dead pause)
+ *   - Beat 4 (3.55s -> 4.25s): Direct smooth horizon aperture opening with soft inner cast shadow
  */
 const FRAG_SRC = /* glsl */ `
 precision highp float;
 
 varying vec2 v_uv;
 
-uniform float u_sec;        // Master timeline seconds [0.0 .. 6.80]
+uniform float u_sec;        // Master timeline seconds [0.0 .. 4.25]
 uniform vec2 u_res;         // Viewport pixels
 uniform vec2 u_shake;       // Synchronized subtle camera shake in UV space
 
@@ -135,8 +132,8 @@ void main() {
   // Deep obsidian black base matching SkyBlackholeCanvas engulfed horizon (#040609)
   vec3 voidBlack = vec3(0.0157, 0.0235, 0.0353);
 
-  // Smooth fade-in to solid obsidian black as the 3D Blackhole finishes engulfing the screen (2.00s -> 2.18s)
-  float enterAlpha = smoothstep(2.00, 2.18, sec);
+  // Zero-delay smooth crossfade directly over the approaching 3D Blackhole (1.56s -> 1.82s)
+  float enterAlpha = smoothstep(1.56, 1.82, sec);
   if (enterAlpha <= 0.001) {
     gl_FragColor = vec4(0.0);
     return;
@@ -145,11 +142,10 @@ void main() {
   vec3 col = voidBlack;
 
   // =========================================================================
-  // BEAT 2 (2.15s -> 2.65s): SMOOTH BLACK BRIDGE DELAY (500ms calm void)
-  // BEAT 3 (2.65s -> 4.55s): FADE-IN FROM BLACK -> SEAMLESS 360° SWIRL WARP -> FADE-OUT TO BLACK
+  // BEAT 2 (1.56s -> 3.05s): ZERO-DELAY CROSSFADE -> SEAMLESS 360° SWIRL WARP -> SMOOTH FADE-OUT
   // =========================================================================
-  float swirlFadeIn  = easeInOutCubic(smoothstep(2.65, 3.22, sec));
-  float swirlFadeOut = 1.0 - easeInOutCubic(smoothstep(3.92, 4.55, sec));
+  float swirlFadeIn  = smoothstep(1.58, 1.90, sec);
+  float swirlFadeOut = 1.0 - smoothstep(2.58, 3.05, sec);
   float swirlEnv = swirlFadeIn * swirlFadeOut;
 
   if (swirlEnv > 0.001) {
@@ -159,8 +155,8 @@ void main() {
     float logR = log(max(r, 0.022));
     vec2 unitDir = rel / max(r, 0.0001);
 
-    float localSec = max(0.0, sec - 2.65);
-    float twist = mix(2.2, 5.8, smoothstep(2.65, 4.25, sec));
+    float localSec = max(0.0, sec - 1.56);
+    float twist = mix(2.2, 5.8, smoothstep(1.56, 2.88, sec));
     // Strong optical chromatic dispersion on the outer curved spiral walls (matches reference image!)
     float chromaAng = (0.042 + 0.068 * swirlEnv) * smoothstep(0.14, 0.68, r);
 
@@ -182,8 +178,8 @@ void main() {
     vec3 wallGlowTint = mix(emerald, amberGlow, sideBalance);
 
     // Velvety dark circular event horizon center (~32% height diameter, breathing gently inward)
-    float coreRad = mix(0.245, 0.275, smoothstep(2.65, 3.85, sec))
-                  + easeInOutCubic(smoothstep(3.98, 4.52, sec)) * 0.42;
+    float coreRad = mix(0.245, 0.275, smoothstep(1.58, 2.54, sec))
+                  + easeInOutCubic(smoothstep(2.62, 3.04, sec)) * 0.42;
     // Soft deep abyss inner wall transition (silky shadow lip curving into pitch black)
     float abyssWall = smoothstep(coreRad - 0.018, coreRad + 0.095, r);
     float innerRim  = exp(-pow((r - (coreRad + 0.042)) / 0.055, 2.0));
@@ -230,22 +226,22 @@ void main() {
   }
 
   // =========================================================================
-  // BEAT 4 (4.55s -> 5.48s): QUIET VOID BREATH -> SLOW WARM-BONE CENTER LIGHT IN SHADOW & VIGNETTE
-  // BEAT 5 (5.48s -> 5.98s): SLOW HORIZONTAL HORIZON SEAM (MINIMAL FLARE)
+  // BEAT 3 (2.98s -> 3.56s): DIRECT WARM-BONE CENTER LIGHT -> IMMEDIATE HORIZON SEAM
   // =========================================================================
   vec2 cRel = (uv - vec2(0.5, 0.5)) * vec2(aspect, 1.0);
   float cr = length(cRel);
   float dx = abs(uv.x - 0.5);
   float dy = abs(uv.y - 0.5);
 
-  float lightIn = easeInOutCubic(smoothstep(4.78, 5.48, sec));
-  float seamP   = easeInOutCubic(smoothstep(5.45, 5.98, sec));
-  float splitP  = smoothstep(5.98, 6.80, sec);
+  // Center light ignites right as the vortex closes and stretches directly into the horizon seam
+  float lightIn = smoothstep(2.98, 3.30, sec);
+  float seamP   = easeInOutCubic(smoothstep(3.20, 3.56, sec));
+  float splitP  = smoothstep(3.55, 4.25, sec);
 
   float vignette = smoothstep(1.18, 0.16, length((uv - vec2(0.5)) * vec2(aspect * 0.82, 1.08)));
 
-  if (sec >= 4.74 && splitP < 0.03) {
-    float preSplitFade = 1.0 - smoothstep(0.0, 0.03, splitP);
+  if (sec >= 2.96 && splitP < 0.04) {
+    float preSplitFade = 1.0 - smoothstep(0.0, 0.04, splitP);
 
     vec3 warmCore = vec3(0.985, 0.972, 0.945);
     vec3 softHaze = vec3(0.860, 0.890, 0.870);
@@ -272,7 +268,7 @@ void main() {
   }
 
   // =========================================================================
-  // BEAT 6 (5.98s -> 6.80s): SLOW HORIZON APERTURE REVEAL WITH CAST SHADOW & VIGNETTE
+  // BEAT 4 (3.55s -> 4.25s): DIRECT SMOOTH HORIZON APERTURE REVEAL WITH CAST SHADOW & VIGNETTE
   // =========================================================================
   float outAlpha = enterAlpha;
 
@@ -334,13 +330,11 @@ function smoothstep(edge0: number, edge1: number, x: number) {
 }
 
 /**
- * Unified Single-Clock 6.80s Transition Controller (ZERO Screenshot, ZERO Horizontal Seam):
- *   - 0.00s -> 2.15s: Real full-viewport 3D Blackhole approaches linearly (expanding past canvas bounds!)
- *                     with subtle camera shake, then engulfs the screen cleanly into deep obsidian black
- *   - 2.15s -> 2.65s: Dedicated smooth fade-to-black & quiet dark obsidian bridge (500ms delay)
- *   - 2.65s -> 4.55s: Smooth fade-in from black -> seamless 360° Cartesian spiral warp matching reference ->
- *                     smooth fade-out back to obsidian black
- *   - 4.55s -> 6.80s: Quiet void -> slow warm-white center light in shadow/vignette -> slow horizon reveal
+ * Unified Single-Clock 4.25s Transition Controller (ZERO Screenshot, ZERO Delay, ZERO Seam):
+ *   - 0.00s -> 1.80s: Real full-viewport 3D Blackhole approaches linearly (expanding past canvas bounds!)
+ *                     with continuous subtle camera shake as its core fills the screen
+ *   - 1.56s -> 3.05s: Zero-delay direct crossfade straight into the seamless 360° Cartesian spiral warp
+ *   - 2.98s -> 4.25s: Direct warm-white center light -> immediate horizon seam -> smooth aperture reveal
  */
 export const BlackholePortalTransition = memo(function BlackholePortalTransition({
   active,
@@ -457,7 +451,7 @@ export const BlackholePortalTransition = memo(function BlackholePortalTransition
     gl.uniform2f(uRes, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
 
-    const totalDurationSec = 6.8;
+    const totalDurationSec = 4.25;
     const startNow = performance.now();
     let rafId = 0;
     let disposed = false;
@@ -471,17 +465,14 @@ export const BlackholePortalTransition = memo(function BlackholePortalTransition
       const elapsedSec = Math.min(totalDurationSec, (now - startNow) * 0.001);
 
       // ---------------------------------------------------------------------
-      // BEAT 1 (0.00s -> 2.15s): Linear 3D Blackhole approach & overshoot engulfment into black
+      // BEAT 1 (0.00s -> 1.80s): Linear 3D Blackhole approach & direct crossfade into Swirl Warp
       // ---------------------------------------------------------------------
-      const approachP = clamp01(elapsedSec / 1.25);
-      const engulfP = clamp01((elapsedSec - 1.25) / 0.9);
+      const approachP = clamp01(elapsedSec / 1.15);
+      const engulfP = clamp01((elapsedSec - 1.15) / 0.65);
 
-      // Progressive subtle organic camera shake during 3D approach & again subtly inside the swirl warp
-      const approachShake =
-        smoothstep(0.24, 1.65, elapsedSec) * 2.9 * (1.0 - smoothstep(1.98, 2.28, elapsedSec));
-      const warpShake =
-        smoothstep(2.72, 3.35, elapsedSec) * 2.2 * (1.0 - smoothstep(3.92, 4.48, elapsedSec));
-      const shakeAmp = approachShake + warpShake;
+      // Continuous subtle organic camera shake flowing uninterrupted across zoom-in -> swirl warp
+      const shakeAmp =
+        smoothstep(0.22, 1.4, elapsedSec) * 2.75 * (1.0 - smoothstep(2.58, 3.02, elapsedSec));
 
       const shakeX =
         shakeAmp *
@@ -508,21 +499,21 @@ export const BlackholePortalTransition = memo(function BlackholePortalTransition
         liveWorldEl.style.transform = `translate3d(${shakeX.toFixed(2)}px, ${shakeY.toFixed(2)}px, 0)`;
       }
 
-      // Hide live onboarding world + pause 3D Blackhole cleanly once solid black bridge takes over (~2.22s)
-      if (!hidUnderlying && elapsedSec >= 2.22) {
+      // Hide live onboarding world + pause 3D Blackhole cleanly once swirl crossfade reaches 100% (~1.84s)
+      if (!hidUnderlying && elapsedSec >= 1.84) {
         hidUnderlying = true;
         if (liveWorldEl) liveWorldEl.style.transform = '';
         onHideStageRef.current();
       }
 
-      // Mount/unveil Main Overview right before the horizon shutters begin parting (~5.90s)
-      if (!signaledOverview && elapsedSec >= 5.9) {
+      // Mount/unveil Main Overview right before the horizon shutters begin parting (~3.50s)
+      if (!signaledOverview && elapsedSec >= 3.5) {
         signaledOverview = true;
         onReadyOverviewRef.current();
       }
 
-      // Start drawing right as the black bridge fades in over the engulfed 3D Blackhole (1.98s)
-      if (elapsedSec >= 1.98) {
+      // Start drawing immediately as the zero-delay swirl crossfade begins (1.55s)
+      if (elapsedSec >= 1.55) {
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform1f(uSec, elapsedSec);
         gl.uniform2f(uShake, shakeX / vw, -shakeY / vh);
