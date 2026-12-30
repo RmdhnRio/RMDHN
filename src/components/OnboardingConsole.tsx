@@ -26,16 +26,16 @@ interface OnboardingConsoleProps {
 }
 
 /**
- * RMDHN Atmospheric Cosmic Desert Onboarding Portal (Zero-Screenshot Pure 3D Approach):
+ * RMDHN Atmospheric Cosmic Desert Onboarding Portal (Zero-Screenshot Pure 3D Collision):
  *   1. Serene textured twilight sky with cosmic dust, 4-point stars & film grain
  *   2. Raised bold narrow "RMDHN" with its lower edge tucked gently behind grainy sand dunes
  *   3. Full-viewport HD multi-pass Three.js 3D Blackhole suspended high in the zenith sky
  *   4. On Enter / Scroll:
- *        - Beat 1 (0.00s -> 1.80s): The real 3D Blackhole flies linearly toward the screen over the
- *          live DOM (wider than canvas!) with continuous subtle camera shake
- *        - Beat 2 (1.56s -> 3.05s): Zero-delay direct crossfade right out of the zooming 3D Blackhole
- *          into the 100% seamless 360° swirling vortex warp -> smooth fade-out
- *        - Beat 3-4 (2.98s -> 4.25s): Direct warm bone-white center light immediately stretching
+ *        - Beat 1 (0.00s -> 1.70s): The real 3D Blackhole rushes linearly to center and looms huge
+ *          before its accretion disc spins up into event-horizon contact
+ *        - Beat 2 (1.08s -> 2.86s): Swirl starts right during close-up lunge, wrapping around the
+ *          live oncoming 3D Blackhole before slamming into full 360° vortex collision
+ *        - Beat 3-4 (2.78s -> 4.08s): Direct warm bone-white center light immediately stretching
  *          into the horizon seam and parting cleanly onto Overview
  *        - Space ambient background SFX fades smoothly out to silence before Overview opens
  */

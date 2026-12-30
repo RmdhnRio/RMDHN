@@ -557,10 +557,10 @@ export function stopSpaceAmbient(): void {
 }
 
 /**
- * 4.20s Continuous Zero-Delay Blackhole Portal Transition SFX:
- *   1. 0.00s–1.80s: Linear deep gravitational approach rumble swelling smoothly with zero dip
- *   2. 1.56s–3.05s: Direct seamless crossfade into the swirling vortex sweep (peaking at ~2.28s)
- *   3. 3.00s–4.20s: Restrained warm harmonic horizon bloom dissolving cleanly to zero on Overview
+ * 4.05s Close-Range Collision-Into-Swirl Blackhole Portal Transition SFX:
+ *   1. 0.00s–1.38s: Deep gravitational approach rumble accelerating directly into collision
+ *   2. 1.06s–2.86s: Close-range vortex whoosh rising during final lunge + deep sub-gravity impact boom at ~1.38s
+ *   3. 2.78s–4.05s: Restrained warm harmonic horizon bloom dissolving cleanly to zero on Overview
  */
 export function playSpaceTransitionSwell(enabled: boolean): void {
   if (!enabled) return;
@@ -569,66 +569,89 @@ export function playSpaceTransitionSwell(enabled: boolean): void {
 
   try {
     const now = ctx.currentTime;
-    const totalDur = 4.2;
+    const totalDur = 4.05;
 
     const outGain = ctx.createGain();
     outGain.gain.setValueAtTime(0.0001, now);
-    // Continuous zero-dip energy arc from 3D approach straight through swirl warp
-    outGain.gain.linearRampToValueAtTime(0.115, now + 0.8);
-    outGain.gain.linearRampToValueAtTime(0.155, now + 2.25);
-    outGain.gain.exponentialRampToValueAtTime(0.036, now + 3.05);
+    // Rising approach into visceral collision peak at ~1.48s
+    outGain.gain.linearRampToValueAtTime(0.11, now + 0.92);
+    outGain.gain.linearRampToValueAtTime(0.175, now + 1.48);
+    outGain.gain.linearRampToValueAtTime(0.145, now + 2.05);
+    outGain.gain.exponentialRampToValueAtTime(0.034, now + 2.86);
     // Direct warm center light & horizon aperture dissolving to silence
-    outGain.gain.linearRampToValueAtTime(0.088, now + 3.5);
+    outGain.gain.linearRampToValueAtTime(0.085, now + 3.32);
     outGain.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
     outGain.connect(ctx.destination);
 
-    // 1. Continuous deep sub-gravity rumble flowing uninterrupted from approach through vortex (0.00s -> 3.05s)
+    // 1. Continuous deep sub-gravity rumble flowing uninterrupted from approach through vortex (0.00s -> 2.86s)
     const sub = ctx.createOscillator();
     sub.type = 'sine';
-    sub.frequency.setValueAtTime(64, now);
-    sub.frequency.linearRampToValueAtTime(46, now + 1.45);
-    sub.frequency.exponentialRampToValueAtTime(28, now + 3.05);
+    sub.frequency.setValueAtTime(66, now);
+    sub.frequency.linearRampToValueAtTime(48, now + 1.32);
+    sub.frequency.exponentialRampToValueAtTime(27, now + 2.86);
 
     const subGain = ctx.createGain();
     subGain.gain.setValueAtTime(0.0001, now);
-    subGain.gain.linearRampToValueAtTime(0.46, now + 0.78);
-    subGain.gain.linearRampToValueAtTime(0.56, now + 2.15);
-    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.05);
+    subGain.gain.linearRampToValueAtTime(0.45, now + 0.9);
+    subGain.gain.linearRampToValueAtTime(0.62, now + 1.48);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.86);
 
     sub.connect(subGain);
     subGain.connect(outGain);
     sub.start(now);
-    sub.stop(now + 3.12);
+    sub.stop(now + 2.92);
 
-    // 2. Zero-delay swirling vortex sweep rising directly out of the 3D approach (1.48s -> 3.08s)
-    const vortexStart = now + 1.48;
+    // 2. Soft interstellar sub-bass impact thump right at event-horizon collision (~1.38s -> 2.10s)
+    const impactAt = now + 1.38;
+    const impactOsc = ctx.createOscillator();
+    impactOsc.type = 'sine';
+    impactOsc.frequency.setValueAtTime(92, impactAt);
+    impactOsc.frequency.exponentialRampToValueAtTime(30, impactAt + 0.58);
+
+    const impactFilter = ctx.createBiquadFilter();
+    impactFilter.type = 'lowpass';
+    impactFilter.frequency.setValueAtTime(160, impactAt);
+
+    const impactGain = ctx.createGain();
+    impactGain.gain.setValueAtTime(0.0001, impactAt);
+    impactGain.gain.linearRampToValueAtTime(0.58, impactAt + 0.055);
+    impactGain.gain.exponentialRampToValueAtTime(0.0001, impactAt + 0.72);
+
+    impactOsc.connect(impactFilter);
+    impactFilter.connect(impactGain);
+    impactGain.connect(outGain);
+    impactOsc.start(impactAt);
+    impactOsc.stop(impactAt + 0.76);
+
+    // 3. Close-range swirling vortex sweep starting as the centered blackhole lunges inward (1.06s -> 2.86s)
+    const vortexStart = now + 1.06;
     const noise = ctx.createBufferSource();
     noise.buffer = getSpaceNoiseBuffer(ctx);
     noise.loop = true;
 
     const sweep = ctx.createBiquadFilter();
     sweep.type = 'bandpass';
-    sweep.Q.setValueAtTime(1.5, vortexStart);
-    sweep.frequency.setValueAtTime(155, vortexStart);
-    sweep.frequency.exponentialRampToValueAtTime(690, now + 2.28);
-    sweep.frequency.exponentialRampToValueAtTime(110, now + 3.05);
+    sweep.Q.setValueAtTime(1.55, vortexStart);
+    sweep.frequency.setValueAtTime(145, vortexStart);
+    sweep.frequency.exponentialRampToValueAtTime(760, now + 1.62);
+    sweep.frequency.exponentialRampToValueAtTime(115, now + 2.86);
 
     const noiseGain = ctx.createGain();
     noiseGain.gain.setValueAtTime(0.0001, vortexStart);
-    noiseGain.gain.linearRampToValueAtTime(0.72, now + 2.02);
-    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.05);
+    noiseGain.gain.linearRampToValueAtTime(0.76, now + 1.54);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.86);
 
     noise.connect(sweep);
     sweep.connect(noiseGain);
     noiseGain.connect(outGain);
 
     noise.start(vortexStart);
-    noise.stop(now + 3.12);
+    noise.stop(now + 2.92);
 
-    // 3. Direct restrained warm horizon aperture harmonic dissolving into Overview silence (3.00s -> 4.20s)
+    // 4. Direct restrained warm horizon aperture harmonic dissolving into Overview silence (2.78s -> 4.05s)
     const apertureNotes = [246.94, 329.63, 493.88];
     apertureNotes.forEach((freq, idx) => {
-      const startAt = now + 3.0 + idx * 0.11;
+      const startAt = now + 2.78 + idx * 0.11;
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, startAt);
