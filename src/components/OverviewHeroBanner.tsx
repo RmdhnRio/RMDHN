@@ -386,7 +386,7 @@ export function OverviewHeroBanner({
           onPointerMove={handleCanvasPointerMove}
           onPointerLeave={handleCanvasPointerLeave}
           onClick={handleHeroCanvasClick}
-          className="hero-cutout-frame contain-paint relative min-h-[580px] sm:min-h-[640px] lg:min-h-[700px] w-full overflow-hidden border-b border-[#141413]/20 text-[#FAF8F3] dark:border-white/14 cursor-crosshair select-none"
+          className="hero-cutout-frame contain-paint relative min-h-[540px] sm:min-h-[600px] lg:min-h-[640px] w-full overflow-hidden border-b border-[#141413]/20 text-[#FAF8F3] dark:border-white/14 cursor-crosshair select-none"
           style={{ backgroundImage: activePalette.heroBg }}
         >
           {/* Halftone Dither & Analog Grain Layers (GRAIN: ON Texture) */}
@@ -417,8 +417,8 @@ export function OverviewHeroBanner({
             className="pointer-events-none absolute inset-0 block h-full w-full"
           />
 
-          {/* Spacious Aligned Foreground Grid inside Full-Bleed Canvas */}
-          <div className="relative z-10 mx-auto flex min-h-[580px] sm:min-h-[640px] lg:min-h-[700px] max-w-[1320px] flex-col justify-between px-6 py-12 sm:px-8 sm:py-16 lg:px-10 lg:py-20 pb-28 sm:pb-32">
+          {/* Full-Width Aligned Foreground Grid inside Full-Bleed Canvas */}
+          <div className="relative z-10 ml-0 flex min-h-[540px] sm:min-h-[600px] lg:min-h-[640px] w-full flex-col justify-between px-6 pt-8 pb-20 sm:px-8 sm:pt-10 sm:pb-28 lg:px-12 lg:pt-12 lg:pb-32">
             {/* Top Utility Row: Kicker Left + GRAIN: ON & Atmosphere Controls Right */}
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/18 pb-5">
               <p className="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-[#34F5B5]">
@@ -566,10 +566,10 @@ export function OverviewHeroBanner({
           </div>
         </div>
 
-        {/* Bottom-Left Recessed Diagonal Cutout Telemetry Bar Aligned to Page Grid */}
-        <div className="relative z-20 mx-auto -mt-14 sm:-mt-16 max-w-[1320px] px-6 sm:px-8 lg:px-10">
-          <div className="w-full sm:w-[78%] lg:w-[60%]">
-            <div className="hero-cutout-dock grid grid-cols-2 sm:grid-cols-4 border border-[#141413]/20 bg-[#FAF8F3] dark:border-white/16 dark:bg-[#0D1014]">
+        {/* Bottom-Left Recessed Diagonal Cutout Telemetry Bar Pinned Flush Left & Up Into Hero */}
+        <div className="relative z-20 -mt-px sm:-mt-[78px] lg:-mt-[86px] ml-0 w-full px-0">
+          <div className="w-full sm:w-[76%] lg:w-[58%]">
+            <div className="hero-cutout-dock grid w-full grid-cols-2 sm:h-[78px] sm:grid-cols-4 lg:h-[86px] border-y border-r border-[#141413]/20 bg-[#FAF8F3] dark:border-white/16 dark:bg-[#0D1014]">
               {(
                 [
                   { id: 'experience', accent: 'emerald', ...copy.stats.experience },
@@ -585,12 +585,14 @@ export function OverviewHeroBanner({
                     playHoverTick(soundEnabled);
                     onOpenStatDetail?.(stat.id);
                   }}
-                  className={`press-scale group px-5 py-4 sm:px-6 sm:py-5 text-left transition-colors hover:bg-[#141413]/[0.04] dark:hover:bg-white/[0.04] cursor-pointer ${
+                  className={`press-scale group flex flex-col justify-center px-5 py-3.5 sm:px-6 sm:py-0 text-left transition-colors hover:bg-[#141413]/[0.04] dark:hover:bg-white/[0.04] cursor-pointer ${
                     idx > 0
                       ? 'border-t sm:border-t-0 sm:border-l border-[#141413]/14 dark:border-white/12'
                       : ''
                   } ${idx === 1 ? 'border-l border-t-0 border-[#141413]/14 dark:border-white/12' : ''} ${
-                    idx === 3 ? 'border-l border-[#141413]/14 dark:border-white/12' : ''
+                    idx === 3
+                      ? 'border-l border-[#141413]/14 sm:pr-12 lg:pr-14 dark:border-white/12'
+                      : ''
                   }`}
                 >
                   <div

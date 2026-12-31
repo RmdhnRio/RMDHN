@@ -654,9 +654,9 @@ html.lenis body {
       0 0,
       100% 0,
       100% 100%,
-      calc(80% + 26px) 100%,
-      calc(80% - 28px) calc(100% - 62px),
-      0 calc(100% - 62px)
+      calc(76% + 10px) 100%,
+      calc(76% - 28px) calc(100% - 78px),
+      0 calc(100% - 78px)
     );
   }
 }
@@ -667,9 +667,9 @@ html.lenis body {
       0 0,
       100% 0,
       100% 100%,
-      calc(62% + 28px) 100%,
-      calc(62% - 34px) calc(100% - 68px),
-      0 calc(100% - 68px)
+      calc(58% + 10px) 100%,
+      calc(58% - 32px) calc(100% - 86px),
+      0 calc(100% - 86px)
     );
   }
 }
@@ -677,11 +677,32 @@ html.lenis body {
 .hero-cutout-dock {
   clip-path: polygon(
     0 0,
-    calc(100% - 20px) 0,
-    100% 20px,
+    100% 0,
     100% 100%,
     0 100%
   );
+}
+
+@media (min-width: 640px) {
+  .hero-cutout-dock {
+    clip-path: polygon(
+      0 0,
+      calc(100% - 36px) 0,
+      100% 100%,
+      0 100%
+    );
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero-cutout-dock {
+    clip-path: polygon(
+      0 0,
+      calc(100% - 40px) 0,
+      100% 100%,
+      0 100%
+    );
+  }
 }
 
 .hero-float-card {
