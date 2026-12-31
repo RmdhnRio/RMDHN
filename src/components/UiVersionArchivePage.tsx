@@ -15,14 +15,13 @@ import {
 } from 'lucide-react';
 import { Locale, LOCALE_OPTIONS, PageId, TRANSLATIONS } from '../i18n/translations';
 import {
-  DESIGN_SHOWCASE,
+  DESIGN_PROFILES,
   GITHUB_PROJECTS,
-  LEARNING_NOTES,
   RIREKISHO_DATA,
   SOCIAL_CHANNELS,
   SOCIAL_LINKS,
-  STUDY_TRACKERS,
 } from '../data/portfolioData';
+import { JAPANESE_TIMELINE_MILESTONES } from '../data/japaneseTimelineData';
 import { HardwareShowcase } from './HardwareShowcase';
 import { AsciiHoverText } from './AsciiHoverText';
 import { AmbientBackdrop } from './AmbientBackdrop';
@@ -585,23 +584,24 @@ export function UiVersionArchivePage({
             </div>
 
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-              {DESIGN_SHOWCASE.map((item) => (
+              {DESIGN_PROFILES.map((item) => (
                 <a
                   key={item.id}
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="frosted-panel frosted-panel-interactive rounded-[24px] p-6"
+                  className="frosted-panel frosted-panel-interactive flex items-center justify-between gap-4 rounded-[24px] p-6"
                 >
-                  <div className="font-mono text-[11px] font-semibold text-[#008A60] dark:text-[#34F5B5]">
-                    {item.tag}
+                  <div>
+                    <div className="font-mono text-[11px] font-semibold text-[#008A60] dark:text-[#34F5B5]">
+                      {item.handle}
+                    </div>
+                    <h2 className="mt-1 font-display text-lg font-bold">{item.name}</h2>
+                    <p className="mt-1 text-xs text-[#52504A] dark:text-[#B9B5AA]">
+                      {item.label[locale]}
+                    </p>
                   </div>
-                  <div className="lcd-grid-bg my-4 rounded-[16px] border border-[#141413]/10 bg-[#ECE7DC]/75 p-4 dark:border-white/10 dark:bg-[#0B0E12]/90">
-                    <pre className="overflow-x-auto font-mono text-[11px] leading-[1.42] text-[#141413] dark:text-[#7BF7CE]">
-                      {item.wireframe}
-                    </pre>
-                  </div>
-                  <h2 className="font-display text-lg font-bold">{item.title[locale]}</h2>
+                  <ArrowUpRight className="h-4 w-4 shrink-0 text-[#008A60] dark:text-[#34F5B5]" />
                 </a>
               ))}
             </div>
@@ -663,68 +663,23 @@ export function UiVersionArchivePage({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {STUDY_TRACKERS.map((tracker) => {
-                const isAmber = tracker.accent === 'amber';
-                return (
-                  <div
-                    key={tracker.id}
-                    className={`frosted-panel frosted-panel-interactive flex flex-col justify-between rounded-[22px] p-5 ${
-                      isAmber ? 'frosted-amber-hover' : ''
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between font-mono text-[11px]">
-                        <span
-                          className={
-                            isAmber
-                              ? 'font-semibold text-[#C9561E] dark:text-[#F47C3C]'
-                              : 'font-semibold text-[#008A60] dark:text-[#34F5B5]'
-                          }
-                        >
-                          {tracker.code}
-                        </span>
-                        <span className="font-semibold tabular-nums">{tracker.progress}%</span>
-                      </div>
-                      <h2 className="mt-3 font-display text-base font-bold">
-                        {tracker.title[locale]}
-                      </h2>
-                      <p className="mt-2 text-xs leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
-                        {tracker.milestone[locale]}
-                      </p>
-                    </div>
-                    <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-[#141413]/10 dark:bg-white/10">
-                      <div
-                        className={`h-full rounded-full ${
-                          isAmber
-                            ? 'bg-gradient-to-r from-[#C9561E] to-[#F47C3C]'
-                            : 'bg-gradient-to-r from-[#008A60] to-[#34F5B5]'
-                        }`}
-                        style={{ width: `${tracker.progress}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
             <div className="frosted-panel overflow-hidden rounded-[24px] p-5 sm:p-6">
               <div className="divide-y divide-[#141413]/10 dark:divide-white/10">
-                {LEARNING_NOTES.map((note) => (
+                {JAPANESE_TIMELINE_MILESTONES.map((ms) => (
                   <div
-                    key={note.id}
+                    key={ms.id}
                     className="flex flex-col justify-between gap-2 py-4 sm:flex-row sm:items-center"
                   >
                     <div>
                       <div className="font-mono text-[11px] text-[#008A60] dark:text-[#34F5B5]">
-                        {note.code} · {note.topic}
+                        {ms.code} · {ms.monthLabel[locale]}
                       </div>
                       <div className="mt-0.5 font-display text-base font-bold">
-                        {note.title[locale]}
+                        {ms.milestoneTitle}
                       </div>
                     </div>
                     <div className="font-mono text-xs text-[#76736B] dark:text-[#848179]">
-                      {note.updated} · {note.readTime}
+                      {ms.highlights.join(' · ')}
                     </div>
                   </div>
                 ))}

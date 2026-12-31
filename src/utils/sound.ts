@@ -2,6 +2,16 @@
 
 let audioCtx: AudioContext | null = null;
 let cachedDistortionCurve: Float32Array<ArrayBuffer> | null = null;
+let lastClickSfxAt = 0;
+
+function markClickSfxPlayed(): void {
+  lastClickSfxAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
+export function wasRecentClickSfx(windowMs = 60): boolean {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  return now - lastClickSfxAt < windowMs;
+}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -43,6 +53,7 @@ export function playKeyClick(enabled: boolean): void {
   if (!enabled) return;
   const ctx = getAudioContext();
   if (!ctx) return;
+  markClickSfxPlayed();
 
   try {
     const now = ctx.currentTime;
@@ -670,5 +681,180 @@ export function playSpaceTransitionSwell(enabled: boolean): void {
     // Ignore audio errors gracefully
   }
 }
+
+/**
+ * Tactile micro click-gesture SFX for general interactive buttons, cards, and links.
+ * Short filtered mechanical impulse + tight tonal snap; skipped if another click SFX just fired.
+ */
+export function playGestureClick(enabled: boolean): void {
+  if (!enabled || wasRecentClickSfx(55)) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  markClickSfxPlayed();
+
+  try {
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(640, now);
+    osc.frequency.exponentialRampToValueAtTime(165, now + 0.032);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1480, now);
+    filter.Q.setValueAtTime(1.4, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.075, now + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.038);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.042);
+
+    // Crisp micro-transient snap
+    const snap = ctx.createOscillator();
+    snap.type = 'sine';
+    snap.frequency.setValueAtTime(1850, now);
+    snap.frequency.exponentialRampToValueAtTime(920, now + 0.014);
+
+    const snapGain = ctx.createGain();
+    snapGain.gain.setValueAtTime(0.032, now);
+    snapGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.016);
+
+    snap.connect(snapGain);
+    snapGain.connect(ctx.destination);
+
+    snap.start(now);
+    snap.stop(now + 0.02);
+  } catch {
+    // Ignore audio errors gracefully
+  }
+}
+
+/** Upward mechanical latch SFX when opening a full-width bottom detail sheet */
+export function playSheetOpen(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  markClickSfxPlayed();
+
+  try {
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.095);
+
+    const overtone = ctx.createOscillator();
+    overtone.type = 'triangle';
+    overtone.frequency.setValueAtTime(440, now + 0.015);
+    overtone.frequency.exponentialRampToValueAtTime(780, now + 0.09);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1800, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.068, now + 0.014);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.125);
+
+    osc.connect(filter);
+    overtone.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    overtone.start(now + 0.015);
+    osc.stop(now + 0.13);
+    overtone.stop(now + 0.13);
+  } catch {
+    // Ignore audio errors gracefully
+  }
+}
+
+/** Quick downward soft-release SFX when closing a bottom detail sheet */
+export function playSheetClose(enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  markClickSfxPlayed();
+
+  try {
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(160, now + 0.075);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.09);
+  } catch {
+    // Ignore audio errors gracefully
+  }
+}
+
+/** Pitch-mapped harmonic digital pulse when clicking the interactive ASCII + Glyph Matrix banner */
+export function playMatrixPulse(enabled: boolean, normX = 0.5, normY = 0.5): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  markClickSfxPlayed();
+
+  try {
+    const now = ctx.currentTime;
+    const pentatonic = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
+    const idx = Math.min(pentatonic.length - 1, Math.max(0, Math.floor(normX * pentatonic.length)));
+    const baseFreq = pentatonic[idx] * (normY < 0.5 ? 1.5 : 1);
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.02, now + 0.14);
+
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(baseFreq * 0.5, now);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1600, now);
+    filter.frequency.exponentialRampToValueAtTime(420, now + 0.16);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.06, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+
+    osc.connect(filter);
+    sub.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    sub.start(now);
+    osc.stop(now + 0.19);
+    sub.stop(now + 0.19);
+  } catch {
+    // Ignore audio errors gracefully
+  }
+}
+
 
 

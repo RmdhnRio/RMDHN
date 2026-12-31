@@ -1,7 +1,6 @@
 import { FormEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Lenis from 'lenis';
 import {
-  ArrowDownRight,
   ArrowUpRight,
   Check,
   CheckCircle2,
@@ -14,7 +13,6 @@ import {
   RotateCcw,
   Send,
   Sun,
-  X,
 } from 'lucide-react';
 import { AsciiHoverText } from './components/AsciiHoverText';
 import { AsciiInteractiveField } from './components/AsciiInteractiveField';
@@ -29,24 +27,24 @@ import { StartProjectModal } from './components/StartProjectModal';
 import { PixelDuckEasterEgg } from './components/PixelDuckEasterEgg';
 import { GlyphInvertedCursor } from './components/GlyphInvertedCursor';
 import { OnboardingConsole } from './components/OnboardingConsole';
-import { HeroGlyphMonolith } from './components/HeroGlyphMonolith';
-import { OrganicBlobBanner } from './components/OrganicBlobBanner';
-import {
-  NEGATIVE_SPACE_GLYPHS,
-  OffCanvasWireframeOrb,
-  TechnicalLeaderCallout,
-} from './components/NegativeSpaceGlyphs';
+import { OverviewHeroBanner } from './components/OverviewHeroBanner';
+import { BottomDetailSheet } from './components/BottomDetailSheet';
+import { NEGATIVE_SPACE_GLYPHS, OffCanvasWireframeOrb } from './components/NegativeSpaceGlyphs';
+import { V2_GRAIN_PALETTES } from './data/v2Atmospheres';
 import { Locale, LOCALE_OPTIONS, PageId, TRANSLATIONS } from './i18n/translations';
 import {
   buildProjectInquiryEmail,
-  LEARNING_NOTES,
-  LearningNote,
+  GITHUB_PROJECTS,
+  ProjectItem,
+  RIREKISHO_DATA,
+  SHOKUMU_DATA,
   SOCIAL_LINKS,
 } from './data/portfolioData';
 import { SeoRouteId } from './seo/staticRoutes';
 import { usePageMeta } from './seo/usePageMeta';
 import {
   fadeOutSpaceAmbient,
+  playGestureClick,
   playHoverTick,
   playKeyClick,
   stopSpaceAmbient,
@@ -100,10 +98,13 @@ function pageToPath(page: PageId): string {
 }
 
 function resolveGraphDatasetFromLocation(): GraphDataset {
-  if (typeof window === 'undefined') return 'notion';
-  const param = new URLSearchParams(window.location.search).get('dataset');
-  return param === 'engineering' ? 'engineering' : 'notion';
+  return 'notion';
 }
+
+type OverviewDetailItem =
+  | { kind: 'work'; project: (typeof SHOKUMU_DATA.projects)[number] }
+  | { kind: 'repo'; repo: ProjectItem; index: number }
+  | { kind: 'stat'; statId: 'experience' | 'jlpt' | 'toeic' | 'repos' };
 
 function resolveRouteFromLocation(): { route: SeoRouteId; rawPath: string } {
   if (typeof window === 'undefined') {
@@ -212,10 +213,9 @@ export default function App() {
   );
   const [graphTopicFilter, setGraphTopicFilter] = useState<string>('all');
   const [graphTransition, setGraphTransition] = useState<GraphTransitionPhase>('idle');
-  const [activeGraphNote, setActiveGraphNote] = useState<LearningNote | null>(null);
+  const [overviewDetail, setOverviewDetail] = useState<OverviewDetailItem | null>(null);
 
-  // V2 Optical Negative-Space Mark Index & On-Demand Bottom 3D Console Mount Gate
-  const [activeNegMarkIdx, setActiveNegMarkIdx] = useState(0);
+  // On-Demand Bottom 3D Console Mount Gate
   const [consoleStageReady, setConsoleStageReady] = useState(false);
 
   // Keep <title>, OpenGraph, Twitter Card, canonical URL, and JSON-LD synced per route & locale
@@ -234,7 +234,6 @@ export default function App() {
   const scrollProgressRef = useRef(0);
   const scrollVelocityRef = useRef(0);
   const scrollBarRef = useRef<HTMLDivElement | null>(null);
-  const scrollPctTextRef = useRef<HTMLDivElement | null>(null);
   const consoleSectionRef = useRef<HTMLElement | null>(null);
   const graphTransitionTimersRef = useRef<number[]>([]);
 
@@ -247,8 +246,26 @@ export default function App() {
 
   useEffect(() => () => clearGraphTransitionTimers(), [clearGraphTransitionTimers]);
 
+  // Global tactile click-gesture SFX for interactive UI controls (auto-deduplicates explicit SFX)
+  useEffect(() => {
+    if (!soundEnabled) return;
+    const onDocumentClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const interactive = target.closest(
+        'button, a, [role="button"], [data-sfx-click]'
+      ) as HTMLElement | null;
+      if (!interactive) return;
+      if (interactive.hasAttribute('disabled') || interactive.getAttribute('aria-disabled') === 'true') {
+        return;
+      }
+      playGestureClick(true);
+    };
+    document.addEventListener('click', onDocumentClick, false);
+    return () => document.removeEventListener('click', onDocumentClick, false);
+  }, [soundEnabled]);
+
   const t = TRANSLATIONS[locale];
-  const activeNegMark = NEGATIVE_SPACE_GLYPHS[activeNegMarkIdx] ?? NEGATIVE_SPACE_GLYPHS[0];
 
   // Primary navigation strictly has 5 pages (NO /glyph, NO /archive in navbar)
   const navItems: Array<{ id: PageId; label: string }> = [
@@ -264,9 +281,6 @@ export default function App() {
     const clamped = Math.max(0, Math.min(100, Math.round(pct)));
     if (scrollBarRef.current) {
       scrollBarRef.current.style.transform = `scaleX(${clamped / 100})`;
-    }
-    if (scrollPctTextRef.current) {
-      scrollPctTextRef.current.textContent = `${String(clamped).padStart(2, '0')}%`;
     }
   }, []);
 
@@ -322,7 +336,7 @@ export default function App() {
     const onRouteChange = () => {
       clearGraphTransitionTimers();
       setGraphTransition('idle');
-      setActiveGraphNote(null);
+      setOverviewDetail(null);
       const resolved = resolveRouteFromLocation();
       setActiveRoute(resolved.route);
       setAttemptedPath(resolved.rawPath);
@@ -419,26 +433,6 @@ export default function App() {
     }
   }, [showOnboarding, inquiryModalOpen, activeRoute, graphTransition]);
 
-  // Escape dismissal for standalone Engineering Note Reader modal inside fullscreen graph
-  useEffect(() => {
-    if (!activeGraphNote) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        setActiveGraphNote(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [activeGraphNote]);
-
-  const handleOpenGraphNoteById = useCallback((noteId: string) => {
-    const match = LEARNING_NOTES.find((n) => n.id === noteId);
-    if (match) {
-      setActiveGraphNote(match);
-    }
-  }, []);
-
   // 4-beat cinematic transition into Fullscreen Deep-Space Constellation
   const handleEnterFullscreenGraph = useCallback(
     (dataset: GraphDataset) => {
@@ -452,7 +446,6 @@ export default function App() {
       if (reducedMotion) {
         setGraphDataset(dataset);
         setGraphTopicFilter('all');
-        setActiveGraphNote(null);
         setActiveRoute('graph');
         setAttemptedPath('/notes/graph');
         window.history.pushState(null, '', targetUrl);
@@ -465,7 +458,6 @@ export default function App() {
       const commitTimer = window.setTimeout(() => {
         setGraphDataset(dataset);
         setGraphTopicFilter('all');
-        setActiveGraphNote(null);
         setActiveRoute('graph');
         setAttemptedPath('/notes/graph');
         window.history.pushState(null, '', targetUrl);
@@ -494,7 +486,6 @@ export default function App() {
   const handleExitFullscreenGraph = useCallback(() => {
     playKeyClick(soundEnabled);
     clearGraphTransitionTimers();
-    setActiveGraphNote(null);
     const reducedMotion =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -894,86 +885,13 @@ export default function App() {
               soundEnabled={soundEnabled}
               selectedTopic={graphTopicFilter}
               onSelectTopic={setGraphTopicFilter}
-              onOpenNoteById={handleOpenGraphNoteById}
+              onOpenNoteById={() => {}}
               fullscreenMode
               initialDataset={graphDataset}
               entranceStage={graphEntranceStage}
               onExitFullscreen={handleExitFullscreenGraph}
             />
           </Suspense>
-
-          {activeGraphNote && (
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="space-note-reader-title"
-              className="fixed inset-0 z-[60] flex items-center justify-center bg-[#020307]/75 p-4 backdrop-blur-md sm:p-6"
-              onClick={() => setActiveGraphNote(null)}
-            >
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-none border border-white/20 bg-[#07090F]/96 p-6 text-[#F4F1EA] shadow-[0_24px_80px_rgba(0,0,0,0.75)] sm:p-8"
-              >
-                <div className="flex items-start justify-between gap-4 border-b border-white/15 pb-4">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] uppercase text-[#34F5B5]">
-                      <span>{activeGraphNote.code}</span>
-                      <span>·</span>
-                      <span>{activeGraphNote.topic}</span>
-                      <span>·</span>
-                      <span className="tabular-nums text-[#8B91A0]">
-                        {activeGraphNote.updated} · {activeGraphNote.readTime}
-                      </span>
-                    </div>
-                    <h2
-                      id="space-note-reader-title"
-                      className="mt-2 font-display text-2xl font-bold leading-snug text-[#F4F1EA]"
-                    >
-                      {activeGraphNote.title[locale]}
-                    </h2>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playHoverTick(soundEnabled);
-                      setActiveGraphNote(null);
-                    }}
-                    aria-label={t.notes.closeNote}
-                    className="press-scale subtle-neon-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-white/20 text-[#9A9891] transition-colors hover:bg-[#F4F1EA] hover:text-[#08090B] cursor-pointer"
-                  >
-                    <X className="h-4 w-4" strokeWidth={1.75} />
-                  </button>
-                </div>
-
-                <div className="mt-5 space-y-6">
-                  <p className="text-[15px] leading-relaxed text-[#E5E1D8]">
-                    {activeGraphNote.body[locale]}
-                  </p>
-
-                  <div className="rounded-none border border-white/15 bg-white/[0.04] p-5">
-                    <h3 className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[#F47C3C]">
-                      {t.notes.keyTakeaways}
-                    </h3>
-                    <ul className="mt-3 space-y-2.5">
-                      {activeGraphNote.takeaways[locale].map((point) => (
-                        <li
-                          key={point}
-                          className="flex items-start gap-2.5 text-sm leading-relaxed text-[#B9B5AA]"
-                        >
-                          <CheckCircle2
-                            className="mt-0.5 h-4 w-4 shrink-0 text-[#34F5B5]"
-                            strokeWidth={1.75}
-                          />
-                          <span>{point}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
         </main>
       </>
     );
@@ -1234,20 +1152,42 @@ export default function App() {
             </div>
           </header>
 
+          {/* Full-Bleed Edge-to-Edge Hero Banner (Zero Container Constraint) */}
+          {activeRoute === 'overview' && viewMode === 'console' && (
+            <div id="overview" className="relative w-full">
+              <OverviewHeroBanner
+                locale={locale}
+                isDark={isDark}
+                soundEnabled={soundEnabled}
+                onOpenProjects={() => navigateToPage('projects')}
+                onOpenResume={() => navigateToPage('about')}
+                onOpenContact={() => scrollToOverviewSection('studio')}
+                onOpenStatDetail={(statId) => setOverviewDetail({ kind: 'stat', statId })}
+              />
+            </div>
+          )}
+
           {/* Main Content Router */}
-          <main id="main-content" className="relative mx-auto max-w-[1320px] px-5 pb-28 pt-8 sm:px-6 lg:px-10 lg:pt-12">
-            {/* Workspace Dual-Mode Bar */}
-            <div className="mb-10 flex flex-wrap items-center justify-between gap-3 border-b border-[#141413]/18 pb-4 dark:border-white/15">
+          <main
+            id="main-content"
+            className={`relative mx-auto max-w-[1320px] px-6 pb-32 sm:px-8 lg:px-10 ${
+              activeRoute === 'overview' && viewMode === 'console'
+                ? 'pt-12 lg:pt-16'
+                : 'pt-10 lg:pt-14'
+            }`}
+          >
+            {/* Airy Workspace Dual-Mode Bar */}
+            <div className="mb-14 lg:mb-20 flex flex-wrap items-center justify-between gap-4 border-b border-[#141413]/14 pb-5 dark:border-white/12">
               <div
                 role="group"
                 aria-label="Display mode switch"
-                className="inline-flex items-center border border-[#141413]/22 bg-[#FAF8F3] dark:border-white/18 dark:bg-[#0B0D12]"
+                className="inline-flex items-center border border-[#141413]/18 bg-[#FAF8F3] dark:border-white/16 dark:bg-[#0B0D12]"
               >
                 <button
                   type="button"
                   aria-pressed={viewMode === 'console'}
                   onClick={() => handleSetViewMode('console')}
-                  className={`press-scale inline-flex items-center gap-1.5 rounded-none px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`press-scale inline-flex items-center gap-1.5 rounded-none px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors whitespace-nowrap cursor-pointer ${
                     viewMode === 'console'
                       ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
                       : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
@@ -1261,7 +1201,7 @@ export default function App() {
                   type="button"
                   aria-pressed={viewMode === 'brief'}
                   onClick={() => handleSetViewMode('brief')}
-                  className={`press-scale inline-flex items-center gap-1.5 rounded-none border-l border-[#141413]/22 px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors whitespace-nowrap cursor-pointer dark:border-white/18 ${
+                  className={`press-scale inline-flex items-center gap-1.5 rounded-none border-l border-[#141413]/18 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] transition-colors whitespace-nowrap cursor-pointer dark:border-white/16 ${
                     viewMode === 'brief'
                       ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
                       : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
@@ -1278,13 +1218,11 @@ export default function App() {
                     ? locale === 'jp'
                       ? '軽量リーダー表示 · WebGLオフ'
                       : locale === 'id'
-                      ? 'Mode Ringkas · Tanpa WebGL Berat'
-                      : '60s Scannable Reader · Zero WebGL'
+                      ? 'Mode Ringkas · Tanpa WebGL'
+                      : '60s Scannable Reader'
                     : locale === 'jp'
-                    ? 'RMDHN V2 · Bold Square システム'
-                    : locale === 'id'
-                    ? 'RMDHN V2 · Sistem Bold Square'
-                    : 'RMDHN V2 · Bold Square System'}
+                    ? 'RMDHN V2'
+                    : 'RMDHN V2'}
                 </span>
                 <button
                   type="button"
@@ -1292,7 +1230,7 @@ export default function App() {
                     playHoverTick(soundEnabled);
                     handleToggleTheme();
                   }}
-                  className="press-scale inline-flex items-center gap-1.5 border border-[#141413]/20 px-2.5 py-1.5 font-semibold text-[#141413] transition-colors hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/18 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] whitespace-nowrap cursor-pointer"
+                  className="press-scale inline-flex items-center gap-1.5 border border-[#141413]/18 px-3 py-1.5 font-semibold text-[#141413] transition-colors hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/16 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] whitespace-nowrap cursor-pointer"
                 >
                   {isDark ? (
                     <Sun className="h-3.5 w-3.5 text-[#F47C3C]" />
@@ -1315,9 +1253,9 @@ export default function App() {
                 <BriefModeOverview
                   locale={locale}
                   soundEnabled={soundEnabled}
-                  onSwitchToConsole={() => handleSetViewMode('console')}
+                  onExitBriefMode={() => handleSetViewMode('console')}
                   onNavigate={navigateToPage}
-                  onExportCv={() => handleExportPdf('rirekisho')}
+                  onExportPdf={handleExportPdf}
                   onOpenInquiry={() => setInquiryModalOpen(true)}
                 />
               </Suspense>
@@ -1325,283 +1263,416 @@ export default function App() {
 
             {activeRoute === 'overview' && viewMode === 'console' && (
               <>
-                {/* SECTION 1: RMDHN V2 Bold-Square Hero + Isolated Grainy-Gradient Glyph Monolith */}
-                <section
-                  id="overview"
-                  className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12 lg:gap-12"
-                >
-                  <div className="flex flex-col justify-between py-2 lg:col-span-7">
+                {/* SECTION 1: Selected Work & Public Repositories (Generous Negative Space + Grainy Glyph Cards) */}
+                <section id="selected-work" className="space-y-12">
+                  <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#141413]/16 pb-6 dark:border-white/14">
                     <div>
-                      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#141413]/20 pb-4 dark:border-white/16">
-                        <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#008A60] dark:text-[#34F5B5]">
-                          {t.overview.eyebrow}
-                        </p>
-                        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#76736B] dark:text-[#848179]">
-                          RMDHN · V2.0
-                        </span>
-                      </div>
-
-                      <h1
-                        data-cursor="large"
-                        className="mt-8 font-display text-[clamp(2.65rem,5.4vw,4.9rem)] font-extrabold uppercase leading-[0.96] tracking-[-0.03em] text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]"
-                      >
-                        {t.overview.headline}
-                      </h1>
-
-                      <div className="mt-8 grid grid-cols-1 items-start gap-6 sm:grid-cols-12">
-                        <p className="text-[15px] leading-relaxed text-[#52504A] [text-wrap:pretty] sm:col-span-8 dark:text-[#B9B5AA]">
-                          {t.overview.descriptionPrefix}{' '}
-                          <span className="font-mono font-bold text-[#C9561E] dark:text-[#F47C3C]">
-                            ^
-                          </span>{' '}
-                          {t.overview.descriptionSuffix}
-                        </p>
-
-                        <div className="sm:col-span-4 sm:flex sm:justify-end">
-                          <TechnicalLeaderCallout
-                            label="GLYPH MATRIX"
-                            sublabel="5×5 · REAL-TIME"
-                            direction="left"
-                            className="text-[#141413]/75 dark:text-[#F4F1EA]/75"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="mt-10 flex flex-wrap items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => navigateToPage('projects')}
-                          className="press-scale subtle-neon-ring inline-flex items-center gap-2.5 rounded-none border border-[#141413] bg-[#141413] px-6 py-3.5 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#F4F1EA] transition-colors hover:bg-[#008A60] hover:border-[#008A60] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#F4F1EA] dark:hover:border-[#F4F1EA] whitespace-nowrap cursor-pointer"
-                        >
-                          <AsciiHoverText text={t.overview.exploreProjects} />
-                          <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => scrollToOverviewSection('console')}
-                          className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-none border border-[#141413]/25 bg-transparent px-5 py-3.5 font-mono text-xs font-semibold uppercase tracking-[0.12em] text-[#141413] transition-colors hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/22 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] whitespace-nowrap cursor-pointer"
-                        >
-                          <span>{t.overview.exploreHardware}</span>
-                          <ArrowDownRight className="h-4 w-4" strokeWidth={1.75} />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* 4-Cell Hairline Specs Matrix */}
-                    <div className="mt-12 grid grid-cols-2 gap-px border border-[#141413]/22 bg-[#141413]/22 sm:grid-cols-4 dark:border-white/18 dark:bg-white/18">
-                      <div className="bg-[#F4F1EA] p-4 dark:bg-[#0B0D12]">
-                        <div className="font-mono text-lg font-bold text-[#141413] tabular-nums dark:text-[#F4F1EA]">
-                          5+ YRS
-                        </div>
-                        <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
-                          {t.overview.specs.meshParts}
-                        </div>
-                      </div>
-                      <div className="bg-[#F4F1EA] p-4 dark:bg-[#0B0D12]">
-                        <div className="font-mono text-lg font-bold text-[#008A60] tabular-nums dark:text-[#34F5B5]">
-                          JLPT N3
-                        </div>
-                        <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
-                          {t.overview.specs.inertia}
-                        </div>
-                      </div>
-                      <div className="bg-[#F4F1EA] p-4 dark:bg-[#0B0D12]">
-                        <div className="font-mono text-lg font-bold text-[#008A60] tabular-nums dark:text-[#34F5B5]">
-                          TOEIC 840
-                        </div>
-                        <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
-                          {t.overview.specs.toeic}
-                        </div>
-                      </div>
-                      <div className="bg-[#F4F1EA] p-4 dark:bg-[#0B0D12]">
-                        <div
-                          ref={scrollPctTextRef}
-                          className="font-mono text-lg font-bold text-[#C9561E] tabular-nums dark:text-[#F47C3C]"
-                        >
-                          00%
-                        </div>
-                        <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
-                          {t.overview.specs.scrollDepth}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right Focal Column: Isolated Memoized V2 Glyph Monolith */}
-                  <div className="lg:col-span-5">
-                    <HeroGlyphMonolith
-                      locale={locale}
-                      soundEnabled={soundEnabled}
-                      activeNegMarkIdx={activeNegMarkIdx}
-                      paused={showOnboarding}
-                    />
-                  </div>
-                </section>
-
-                {/* SECTION 2: Digital Meishi (名刺) */}
-                <section className="mt-16 lg:mt-20">
-                  <DigitalMeishiCard
-                    locale={locale}
-                    soundEnabled={soundEnabled}
-                    compact
-                    onExportCv={() => handleExportPdf('rirekisho')}
-                    onOpenInquiry={() => setInquiryModalOpen(true)}
-                    onOpenAbout={() => navigateToPage('about')}
-                  />
-                </section>
-
-                {/* SECTION 3: Real-Time Glyph Renderer & Optical Negative-Space Matrix */}
-                <section id="playground" className="mt-24 lg:mt-32">
-                  <ScrollReveal className="mb-10 flex flex-col justify-between gap-4 border-b border-[#141413]/20 pb-6 md:flex-row md:items-end dark:border-white/16">
-                    <div className="max-w-2xl">
-                      <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#C9561E] dark:text-[#F47C3C]">
-                        {t.overview.playgroundEyebrow}
+                      <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#008A60] dark:text-[#34F5B5]">
+                        {locale === 'jp'
+                          ? '01 · 実績とリポジトリ'
+                          : locale === 'id'
+                          ? '01 · KARYA & REPOSITORI'
+                          : '01 · SELECTED WORK & REPOS'}
                       </p>
-                      <h2 className="mt-2.5 font-display text-[clamp(1.85rem,3.4vw,3rem)] font-extrabold uppercase leading-[1.04] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
-                        {t.overview.playgroundTitle}
+                      <h2 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.6rem)] font-extrabold uppercase tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+                        {locale === 'jp'
+                          ? 'PT. Indomobil · 公開プロジェクト'
+                          : locale === 'id'
+                          ? 'PT. Indomobil & GitHub'
+                          : 'PT. Indomobil & GitHub'}
                       </h2>
                     </div>
 
-                    <TechnicalLeaderCallout
-                      label="OPTICAL GLYPH ENGINE"
-                      sublabel="ASCII 3D + NEGATIVE SPACE"
-                      direction="left"
-                      className="text-[#141413]/75 dark:text-[#F4F1EA]/75"
-                    />
-                  </ScrollReveal>
+                    <button
+                      type="button"
+                      onClick={() => navigateToPage('projects')}
+                      className="press-scale inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#008A60] hover:underline dark:text-[#34F5B5] cursor-pointer"
+                    >
+                      <span>{t.overview.exploreProjects}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </button>
+                  </div>
+
+                  {/* 3 Featured Public GitHub Repos (Grainy Color + Geometric Glyph Art Plates) */}
+                  <div className="grid grid-cols-1 gap-7 md:grid-cols-3 lg:gap-8">
+                    {GITHUB_PROJECTS.slice(0, 3).map((repo, idx) => {
+                      const palette = V2_GRAIN_PALETTES[idx % V2_GRAIN_PALETTES.length];
+                      const glyph = NEGATIVE_SPACE_GLYPHS[idx % NEGATIVE_SPACE_GLYPHS.length];
+                      return (
+                        <button
+                          key={repo.id}
+                          type="button"
+                          onClick={() => {
+                            playKeyClick(soundEnabled);
+                            setOverviewDetail({ kind: 'repo', repo, index: idx });
+                          }}
+                          className="press-scale group flex flex-col overflow-hidden border border-[#141413]/18 bg-[#FAF8F3] text-left transition-colors hover:border-[#141413] dark:border-white/14 dark:bg-[#0B0E13] dark:hover:border-[#34F5B5] cursor-pointer"
+                        >
+                          <div
+                            className="contain-paint relative flex h-44 flex-col justify-between overflow-hidden p-5 text-[#FAF8F3]"
+                            style={{ backgroundImage: palette.cardStripBg }}
+                          >
+                            <div
+                              aria-hidden="true"
+                              className="glyph-dither-overlay pointer-events-none absolute inset-0"
+                              style={{ opacity: palette.ditherOpacity }}
+                            />
+                            <div
+                              aria-hidden="true"
+                              className="glyph-analog-grain pointer-events-none absolute inset-0 opacity-45"
+                            />
+
+                            <div className="relative z-10 flex items-center justify-between gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.14em]">
+                              <span className="bg-black/48 px-2.5 py-1 text-[#FAF8F3] backdrop-blur-xs">
+                                {repo.code}
+                              </span>
+                              <span className="bg-black/48 px-2.5 py-1 text-[#FAF8F3]/90 tabular-nums backdrop-blur-xs">
+                                {repo.year}
+                              </span>
+                            </div>
+
+                            <div className="relative z-10 flex items-end justify-between gap-4">
+                              <div className="text-white transition-transform duration-300 ease-out group-hover:scale-105">
+                                {glyph.renderSvg('h-14 w-14 sm:h-16 sm:w-16')}
+                              </div>
+                              <div className="text-right font-mono leading-snug">
+                                <div className="text-[10px] uppercase tracking-[0.14em] text-white/75">
+                                  {glyph.code} · {repo.category.toUpperCase()}
+                                </div>
+                                <div className="mt-0.5 text-xs font-bold text-white">
+                                  {repo.stack[0]}
+                                </div>
+                                <div className="mt-0.5 text-[10px] text-white/70">
+                                  {palette.label}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-1 flex-col justify-between p-6 sm:p-7">
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate font-mono text-[11px] font-semibold text-[#008A60] dark:text-[#34F5B5]">
+                                  {repo.repoName}
+                                </span>
+                                <ArrowUpRight className="h-4 w-4 shrink-0 text-[#76736B] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#141413] dark:text-[#848179] dark:group-hover:text-[#F4F1EA]" />
+                              </div>
+                              <h3 className="mt-2.5 font-display text-lg font-extrabold leading-snug text-[#141413] dark:text-[#F4F1EA]">
+                                {repo.title[locale]}
+                              </h3>
+                            </div>
+
+                            <div className="mt-6 border-t border-[#141413]/12 pt-4 font-mono text-[11px] text-[#76736B] truncate dark:border-white/10 dark:text-[#848179]">
+                              {repo.stack.slice(0, 3).join(' · ')}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* 4 Factual Production Work Cards (Spacious 2-Column Rhythm + Localized Dates) */}
+                  <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8">
+                    {SHOKUMU_DATA.projects.slice(0, 4).map((proj, idx) => (
+                      <button
+                        key={proj.id}
+                        type="button"
+                        onClick={() => {
+                          playKeyClick(soundEnabled);
+                          setOverviewDetail({ kind: 'work', project: proj });
+                        }}
+                        className="press-scale group flex flex-col justify-between border border-[#141413]/16 bg-[#FAF8F3] p-6 sm:p-7 text-left transition-colors hover:border-[#141413] dark:border-white/14 dark:bg-[#0B0E13] dark:hover:border-[#34F5B5] cursor-pointer"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-3 font-mono text-[11px] uppercase tracking-[0.12em]">
+                            <span
+                              className={`font-bold tabular-nums ${
+                                idx % 2 === 1
+                                  ? 'text-[#C9561E] dark:text-[#F47C3C]'
+                                  : 'text-[#008A60] dark:text-[#34F5B5]'
+                              }`}
+                            >
+                              {proj.number} · {proj.periodLocalized[locale]}
+                            </span>
+                            <ArrowUpRight className="h-4 w-4 shrink-0 text-[#76736B] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#141413] dark:text-[#848179] dark:group-hover:text-[#F4F1EA]" />
+                          </div>
+
+                          <h3 className="mt-4 font-display text-lg font-extrabold leading-snug text-[#141413] dark:text-[#F4F1EA]">
+                            {proj.titleLocalized[locale]}
+                          </h3>
+                        </div>
+
+                        <div className="mt-6 flex items-center justify-between gap-3 border-t border-[#141413]/12 pt-4 font-mono text-[11px] text-[#76736B] dark:border-white/10 dark:text-[#848179]">
+                          <span className="truncate">{proj.roleLocalized[locale]}</span>
+                          <span className="shrink-0 tabular-nums">{proj.teamLocalized[locale]}</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                {/* SECTION 2: Interactive Lab (ASCII Sculpture + Deferred 3D Console) */}
+                <section id="console" ref={consoleSectionRef} className="mt-28 lg:mt-36">
+                  <div className="mb-10 flex flex-wrap items-end justify-between gap-4 border-b border-[#141413]/16 pb-6 dark:border-white/14">
+                    <div>
+                      <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#C9561E] dark:text-[#F47C3C]">
+                        {t.overview.playgroundEyebrow}
+                      </p>
+                      <h2 className="mt-2 font-display text-[clamp(1.75rem,3vw,2.6rem)] font-extrabold uppercase tracking-tight text-[#141413] dark:text-[#F4F1EA]">
+                        {t.overview.hardwareTitle}
+                      </h2>
+                    </div>
+
+                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#76736B] dark:text-[#848179]">
+                      THREE.JS · ASCII 3D
+                    </span>
+                  </div>
 
                   <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
-                    <ScrollReveal className="lg:col-span-7" delayMs={50}>
+                    <ScrollReveal className="lg:col-span-7" delayMs={40}>
+                      <div className="h-full border border-[#141413]/18 bg-[#FAF8F3] p-2.5 dark:border-white/14 dark:bg-[#0B0E13]">
+                        {consoleStageReady ? (
+                          <Suspense
+                            fallback={
+                              <div className="flex h-[440px] items-center justify-center bg-[#ECE7DC] font-mono text-xs uppercase tracking-[0.14em] text-[#76736B] dark:bg-[#08090B] dark:text-[#848179]">
+                                Loading 3D Console…
+                              </div>
+                            }
+                          >
+                            <ConsoleViewport3D
+                              isDark={isDark}
+                              onToggleTheme={handleToggleTheme}
+                              soundEnabled={soundEnabled}
+                              onToggleSound={handleToggleSound}
+                              scrollProgressRef={scrollProgressRef}
+                              scrollVelocityRef={scrollVelocityRef}
+                              onReplayOnboarding={handleReplayOnboarding}
+                            />
+                          </Suspense>
+                        ) : (
+                          <div className="flex h-[440px] flex-col items-center justify-center gap-3 bg-[#ECE7DC] font-mono text-xs uppercase tracking-[0.14em] text-[#76736B] dark:bg-[#08090B] dark:text-[#848179]">
+                            <span>3D Console Standing By</span>
+                            <button
+                              type="button"
+                              onClick={() => setConsoleStageReady(true)}
+                              className="press-scale border border-[#141413]/25 px-4 py-2 font-bold text-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/25 dark:text-[#F4F1EA] dark:hover:bg-[#34F5B5] dark:hover:text-[#08090B] cursor-pointer"
+                            >
+                              Load 3D Unit
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </ScrollReveal>
+
+                    <ScrollReveal className="lg:col-span-5" delayMs={90}>
                       <AsciiSculptureCard
                         isDark={isDark}
                         soundEnabled={soundEnabled}
                         scrollVelocityRef={scrollVelocityRef}
                       />
                     </ScrollReveal>
+                  </div>
+                </section>
 
-                    <ScrollReveal className="flex flex-col gap-6 lg:col-span-5" delayMs={120}>
-                      <div className="rounded-none border border-[#141413]/22 bg-[#FAF8F3] p-5 dark:border-white/18 dark:bg-[#0B0D12]">
-                        <div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.15em] text-[#76736B] dark:text-[#848179]">
-                          <span>NEGATIVE SPACE MARKS</span>
-                          <span className="text-[#008A60] dark:text-[#34F5B5]">
-                            {activeNegMark.code} · {activeNegMark.name}
+                {/* SECTION 3: Digital Meishi (名刺) */}
+                <section className="mt-28 lg:mt-36">
+                  <DigitalMeishiCard
+                    locale={locale}
+                    soundEnabled={soundEnabled}
+                    onExportPdf={handleExportPdf}
+                    onOpenInquiry={() => setInquiryModalOpen(true)}
+                    onOpenAbout={() => navigateToPage('about')}
+                  />
+                </section>
+
+                {/* Full-Width Bottom Detail Sheet for Overview Cards & Hero Stats */}
+                <BottomDetailSheet
+                  open={overviewDetail !== null}
+                  onClose={() => setOverviewDetail(null)}
+                  soundEnabled={soundEnabled}
+                  accent={overviewDetail?.kind === 'repo' ? 'amber' : 'emerald'}
+                  kicker={
+                    overviewDetail?.kind === 'work'
+                      ? `WORK ${overviewDetail.project.number} · ${overviewDetail.project.periodLocalized[locale]}`
+                      : overviewDetail?.kind === 'repo'
+                      ? `${overviewDetail.repo.code} · ${overviewDetail.repo.repoName}`
+                      : overviewDetail?.kind === 'stat'
+                      ? 'VERIFIED CREDENTIAL'
+                      : undefined
+                  }
+                  title={
+                    overviewDetail?.kind === 'work'
+                      ? overviewDetail.project.titleLocalized[locale]
+                      : overviewDetail?.kind === 'repo'
+                      ? overviewDetail.repo.title[locale]
+                      : overviewDetail?.kind === 'stat'
+                      ? overviewDetail.statId === 'experience'
+                        ? locale === 'jp'
+                          ? '実務経験 5年以上（エンタープライズ開発）'
+                          : locale === 'id'
+                          ? '5+ Tahun Rekayasa Sistem Enterprise'
+                          : '5+ Years Enterprise Engineering'
+                        : overviewDetail.statId === 'jlpt'
+                        ? locale === 'jp'
+                          ? 'JLPT N3 合格（2026年1月）'
+                          : locale === 'id'
+                          ? 'Sertifikasi JLPT N3 (Jan 2026)'
+                          : 'JLPT N3 Certified (Jan 2026)'
+                        : overviewDetail.statId === 'toeic'
+                        ? locale === 'jp'
+                          ? 'TOEIC 840点（2026年4月）'
+                          : locale === 'id'
+                          ? 'Skor TOEIC 840 (Apr 2026)'
+                          : 'TOEIC 840 Score (Apr 2026)'
+                        : locale === 'jp'
+                        ? '08 公開GitHubリポジトリ'
+                        : locale === 'id'
+                        ? '08 Repositori GitHub Publik'
+                        : '08 Public GitHub Repositories'
+                      : ''
+                  }
+                  subtitle={
+                    overviewDetail?.kind === 'work'
+                      ? `${overviewDetail.project.roleLocalized[locale]} · ${overviewDetail.project.teamLocalized[locale]}`
+                      : overviewDetail?.kind === 'repo'
+                      ? overviewDetail.repo.summary[locale]
+                      : overviewDetail?.kind === 'stat'
+                      ? overviewDetail.statId === 'experience'
+                        ? `${SHOKUMU_DATA.companyName} (${SHOKUMU_DATA.periodLocalized[locale]})`
+                        : overviewDetail.statId === 'jlpt'
+                        ? 'Japanese Language Proficiency Test · N3'
+                        : overviewDetail.statId === 'toeic'
+                        ? 'Business & technical English proficiency'
+                        : 'github.com/RmdhnRio'
+                      : undefined
+                  }
+                  meta={
+                    overviewDetail?.kind === 'work'
+                      ? [overviewDetail.project.periodLocalized[locale], overviewDetail.project.environment]
+                      : overviewDetail?.kind === 'repo'
+                      ? [overviewDetail.repo.year, ...overviewDetail.repo.stack]
+                      : undefined
+                  }
+                  actions={
+                    overviewDetail?.kind === 'work'
+                      ? [
+                          {
+                            label: locale === 'jp' ? '職務経歴を見る' : locale === 'id' ? 'Lihat Resume' : 'View Resume',
+                            primary: true,
+                            onClick: () => {
+                              setOverviewDetail(null);
+                              navigateToPage('about');
+                            },
+                          },
+                          {
+                            label: t.overview.exploreProjects,
+                            onClick: () => {
+                              setOverviewDetail(null);
+                              navigateToPage('projects');
+                            },
+                          },
+                        ]
+                      : overviewDetail?.kind === 'repo'
+                      ? [
+                          {
+                            label: 'GitHub',
+                            href: overviewDetail.repo.repoUrl,
+                            primary: true,
+                            external: true,
+                          },
+                          {
+                            label: t.overview.exploreProjects,
+                            onClick: () => {
+                              setOverviewDetail(null);
+                              navigateToPage('projects');
+                            },
+                          },
+                        ]
+                      : overviewDetail?.kind === 'stat'
+                      ? [
+                          {
+                            label:
+                              overviewDetail.statId === 'repos'
+                                ? t.overview.exploreProjects
+                                : locale === 'jp'
+                                ? '履歴書を開く'
+                                : locale === 'id'
+                                ? 'Buka Resume'
+                                : 'Open Resume',
+                            primary: true,
+                            onClick: () => {
+                              const dest = overviewDetail.statId === 'repos' ? 'projects' : 'about';
+                              setOverviewDetail(null);
+                              navigateToPage(dest);
+                            },
+                          },
+                        ]
+                      : undefined
+                  }
+                >
+                  {overviewDetail?.kind === 'work' && (
+                    <ul className="space-y-2.5 text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                      {overviewDetail.project.detailsLocalized[locale].map((item) => (
+                        <li key={item} className="flex items-start gap-2.5">
+                          <span className="mt-2 h-1.5 w-1.5 shrink-0 bg-[#008A60] dark:bg-[#34F5B5]" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {overviewDetail?.kind === 'repo' && (() => {
+                    const pal = V2_GRAIN_PALETTES[overviewDetail.index % V2_GRAIN_PALETTES.length];
+                    const gl = NEGATIVE_SPACE_GLYPHS[overviewDetail.index % NEGATIVE_SPACE_GLYPHS.length];
+                    return (
+                      <div
+                        className="contain-paint relative flex h-32 items-center justify-between overflow-hidden p-5 text-white"
+                        style={{ backgroundImage: pal.cardStripBg }}
+                      >
+                        <div
+                          aria-hidden="true"
+                          className="glyph-dither-overlay pointer-events-none absolute inset-0"
+                          style={{ opacity: pal.ditherOpacity }}
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="glyph-analog-grain pointer-events-none absolute inset-0 opacity-45"
+                        />
+                        <div className="relative z-10 text-white">{gl.renderSvg('h-14 w-14')}</div>
+                        <div className="relative z-10 text-right font-mono">
+                          <div className="text-[10px] uppercase tracking-[0.14em] text-white/75">
+                            {gl.code} · {overviewDetail.repo.category.toUpperCase()}
+                          </div>
+                          <div className="mt-0.5 text-sm font-bold text-white">
+                            {overviewDetail.repo.stack[0]}
+                          </div>
+                          <div className="mt-0.5 text-[10px] text-white/75">{pal.label}</div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {overviewDetail?.kind === 'stat' && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {RIREKISHO_DATA.licenses.map((lic) => (
+                        <div
+                          key={lic.jp}
+                          className="flex items-center justify-between gap-3 border border-[#141413]/14 bg-[#F4F1EA] px-4 py-3 font-mono text-xs dark:border-white/12 dark:bg-[#08090B]"
+                        >
+                          <span className="font-semibold text-[#141413] dark:text-[#F4F1EA]">
+                            {locale === 'jp' ? lic.jp : lic.en}
+                          </span>
+                          <span className="shrink-0 tabular-nums text-[#76736B] dark:text-[#848179]">
+                            {lic.year}/{lic.month}
                           </span>
                         </div>
-                        <div className="grid grid-cols-3 gap-px border border-[#141413]/20 bg-[#141413]/20 dark:border-white/16 dark:bg-white/16">
-                          {NEGATIVE_SPACE_GLYPHS.slice(0, 6).map((mark, idx) => {
-                            const isSelected = idx === activeNegMarkIdx;
-                            return (
-                              <button
-                                key={mark.id}
-                                type="button"
-                                onClick={() => {
-                                  playKeyClick(soundEnabled);
-                                  setActiveNegMarkIdx(idx);
-                                }}
-                                aria-pressed={isSelected}
-                                title={mark.name}
-                                className={`press-scale flex flex-col items-center justify-center gap-1.5 py-4 transition-colors cursor-pointer ${
-                                  isSelected
-                                    ? 'bg-[#141413] text-[#34F5B5] dark:bg-[#F4F1EA] dark:text-[#08090B]'
-                                    : 'bg-[#F4F1EA] text-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:bg-[#08090B] dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B]'
-                                }`}
-                              >
-                                {mark.renderSvg('h-8 w-8')}
-                                <span className="font-mono text-[9px] uppercase tracking-[0.12em]">
-                                  {mark.code}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-1 flex-col justify-between rounded-none border border-[#141413]/22 bg-[#FAF8F3] p-6 dark:border-white/18 dark:bg-[#0B0D12]">
-                        <div className="divide-y divide-[#141413]/15 dark:divide-white/12">
-                          {t.overview.capabilities.map((cap) => (
-                            <div key={cap.num} className="py-4 first:pt-0 last:pb-0">
-                              <h3 className="font-display text-base font-extrabold uppercase tracking-tight text-[#141413] dark:text-[#F4F1EA]">
-                                <span
-                                  className={`mr-2 font-mono text-xs font-bold tabular-nums ${
-                                    cap.accent === 'amber'
-                                      ? 'text-[#C9561E] dark:text-[#F47C3C]'
-                                      : 'text-[#008A60] dark:text-[#34F5B5]'
-                                  }`}
-                                >
-                                  {cap.num}
-                                </span>
-                                {cap.title}
-                              </h3>
-                              <p className="mt-1.5 text-xs leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
-                                {cap.detail}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </ScrollReveal>
-                  </div>
-
-                  {/* Full-Width Sculptural Emerald & Amber-Orange Organic Blob Gradient */}
-                  <OrganicBlobBanner isDark={isDark} />
-                </section>
-
-                {/* SECTION 4: 3D Spatial Console — Strictly Deferred Until Scrolled Into View */}
-                <section id="console" ref={consoleSectionRef} className="mt-24 lg:mt-32">
-                  <ScrollReveal className="mb-8 flex flex-col justify-between gap-4 border-b border-[#141413]/20 pb-6 md:flex-row md:items-end dark:border-white/16">
-                    <div className="max-w-2xl">
-                      <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#008A60] dark:text-[#34F5B5]">
-                        03. INTERACTIVE 3D HARDWARE STAGE · THREE.JS
-                      </p>
-                      <h2 className="mt-2.5 font-display text-[clamp(1.85rem,3.4vw,3rem)] font-extrabold uppercase leading-[1.04] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
-                        {t.overview.hardwareTitle}
-                      </h2>
+                      ))}
                     </div>
+                  )}
+                </BottomDetailSheet>
 
-                    <p className="max-w-sm text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
-                      {t.overview.hardwareBody}
-                    </p>
-                  </ScrollReveal>
-
-                  <ScrollReveal delayMs={60}>
-                    <div className="rounded-none border border-[#141413]/25 bg-[#FAF8F3] p-2 sm:p-3 dark:border-white/20 dark:bg-[#0B0D12]">
-                      {consoleStageReady ? (
-                        <Suspense
-                          fallback={
-                            <div className="flex h-[480px] items-center justify-center rounded-none bg-[#ECE7DC] font-mono text-xs uppercase tracking-[0.14em] text-[#76736B] lg:h-[560px] dark:bg-[#08090B] dark:text-[#848179]">
-                              Loading 3D Spatial Console…
-                            </div>
-                          }
-                        >
-                          <ConsoleViewport3D
-                            isDark={isDark}
-                            onToggleTheme={handleToggleTheme}
-                            soundEnabled={soundEnabled}
-                            onToggleSound={handleToggleSound}
-                            scrollProgressRef={scrollProgressRef}
-                            scrollVelocityRef={scrollVelocityRef}
-                            onReplayOnboarding={handleReplayOnboarding}
-                          />
-                        </Suspense>
-                      ) : (
-                        <div className="flex h-[480px] flex-col items-center justify-center gap-3 rounded-none bg-[#ECE7DC] font-mono text-xs uppercase tracking-[0.14em] text-[#76736B] lg:h-[560px] dark:bg-[#08090B] dark:text-[#848179]">
-                          <span>3D Spatial Console Standing By · Zero Startup GPU Cost</span>
-                          <button
-                            type="button"
-                            onClick={() => setConsoleStageReady(true)}
-                            className="press-scale border border-[#141413]/25 px-4 py-2 font-bold text-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/25 dark:text-[#F4F1EA] dark:hover:bg-[#34F5B5] dark:hover:text-[#08090B] cursor-pointer"
-                          >
-                            Load 3D Unit Now
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </ScrollReveal>
-                </section>
-
-                {/* SECTION 5: Collaboration · Automated Mail Dispatch */}
-                <section id="studio" className="mt-24 lg:mt-32">
+                {/* SECTION 4: Collaboration · Automated Mail Dispatch */}
+                <section id="studio" className="mt-28 lg:mt-36">
                   <ScrollReveal>
                     <div className="grid grid-cols-1 gap-10 rounded-none border border-[#141413]/25 bg-[#FAF8F3] p-7 sm:p-10 lg:grid-cols-12 lg:p-12 dark:border-white/20 dark:bg-[#0B0D12]">
                       <div className="flex flex-col justify-between lg:col-span-5">
@@ -1832,7 +1903,13 @@ export default function App() {
                 </div>
               }
             >
-              {activeRoute === 'projects' && <ProjectsPage locale={locale} soundEnabled={soundEnabled} />}
+              {activeRoute === 'projects' && (
+                <ProjectsPage
+                  locale={locale}
+                  soundEnabled={soundEnabled}
+                  onOpenInquiry={() => setInquiryModalOpen(true)}
+                />
+              )}
 
               {activeRoute === 'social' && (
                 <SocialPage
@@ -1847,8 +1924,8 @@ export default function App() {
                   locale={locale}
                   isDark={isDark}
                   soundEnabled={soundEnabled}
-                  onOpenFullscreenGraph={handleEnterFullscreenGraph}
-                  onOpenFullscreenTimeline={handleOpenFullscreenTimeline}
+                  onEnterGraphFullscreen={handleEnterFullscreenGraph}
+                  onEnterTimelineFullscreen={handleOpenFullscreenTimeline}
                 />
               )}
 

@@ -13,7 +13,6 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { Locale } from '../i18n/translations';
-import { KNOWLEDGE_GRAPH_POC } from '../data/optimizationData';
 import {
   isSafeNotionUrl,
   NOTION_GRAPH_POC_SNAPSHOT,
@@ -23,7 +22,7 @@ import {
 } from '../data/notionGraphPoc';
 import { playHoverTick, playKeyClick } from '../utils/sound';
 
-export type GraphDataset = 'notion' | 'engineering';
+export type GraphDataset = 'notion';
 export type GraphEntranceStage = 'standby' | 'zooming' | 'ready';
 
 interface NeuralKnowledgeGraphProps {
@@ -146,13 +145,6 @@ interface DustParticle {
   tint: 'star' | 'emerald' | 'amber';
 }
 
-const ENGINEERING_TOPICS = [
-  'all',
-  'Go & Microservices',
-  '.NET & Architecture',
-  'Japanese & Career',
-  'Creative 3D & UI',
-] as const;
 
 const COPY: Record<
   Locale,
@@ -865,20 +857,14 @@ export function NeuralKnowledgeGraph({
   }, [fetchLiveNotionGraph]);
 
   const activeGraph = useMemo<{ nodes: UnifiedNode[]; edges: UnifiedEdge[] }>(() => {
-    if (dataset === 'notion') {
-      return {
-        nodes: notionData.nodes,
-        edges: notionData.edges.map((e: NotionGraphEdge) => ({
-          source: e.source,
-          target: e.target,
-        })),
-      };
-    }
     return {
-      nodes: KNOWLEDGE_GRAPH_POC.nodes,
-      edges: KNOWLEDGE_GRAPH_POC.edges,
+      nodes: notionData.nodes,
+      edges: notionData.edges.map((e: NotionGraphEdge) => ({
+        source: e.source,
+        target: e.target,
+      })),
     };
-  }, [dataset, notionData]);
+  }, [notionData]);
 
   // Structural signature so simulation only resets when node identities actually change
   const graphSignature = useMemo(
@@ -2510,38 +2496,9 @@ export function NeuralKnowledgeGraph({
               : 'opacity-100 translate-x-0 transition-[opacity,transform] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
           }`}
         >
-          {/* Vertical Dataset Switcher (Restricted to Nikki & Engineering Index) */}
-          <div className="flex flex-col gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                playHoverTick(soundEnabled);
-                setFocusedNodeId(null);
-                setDataset('notion');
-              }}
-              className={`press-scale rounded-[12px] px-2.5 py-2 text-left font-mono text-[11px] font-semibold transition-colors whitespace-nowrap truncate cursor-pointer ${
-                dataset === 'notion'
-                  ? 'bg-[#34F5B5] text-[#05080D]'
-                  : 'text-[#9A9891] hover:bg-white/[0.06] hover:text-[#F4F1EA]'
-              }`}
-            >
-              {c.notionShort}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                playHoverTick(soundEnabled);
-                setFocusedNodeId(null);
-                setDataset('engineering');
-              }}
-              className={`press-scale rounded-[12px] px-2.5 py-2 text-left font-mono text-[11px] font-semibold transition-colors whitespace-nowrap truncate cursor-pointer ${
-                dataset === 'engineering'
-                  ? 'bg-[#34F5B5] text-[#05080D]'
-                  : 'text-[#9A9891] hover:bg-white/[0.06] hover:text-[#F4F1EA]'
-              }`}
-            >
-              {c.engShort}
-            </button>
+          {/* Authentic Notion ~日記毎日 Header */}
+          <div className="px-2 py-1 font-mono text-[11px] font-semibold text-[#34F5B5] truncate">
+            {c.notionShort}
           </div>
 
           <div className="h-px w-full bg-white/10" />
@@ -2551,49 +2508,27 @@ export function NeuralKnowledgeGraph({
             <span className="px-2 pt-0.5 font-mono text-[10px] font-medium text-[#767A84]">
               {c.filtersLabel}
             </span>
-            {dataset === 'notion'
-              ? ['all', ...notionData.categories].map((ctxName) => {
-                  const active = selectedContext === ctxName;
-                  return (
-                    <button
-                      key={ctxName}
-                      type="button"
-                      onClick={() => {
-                        playHoverTick(soundEnabled);
-                        setSelectedContext(ctxName);
-                      }}
-                      title={ctxName === 'all' ? c.allContexts : ctxName}
-                      className={`press-scale rounded-[10px] px-2.5 py-1.5 text-left font-mono text-[11px] font-medium transition-colors whitespace-nowrap truncate cursor-pointer ${
-                        active
-                          ? 'bg-white/14 text-[#34F5B5]'
-                          : 'text-[#9A9891] hover:bg-white/[0.05] hover:text-[#F4F1EA]'
-                      }`}
-                    >
-                      {ctxName === 'all' ? c.allContexts : ctxName}
-                    </button>
-                  );
-                })
-              : ENGINEERING_TOPICS.map((topic) => {
-                  const active = effectiveEngTopic === topic;
-                  return (
-                    <button
-                      key={topic}
-                      type="button"
-                      onClick={() => {
-                        playHoverTick(soundEnabled);
-                        setLocalEngTopic(topic);
-                      }}
-                      title={topic === 'all' ? c.allTopics : topic}
-                      className={`press-scale rounded-[10px] px-2.5 py-1.5 text-left font-mono text-[11px] font-medium transition-colors whitespace-nowrap truncate cursor-pointer ${
-                        active
-                          ? 'bg-white/14 text-[#34F5B5]'
-                          : 'text-[#9A9891] hover:bg-white/[0.05] hover:text-[#F4F1EA]'
-                      }`}
-                    >
-                      {topic === 'all' ? c.allTopics : topic}
-                    </button>
-                  );
-                })}
+            {['all', ...notionData.categories].map((ctxName) => {
+              const active = selectedContext === ctxName;
+              return (
+                <button
+                  key={ctxName}
+                  type="button"
+                  onClick={() => {
+                    playHoverTick(soundEnabled);
+                    setSelectedContext(ctxName);
+                  }}
+                  title={ctxName === 'all' ? c.allContexts : ctxName}
+                  className={`press-scale rounded-[10px] px-2.5 py-1.5 text-left font-mono text-[11px] font-medium transition-colors whitespace-nowrap truncate cursor-pointer ${
+                    active
+                      ? 'bg-white/14 text-[#34F5B5]'
+                      : 'text-[#9A9891] hover:bg-white/[0.05] hover:text-[#F4F1EA]'
+                  }`}
+                >
+                  {ctxName === 'all' ? c.allContexts : ctxName}
+                </button>
+              );
+            })}
           </div>
 
           <div className="h-px w-full bg-white/10" />
@@ -2779,36 +2714,9 @@ export function NeuralKnowledgeGraph({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
             {!embedMode && (
-              <div className="inline-flex gap-1 rounded-lg bg-[#E5E0D5]/85 p-0.5 dark:bg-[#0D1015]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playHoverTick(soundEnabled);
-                    setDataset('notion');
-                  }}
-                  className={`press-scale rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                    dataset === 'notion'
-                      ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                      : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
-                  }`}
-                >
-                  {c.notionTab}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playHoverTick(soundEnabled);
-                    setDataset('engineering');
-                  }}
-                  className={`press-scale rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                    dataset === 'engineering'
-                      ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                      : 'text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
-                  }`}
-                >
-                  {c.engTab}
-                </button>
-              </div>
+              <span className="font-mono text-[11px] font-semibold text-[#141413] dark:text-[#F4F1EA]">
+                {c.notionTab}
+              </span>
             )}
 
             {dataset === 'notion' && (
@@ -2917,34 +2825,6 @@ export function NeuralKnowledgeGraph({
         </div>
       )}
 
-      {dataset === 'engineering' && (
-        <div className="flex flex-wrap gap-1.5">
-          {ENGINEERING_TOPICS.map((topic) => {
-            const active = effectiveEngTopic === topic;
-            return (
-              <button
-                key={topic}
-                type="button"
-                onClick={() => {
-                  playHoverTick(soundEnabled);
-                  if (onSelectTopic) {
-                    onSelectTopic(topic);
-                  } else {
-                    setLocalEngTopic(topic);
-                  }
-                }}
-                className={`press-scale rounded-lg px-2.5 py-1 font-mono text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  active
-                    ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                    : 'border border-[#141413]/12 text-[#52504A] hover:text-[#141413] dark:border-white/12 dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
-                }`}
-              >
-                {topic === 'all' ? c.allTopics : topic}
-              </button>
-            );
-          })}
-        </div>
-      )}
 
       {/* Interactive 2D Force Graph Viewport */}
       <div

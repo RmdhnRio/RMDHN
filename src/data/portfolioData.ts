@@ -35,7 +35,7 @@ export interface ProjectItem {
 export const GITHUB_PROJECTS: ProjectItem[] = [
   {
     id: 'repo-rmdhn',
-    code: 'REPO // 01',
+    code: 'REPO 01',
     category: 'web',
     featured: true,
     repoName: 'RmdhnRio / RMDHN',
@@ -43,19 +43,19 @@ export const GITHUB_PROJECTS: ProjectItem[] = [
     year: '2026',
     stack: ['React 19', 'Three.js', 'TypeScript', 'Lenis', 'Tailwind v4'],
     title: {
-      en: 'RMDHN — Interactive 3D Spatial Portfolio Console',
-      id: 'RMDHN — Konsol Portofolio Spasial 3D Interaktif',
-      jp: 'RMDHN — インタラクティブ3D空間ポートフォリオ',
+      en: 'RMDHN Portfolio Console',
+      id: 'RMDHN Portfolio Console',
+      jp: 'RMDHN ポートフォリオ',
     },
     summary: {
-      en: 'Flagship personal portfolio built as a tactile hardware console with CRT zoom onboarding, procedural Three.js geometry, real-time 3D ASCII sculptures, trilingual EN/ID/JP support, and JIS A4 resume PDF export.',
-      id: 'Portofolio pribadi bergaya konsol hardware taktil dengan portal zoom CRT, geometri Three.js prosedural, patung ASCII 3D real-time, dukungan 3 bahasa EN/ID/JP, serta ekspor PDF Rirekisho A4.',
-      jp: 'CRTズーム起動、プロシージャルThree.js筐体、3D ASCII表現、日英尼3言語切替、JIS規格A4履歴書PDF出力を備えた代表ポートフォリオ。',
+      en: 'Personal portfolio with Three.js 3D console, ASCII/Glyph canvas, EN/ID/JP switch, and A4 JIS resume PDF export.',
+      id: 'Portofolio pribadi dengan konsol 3D Three.js, kanvas ASCII/Glyph, 3 bahasa EN/ID/JP, dan ekspor PDF Rirekisho A4.',
+      jp: 'Three.js 3Dコンソール、ASCII/Glyph描画、3言語切替、JIS規格A4履歴書PDF出力を備えたポートフォリオ。',
     },
     metrics: {
-      en: 'GitHub Repo · Live Portfolio Source',
-      id: 'Repo GitHub · Kode Sumber Portofolio',
-      jp: 'GitHub公開 · ポートフォリオ本体コード',
+      en: 'Public Repo · Source',
+      id: 'Repo Publik · Sumber',
+      jp: '公開リポジトリ',
     },
     asciiArt: [
       '  +-------------------+',
@@ -69,30 +69,30 @@ export const GITHUB_PROJECTS: ProjectItem[] = [
   },
   {
     id: 'repo-mozza',
-    code: 'REPO // 02',
+    code: 'REPO 02',
     category: 'apps',
     repoName: 'RmdhnRio / mozza',
     repoUrl: 'https://github.com/RmdhnRio/mozza',
     year: 'GitHub',
-    stack: ['Full-Stack', 'Web App', 'GitHub Repo'],
+    stack: ['Web App', 'GitHub'],
     title: {
-      en: 'Mozza — Digital Product & Catalog Application',
-      id: 'Mozza — Aplikasi Produk & Katalog Digital',
-      jp: 'Mozza — デジタルプロダクト・カタログアプリ',
+      en: 'Mozza',
+      id: 'Mozza',
+      jp: 'Mozza',
     },
     summary: {
-      en: 'Dedicated repository for the Mozza application—browse the full source structure, commits, and implementation details directly on GitHub.',
-      id: 'Repositori proyek aplikasi Mozza—telusuri struktur kode lengkap, riwayat commit, serta detail implementasinya langsung di GitHub.',
-      jp: 'Mozzaアプリケーションのソースコードリポジトリ。構成・コミット履歴・実装詳細をGitHub上で直接確認できます。',
+      en: 'Public GitHub repository for the Mozza application.',
+      id: 'Repositori GitHub publik untuk aplikasi Mozza.',
+      jp: 'Mozzaアプリケーションの公開GitHubリポジトリ。',
     },
     metrics: {
-      en: 'Direct Shortcut · github.com/RmdhnRio/mozza',
-      id: 'Pintasan Langsung · github.com/RmdhnRio/mozza',
-      jp: '直接リンク · github.com/RmdhnRio/mozza',
+      en: 'github.com/RmdhnRio/mozza',
+      id: 'github.com/RmdhnRio/mozza',
+      jp: 'github.com/RmdhnRio/mozza',
     },
     asciiArt: [
       '+---------------------+',
-      '|  MOZZA // APP NODE  |',
+      '|  MOZZA · APP NODE   |',
       '+----------+----------+',
       '| > MENU   | [ ITEMS ]|',
       '| > ORDER  | [ CART  ]|',
@@ -101,26 +101,26 @@ export const GITHUB_PROJECTS: ProjectItem[] = [
   },
   {
     id: 'repo-buruan-manglayang',
-    code: 'REPO // 03',
+    code: 'REPO 03',
     category: 'web',
     repoName: 'RmdhnRio / Buruan-Manglayang',
     repoUrl: 'https://github.com/RmdhnRio/Buruan-Manglayang',
     year: 'GitHub',
-    stack: ['Web Platform', 'UI Craft', 'GitHub Repo'],
+    stack: ['Web', 'GitHub'],
     title: {
-      en: 'Buruan Manglayang — Local Community & Destination Web',
-      id: 'Buruan Manglayang — Platform Web Komunitas & Destinasi',
-      jp: 'Buruan Manglayang — 地域コミュニティ・紹介Webサイト',
+      en: 'Buruan Manglayang',
+      id: 'Buruan Manglayang',
+      jp: 'Buruan Manglayang',
     },
     summary: {
-      en: 'Web showcase and information platform dedicated to Buruan Manglayang, presenting location highlights, visual storytelling, and visitor details.',
-      id: 'Platform web informasi dan profil untuk Buruan Manglayang yang menyajikan informasi lokasi, visual cerita, dan panduan pengunjung.',
-      jp: 'Buruan Manglayangの拠点情報や魅力を発信するWebプラットフォーム。構成や実装コードをGitHubで公開。',
+      en: 'Public GitHub repository for the Buruan Manglayang web project.',
+      id: 'Repositori GitHub publik untuk proyek web Buruan Manglayang.',
+      jp: 'Buruan Manglayang Webプロジェクトの公開リポジトリ。',
     },
     metrics: {
-      en: 'Direct Shortcut · Buruan-Manglayang',
-      id: 'Pintasan Langsung · Buruan-Manglayang',
-      jp: '直接リンク · Buruan-Manglayang',
+      en: 'github.com/RmdhnRio/Buruan-Manglayang',
+      id: 'github.com/RmdhnRio/Buruan-Manglayang',
+      jp: 'github.com/RmdhnRio/Buruan-Manglayang',
     },
     asciiArt: [
       '       /\\      /\\      ',
@@ -132,26 +132,26 @@ export const GITHUB_PROJECTS: ProjectItem[] = [
   },
   {
     id: 'repo-gym-pro',
-    code: 'REPO // 04',
+    code: 'REPO 04',
     category: 'mobile',
     repoName: 'RmdhnRio / Gym-Pro',
     repoUrl: 'https://github.com/RmdhnRio/Gym-Pro',
     year: 'GitHub',
-    stack: ['Fitness App', 'Workout Flow', 'GitHub Repo'],
+    stack: ['Mobile', 'GitHub'],
     title: {
-      en: 'Gym-Pro — Fitness & Workout Companion App',
-      id: 'Gym-Pro — Aplikasi Panduan Latihan & Kebugaran',
-      jp: 'Gym-Pro — フィットネス・トレーニング管理アプリ',
+      en: 'Gym-Pro',
+      id: 'Gym-Pro',
+      jp: 'Gym-Pro',
     },
     summary: {
-      en: 'Fitness and workout management repository structured around training routines, exercise tracking, and clean user workflows.',
-      id: 'Repositori aplikasi kebugaran untuk pengelolaan rutinitas latihan, pelacakan sesi gym, dan alur antarmuka pengguna yang terstruktur.',
-      jp: 'トレーニングメニューやワークアウト管理をテーマに構築したアプリリポジトリ。GitHubで実装詳細を確認可能。',
+      en: 'Public GitHub repository for the Gym-Pro app.',
+      id: 'Repositori GitHub publik untuk aplikasi Gym-Pro.',
+      jp: 'Gym-Proアプリの公開GitHubリポジトリ。',
     },
     metrics: {
-      en: 'Direct Shortcut · github.com/RmdhnRio/Gym-Pro',
-      id: 'Pintasan Langsung · github.com/RmdhnRio/Gym-Pro',
-      jp: '直接リンク · github.com/RmdhnRio/Gym-Pro',
+      en: 'github.com/RmdhnRio/Gym-Pro',
+      id: 'github.com/RmdhnRio/Gym-Pro',
+      jp: 'github.com/RmdhnRio/Gym-Pro',
     },
     asciiArt: [
       '  +-----------------+',
@@ -164,30 +164,30 @@ export const GITHUB_PROJECTS: ProjectItem[] = [
   },
   {
     id: 'repo-kejarin',
-    code: 'REPO // 05',
+    code: 'REPO 05',
     category: 'mobile',
     repoName: 'RmdhnRio / Kejarin',
     repoUrl: 'https://github.com/RmdhnRio/Kejarin',
     year: 'GitHub',
-    stack: ['Task & Goals', 'Product Build', 'GitHub Repo'],
+    stack: ['Mobile', 'GitHub'],
     title: {
-      en: 'Kejarin — Goal Tracking & Productivity Application',
-      id: 'Kejarin — Aplikasi Pelacakan Target & Produktivitas',
-      jp: 'Kejarin — 目標・タスク進捗管理アプリケーション',
+      en: 'Kejarin',
+      id: 'Kejarin',
+      jp: 'Kejarin',
     },
     summary: {
-      en: 'Application focused on chasing goals, organizing tasks, and keeping daily momentum visible—inspect the full repository directly on GitHub.',
-      id: 'Aplikasi untuk menyusun target, mengelola daftar tugas, dan menjaga progres harian tetap terukur—lihat repositori lengkapnya di GitHub.',
-      jp: '目標達成と日々のタスク進捗を可視化するためのアプリケーション開発リポジトリ。',
+      en: 'Public GitHub repository for the Kejarin app.',
+      id: 'Repositori GitHub publik untuk aplikasi Kejarin.',
+      jp: 'Kejarinアプリの公開GitHubリポジトリ。',
     },
     metrics: {
-      en: 'Direct Shortcut · github.com/RmdhnRio/Kejarin',
-      id: 'Pintasan Langsung · github.com/RmdhnRio/Kejarin',
-      jp: '直接リンク · github.com/RmdhnRio/Kejarin',
+      en: 'github.com/RmdhnRio/Kejarin',
+      id: 'github.com/RmdhnRio/Kejarin',
+      jp: 'github.com/RmdhnRio/Kejarin',
     },
     asciiArt: [
       '+---------------------+',
-      '| KEJARIN :: TRACKER  |',
+      '| KEJARIN · TRACKER   |',
       '| [x] Milestone 01    |',
       '| [x] Milestone 02    |',
       '| [>] Active Sprint   |',
@@ -196,26 +196,26 @@ export const GITHUB_PROJECTS: ProjectItem[] = [
   },
   {
     id: 'repo-piring-makanku-android',
-    code: 'REPO // 06',
+    code: 'REPO 06',
     category: 'mobile',
     repoName: 'RmdhnRio / Piring-Makanku-Android',
     repoUrl: 'https://github.com/RmdhnRio/Piring-Makanku-Android',
     year: 'GitHub',
-    stack: ['Android', 'Mobile App', 'Nutrition', 'GitHub Repo'],
+    stack: ['Android', 'GitHub'],
     title: {
-      en: 'Piring Makanku Android — Balanced Meal Guide App',
-      id: 'Piring Makanku Android — Aplikasi Panduan Gizi Seimbang',
-      jp: 'Piring Makanku Android — 栄養バランス管理Androidアプリ',
+      en: 'Piring Makanku Android',
+      id: 'Piring Makanku Android',
+      jp: 'Piring Makanku Android',
     },
     summary: {
-      en: 'Native Android application built around Indonesia’s "Isi Piringku" balanced nutrition guide, helping users explore healthy meal portions on mobile.',
-      id: 'Aplikasi Android bertema panduan gizi seimbang "Isi Piringku" untuk membantu pengguna mengenal porsi makan sehat langsung dari perangkat mobile.',
-      jp: 'バランスの良い食事ガイドをテーマにしたAndroidネイティブアプリ。モバイル向けUIと実装コードを公開。',
+      en: 'Public Android repository for Piring Makanku.',
+      id: 'Repositori Android publik untuk Piring Makanku.',
+      jp: 'Piring Makankuの公開Androidリポジトリ。',
     },
     metrics: {
-      en: 'Android Repository · Piring-Makanku-Android',
-      id: 'Repositori Android · Piring-Makanku-Android',
-      jp: 'Androidリポジトリ · Piring-Makanku-Android',
+      en: 'github.com/RmdhnRio/Piring-Makanku-Android',
+      id: 'github.com/RmdhnRio/Piring-Makanku-Android',
+      jp: 'github.com/RmdhnRio/Piring-Makanku-Android',
     },
     asciiArt: [
       '    +-------------+',
@@ -229,30 +229,30 @@ export const GITHUB_PROJECTS: ProjectItem[] = [
   },
   {
     id: 'repo-skinyeobo',
-    code: 'REPO // 07',
+    code: 'REPO 07',
     category: 'web',
     repoName: 'RmdhnRio / Skinyeobo',
     repoUrl: 'https://github.com/RmdhnRio/Skinyeobo',
     year: 'GitHub',
-    stack: ['Skincare Web', 'Frontend UI', 'GitHub Repo'],
+    stack: ['Web', 'GitHub'],
     title: {
-      en: 'Skinyeobo — Skincare Catalog & Routine Platform',
-      id: 'Skinyeobo — Platform Katalog & Rutinitas Skincare',
-      jp: 'Skinyeobo — スキンケアカタログ・ルーティンWeb',
+      en: 'Skinyeobo',
+      id: 'Skinyeobo',
+      jp: 'Skinyeobo',
     },
     summary: {
-      en: 'Clean skincare storefront and routine exploration project focused on modern product presentation and responsive user experience.',
-      id: 'Proyek web katalog dan eksplorasi perawatan kulit yang menonjolkan tampilan produk modern dan pengalaman pengguna responsif.',
-      jp: 'スキンケア製品の紹介とケア手順の閲覧を中心に設計されたWebプロジェクトリポジトリ。',
+      en: 'Public GitHub repository for Skinyeobo.',
+      id: 'Repositori GitHub publik untuk Skinyeobo.',
+      jp: 'Skinyeoboの公開GitHubリポジトリ。',
     },
     metrics: {
-      en: 'Direct Shortcut · github.com/RmdhnRio/Skinyeobo',
-      id: 'Pintasan Langsung · github.com/RmdhnRio/Skinyeobo',
-      jp: '直接リンク · github.com/RmdhnRio/Skinyeobo',
+      en: 'github.com/RmdhnRio/Skinyeobo',
+      id: 'github.com/RmdhnRio/Skinyeobo',
+      jp: 'github.com/RmdhnRio/Skinyeobo',
     },
     asciiArt: [
       '+---------------------+',
-      '| SKINYEOBO :: CARE   |',
+      '| SKINYEOBO · CARE    |',
       '+---------------------+',
       '|  * Cleanser   [AM]  |',
       '|  * Serum      [PM]  |',
@@ -261,30 +261,30 @@ export const GITHUB_PROJECTS: ProjectItem[] = [
   },
   {
     id: 'repo-jjlc',
-    code: 'REPO // 08',
+    code: 'REPO 08',
     category: 'apps',
     repoName: 'RmdhnRio / JJLC',
     repoUrl: 'https://github.com/RmdhnRio/JJLC',
     year: 'GitHub',
-    stack: ['Japanese Learning', 'Web App', 'GitHub Repo'],
+    stack: ['Web App', 'GitHub'],
     title: {
-      en: 'JJLC — Japanese Language & Learning Center Project',
-      id: 'JJLC — Proyek Pusat Pembelajaran Bahasa Jepang',
-      jp: 'JJLC — 日本語学習センター・Webプロジェクト',
+      en: 'JJLC',
+      id: 'JJLC',
+      jp: 'JJLC',
     },
     summary: {
-      en: 'Repository for JJLC supporting Japanese language learning workflows, study resources, and structured program presentation.',
-      id: 'Repositori proyek JJLC yang mendukung alur pembelajaran bahasa Jepang, sumber materi belajar, serta tampilan program secara terstruktur.',
-      jp: '日本語学習の取り組みや教材・プログラム案内を支援するJJLCプロジェクトのリポジトリ。',
+      en: 'Public GitHub repository for JJLC.',
+      id: 'Repositori GitHub publik untuk JJLC.',
+      jp: 'JJLCの公開GitHubリポジトリ。',
     },
     metrics: {
-      en: 'Direct Shortcut · github.com/RmdhnRio/JJLC',
-      id: 'Pintasan Langsung · github.com/RmdhnRio/JJLC',
-      jp: '直接リンク · github.com/RmdhnRio/JJLC',
+      en: 'github.com/RmdhnRio/JJLC',
+      id: 'github.com/RmdhnRio/JJLC',
+      jp: 'github.com/RmdhnRio/JJLC',
     },
     asciiArt: [
       '+---------------------+',
-      '|   JJLC :: NIHONGO   |',
+      '|   JJLC · NIHONGO    |',
       '+----------+----------+',
       '| > LESSON | [ KANJI ]|',
       '| > TRACK  | [ JLPT  ]|',
@@ -293,112 +293,39 @@ export const GITHUB_PROJECTS: ProjectItem[] = [
   },
 ];
 
-export interface DesignShowcaseItem {
+export interface DesignProfileLink {
   id: string;
   platform: 'dribbble' | 'figma';
+  name: string;
+  handle: string;
   url: string;
-  tag: string;
-  title: LocalizedText;
-  description: LocalizedText;
-  wireframe: string;
+  label: LocalizedText;
 }
 
-export const DESIGN_SHOWCASE: DesignShowcaseItem[] = [
+export const DESIGN_PROFILES: DesignProfileLink[] = [
   {
-    id: 'dribbble-console-os',
+    id: 'profile-dribbble',
     platform: 'dribbble',
+    name: 'Dribbble',
+    handle: '@RamadhanRio',
     url: SOCIAL_LINKS.dribbble,
-    tag: 'DRIBBBLE // UI STUDY',
-    title: {
-      en: 'Tactile Bone-White & Obsidian Spatial OS',
-      id: 'Sistem UI Spasial Bone-White & Obsidian',
-      jp: '触覚ボーンホワイト＆オブシディアン空間UI',
+    label: {
+      en: 'UI Shots & Visual Archive',
+      id: 'Karya UI & Arsip Visual',
+      jp: 'UIショット・ビジュアル一覧',
     },
-    description: {
-      en: 'Frosted glass elevation tokens, concentric hardware border radii, and hover-activated emerald-amber lighting palettes.',
-      id: 'Token elevasi frosted glass, radius konsentris terinspirasi hardware, dan palet cahaya emerald-amber aktif saat hover.',
-      jp: 'フロストグラスの階層トークン、同心角丸設計、ホバー連動のエメラルド〜アンバー環境光システム。',
-    },
-    wireframe: [
-      '+===========================+',
-      '| o RMDHN.OS    [EN|ID|JP]  |',
-      '+=============+=============+',
-      '|  .........  |   +-----+   |',
-      '|  . GLASS .  |   | 3D  |   |',
-      '|  .........  |   +-----+   |',
-      '+=============+=============+',
-    ].join('\n'),
   },
   {
-    id: 'figma-enterprise-kit',
+    id: 'profile-figma',
     platform: 'figma',
+    name: 'Figma',
+    handle: '@rioramadhan',
     url: SOCIAL_LINKS.figma,
-    tag: 'FIGMA // COMPONENT KIT',
-    title: {
-      en: 'Enterprise Fleet & Retail Operations Design System',
-      id: 'Sistem Desain Operasional Retail & Armada',
-      jp: 'エンタープライズ業務・小売オペレーションUIキット',
+    label: {
+      en: 'Design Files & Community Profile',
+      id: 'File Desain & Profil Komunitas',
+      jp: 'デザインファイル・プロフィール',
     },
-    description: {
-      en: 'High-density DataTables, RBAC permission matrices, patrol scheduling calendars, and mobile POS component primitives built in Figma.',
-      id: 'DataTables kepadatan tinggi, matriks izin RBAC, kalender jadwal patroli, serta komponen POS mobile yang terstandarisasi di Figma.',
-      jp: '高密度データテーブル、RBAC権限マトリクス、巡回シフト管理UI、モバイルPOS向けコンポーネント群をFigmaで体系化。',
-    },
-    wireframe: [
-      '+- FIGMA AUTO-LAYOUT -------+',
-      '| [Button/Primary] [Badge]  |',
-      '| +-------+---------------+ |',
-      '| | ROW 1 | ######## 84%  | |',
-      '| | ROW 2 | ######.. 62%  | |',
-      '| +-------+---------------+ |',
-      '+---------------------------+',
-    ].join('\n'),
-  },
-  {
-    id: 'dribbble-ascii-motion',
-    platform: 'dribbble',
-    url: SOCIAL_LINKS.dribbble,
-    tag: 'DRIBBBLE // MOTION',
-    title: {
-      en: 'Kinetic ASCII Typography & CRT Portal Micro-Interactions',
-      id: 'Tipografi ASCII Kinetik & Mikro-Interaksi Portal CRT',
-      jp: 'キネティックASCIIタイポグラフィ＆CRT演出',
-    },
-    description: {
-      en: 'Deliberate hover character decoding, 0.96 tactile press feedback, and fluid scroll-velocity driven 3D glyph projections.',
-      id: 'Decoding karakter hover yang terukur, umpan balik tekan 0.96 taktil, dan proyeksi glyph 3D yang mengikuti kecepatan scroll.',
-      jp: 'ホバー時の文字デコード演出、0.96押下フィードバック、スクロール速度連動の3Dグリフ投影研究。',
-    },
-    wireframe: [
-      '  ::  ..--==####==--..  ::',
-      '  >>  DECODE: [0.24s]   <<',
-      '  ::  /\\  MOBIUS  \\/    ::',
-      '  >>  INERTIA: 60FPS    <<',
-      '  ::  ..--==####==--..  ::',
-    ].join('\n'),
-  },
-  {
-    id: 'figma-mobile-dms',
-    platform: 'figma',
-    url: SOCIAL_LINKS.figma,
-    tag: 'FIGMA // MOBILE FLOW',
-    title: {
-      en: 'B2B Field Sales & Offering Letter Mobile Prototype',
-      id: 'Prototipe Mobile Sales Lapangan B2B & Offering Letter',
-      jp: 'B2B営業支援＆見積書作成モバイルプロトタイプ',
-    },
-    description: {
-      en: 'End-to-end Flutter user flows for quick MoM capture, lead status pipelines, and instant PDF offering sheet previews.',
-      id: 'Alur pengguna Flutter end-to-end untuk pencatatan MoM cepat, pipeline leads, dan pratinjau penawaran instan.',
-      jp: '訪問議事録入力、リード管理パイプライン、提案書プレビューまでのモバイルUX設計。',
-    },
-    wireframe: [
-      '  +---------+   +---------+',
-      '  | LEADS   |-->| MoM LOG |',
-      '  | * ACME  |   | + Visit |',
-      '  | * INDO  |   | [Save]  |',
-      '  +---------+   +---------+',
-    ].join('\n'),
   },
 ];
 
@@ -414,16 +341,16 @@ export interface SocialChannel {
 
 export const SOCIAL_CHANNELS: SocialChannel[] = [
   {
-    id: 'threads',
-    name: 'Threads',
-    handle: '@ramadhanrio__',
-    url: SOCIAL_LINKS.threads,
-    badge: 'SHORT LOGS',
-    accent: 'emerald',
+    id: 'github',
+    name: 'GitHub',
+    handle: '@RmdhnRio',
+    url: SOCIAL_LINKS.github,
+    badge: 'CODE',
+    accent: 'amber',
     description: {
-      en: 'Daily engineering thoughts, UI craft snippets, and Japan tech career notes.',
-      id: 'Catatan harian rekayasa perangkat lunak, potongan UI craft, dan perjalanan karier Jepang.',
-      jp: '日々の開発メモ、UIデザインの気づき、日本就職・技術学習のログを発信。',
+      en: 'Public repositories',
+      id: 'Repositori publik',
+      jp: '公開リポジトリ',
     },
   },
   {
@@ -431,12 +358,12 @@ export const SOCIAL_CHANNELS: SocialChannel[] = [
     name: 'LinkedIn',
     handle: 'in/rmdhn-rio',
     url: SOCIAL_LINKS.linkedin,
-    badge: 'CAREER & NETWORK',
-    accent: 'amber',
+    badge: 'CAREER',
+    accent: 'emerald',
     description: {
-      en: 'Professional profile, Indomobil engineering milestones, JLPT/TOEIC credentials, and recruiter inquiries.',
-      id: 'Profil profesional, pencapaian rekayasa di Indomobil, sertifikasi JLPT/TOEIC, dan jejaring karier.',
-      jp: '職務経歴、Indomobilでの開発実績、JLPT N3・TOEIC 840取得履歴、採用連絡窓口。',
+      en: 'Professional profile',
+      id: 'Profil profesional',
+      jp: '職歴・プロフィール',
     },
   },
   {
@@ -444,25 +371,12 @@ export const SOCIAL_CHANNELS: SocialChannel[] = [
     name: 'Dribbble',
     handle: '@RamadhanRio',
     url: SOCIAL_LINKS.dribbble,
-    badge: 'VISUAL SHOTS',
+    badge: 'UI',
     accent: 'emerald',
     description: {
-      en: 'Interactive web concepts, frosted glass bento experiments, and retro-futuristic visual explorations.',
-      id: 'Konsep web interaktif, eksperimen bento frosted glass, dan eksplorasi visual retro-futuristik.',
-      jp: 'インタラクティブWeb構想、フロストグラスUI、レトロフューチャー表現のショット集。',
-    },
-  },
-  {
-    id: 'github',
-    name: 'GitHub',
-    handle: '@RmdhnRio',
-    url: SOCIAL_LINKS.github,
-    badge: 'SOURCE CODE',
-    accent: 'amber',
-    description: {
-      en: 'Open-source repositories, .NET & Go architecture patterns, and WebGL/Three.js prototypes.',
-      id: 'Repositori open-source, pola arsitektur .NET & Go, serta prototipe WebGL/Three.js.',
-      jp: 'オープンソースコード、.NET / Go設計パターン、WebGL/Three.js試作リポジトリ。',
+      en: 'Design shots',
+      id: 'Eksplorasi UI',
+      jp: 'UIショット',
     },
   },
   {
@@ -470,12 +384,25 @@ export const SOCIAL_CHANNELS: SocialChannel[] = [
     name: 'Figma',
     handle: '@rioramadhan',
     url: SOCIAL_LINKS.figma,
-    badge: 'DESIGN FILES',
+    badge: 'DESIGN',
+    accent: 'amber',
+    description: {
+      en: 'Design files',
+      id: 'Berkas desain',
+      jp: 'デザインファイル',
+    },
+  },
+  {
+    id: 'threads',
+    name: 'Threads',
+    handle: '@ramadhanrio__',
+    url: SOCIAL_LINKS.threads,
+    badge: 'UPDATES',
     accent: 'emerald',
     description: {
-      en: 'Component libraries, enterprise dashboard wireframes, and spatial typography templates.',
-      id: 'Pustaka komponen, wireframe dashboard enterprise, dan templat tipografi spasial.',
-      jp: 'コンポーネントライブラリ、業務ダッシュボード設計、タイポグラフィテンプレート。',
+      en: 'Short posts',
+      id: 'Catatan singkat',
+      jp: 'ショート投稿',
     },
   },
   {
@@ -483,268 +410,12 @@ export const SOCIAL_CHANNELS: SocialChannel[] = [
     name: 'Instagram',
     handle: '@ramadhanrio__',
     url: SOCIAL_LINKS.instagram,
-    badge: 'VISUAL DIARY',
+    badge: 'VISUAL',
     accent: 'amber',
     description: {
-      en: 'Behind-the-scenes desk setups, photography, design inspiration, and life snapshots.',
-      id: 'Di balik layar setup meja kerja, fotografi, inspirasi desain, dan potongan keseharian.',
-      jp: 'デスク環境、写真記録、デザインインスピレーション、日常のビジュアルログ。',
-    },
-  },
-];
-
-export interface StudyTracker {
-  id: string;
-  code: string;
-  progress: number;
-  accent: 'emerald' | 'amber';
-  title: LocalizedText;
-  milestone: LocalizedText;
-}
-
-export const STUDY_TRACKERS: StudyTracker[] = [
-  {
-    id: 'jlpt-n2',
-    code: 'JP // N2',
-    progress: 72,
-    accent: 'emerald',
-    title: {
-      en: 'JLPT N2 & Business Keigo',
-      id: 'Persiapan JLPT N2 & Keigo Bisnis',
-      jp: 'JLPT N2 対策・ビジネス敬語',
-    },
-    milestone: {
-      en: 'JLPT N3 Passed (Jan 2026) · Targeting N2 & technical Japanese interviews',
-      id: 'Lulus JLPT N3 (Jan 2026) · Target N2 & wawancara teknis bahasa Jepang',
-      jp: 'N3合格済（2026年1月）· N2合格および技術面接での実践力強化中',
-    },
-  },
-  {
-    id: 'go-hexagonal',
-    code: 'GO // DDD',
-    progress: 84,
-    accent: 'amber',
-    title: {
-      en: 'Go + GORM Hexagonal Microservices',
-      id: 'Microservice Go + GORM Hexagonal',
-      jp: 'Go + GORM ヘキサゴナル／DDD設計',
-    },
-    milestone: {
-      en: 'Applied in live B2B Customer PO legacy monolith decomposition',
-      id: 'Diterapkan langsung pada migrasi modul B2B Customer PO produksi',
-      jp: 'B2B Customer POのレガシー刷新プロジェクトにて実戦投入中',
-    },
-  },
-  {
-    id: 'dotnet8-clean',
-    code: 'NET // 08',
-    progress: 94,
-    accent: 'emerald',
-    title: {
-      en: '.NET 8 Clean Architecture & Dapper',
-      id: 'Clean Architecture .NET 8 & Dapper',
-      jp: '.NET 8 クリーンアーキテクチャ & Dapper',
-    },
-    milestone: {
-      en: 'Shipped Indomobil MCA (Oct 2026) with 2-container Docker & Jenkins CI',
-      id: 'Dirilis di Indomobil MCA (Okt 2026) dengan Docker 2-kontainer & Jenkins CI',
-      jp: 'Indomobil MCA（2026年10月リリース）で4層分離とDocker運用を達成',
-    },
-  },
-  {
-    id: 'webgl-spatial',
-    code: '3D // GL',
-    progress: 78,
-    accent: 'amber',
-    title: {
-      en: 'Three.js PBR, ASCII Shaders & Lenis',
-      id: 'Three.js PBR, Shader ASCII & Lenis',
-      jp: 'Three.js PBR・ASCII描画・Lenis慣性',
-    },
-    milestone: {
-      en: 'Procedural beveled geometry, finite-difference ASCII normals, 60fps scroll sync',
-      id: 'Geometri bevel prosedural, normal ASCII beda-hingga, sinkronisasi scroll 60fps',
-      jp: 'プロシージャル立体造形、有限差分法によるASCII法線陰影、60fps連動制御',
-    },
-  },
-];
-
-export interface LearningNote {
-  id: string;
-  code: string;
-  topic: 'Go & Microservices' | '.NET & Architecture' | 'Japanese & Career' | 'Creative 3D & UI';
-  status: 'published' | 'inProgress' | 'evergreen';
-  updated: string;
-  readTime: string;
-  title: LocalizedText;
-  excerpt: LocalizedText;
-  takeaways: {
-    en: string[];
-    id: string[];
-    jp: string[];
-  };
-  body: LocalizedText;
-}
-
-export const LEARNING_NOTES: LearningNote[] = [
-  {
-    id: 'note-sp-to-go-hex',
-    code: 'NT-01',
-    topic: 'Go & Microservices',
-    status: 'published',
-    updated: '2026-11-18',
-    readTime: '6 min',
-    title: {
-      en: 'Untangling 5+ Legacy SQL Stored Procedures into Go Hexagonal Services',
-      id: 'Mengurai 5+ Stored Procedure SQL Legacy ke Layanan Go Hexagonal',
-      jp: '5本以上のレガシーSQLストアドプロシージャをGoヘキサゴナル設計へ分解する手法',
-    },
-    excerpt: {
-      en: 'Field notes from decomposing a .NET Framework 3.5 Customer PO monolith into clean Go ports, adapters, and auditable SQL Server transactions.',
-      id: 'Catatan lapangan memindahkan monolit .NET Framework 3.5 Customer PO menjadi port, adapter, dan transaksi SQL Server yang mudah diuji di Go.',
-      jp: '.NET 3.5モノリスのCustomer PO業務ロジックを抽出し、テスト可能なGoのポート＆アダプターへ再構築した実践記録。',
-    },
-    takeaways: {
-      en: [
-        'Map implicit temporary tables and side-effect triggers before writing a single Go struct.',
-        'Isolate domain calculation rules in pure Go packages so GORM stays strictly in infrastructure adapters.',
-        'Maintain parallel shadow-verification queries against legacy SP outputs during migration.',
-      ],
-      id: [
-        'Petakan tabel temporer implisit dan trigger efek samping sebelum menulis struct Go pertama.',
-        'Pisahkan aturan bisnis domain dalam paket Go murni agar GORM hanya berada di layer adapter infrastruktur.',
-        'Jalankan kueri verifikasi paralel terhadap output SP lama selama masa transisi migrasi.',
-      ],
-      jp: [
-        'Goのstructを書く前に、暗黙の一時テーブルやトリガー副作用を完全に棚卸しする。',
-        'ドメイン計算ロジックを純粋なGoパッケージに閉じ込め、GORMはインフラ層アダプターに限定する。',
-        '移行期間中は旧ストアド出力との突合検証クエリを並行実行し整合性を担保する。',
-      ],
-    },
-    body: {
-      en: 'Legacy enterprise databases often encode a decade of business exceptions inside nested T-SQL stored procedures. When migrating the B2B Customer PO -> Sales Order -> Item PO chain, I started by producing a complete dataflow lineage diagram and ERD, identifying hidden status transitions before designing the Go Hexagonal ports. Keeping SQL Server queries explicit inside repository adapters with deterministic transaction boundaries let our 3-person team ship cleanly without regressions.',
-      id: 'Database enterprise lama sering menyimpan satu dekade pengecualian bisnis di dalam stored procedure T-SQL bertingkat. Saat memigrasi rantai B2B Customer PO -> Sales Order -> Item PO, langkah pertama adalah memetakan diagram alur data dan ERD secara utuh sebelum mendesain port Hexagonal di Go. Memisahkan kueri SQL Server secara eksplisit di adapter repositori dengan batas transaksi jelas membuat tim 3 orang kami mampu merilis dengan aman tanpa regresi.',
-      jp: '長年運用された業務DBでは、複雑な業務例外がネストされたT-SQLストアドプロシージャ内に集約されています。Customer PO→Sales Order→Item POの移行では、まず全データの遷移図とERDを整備し、暗黙のステータス更新を洗い出した上でGoのポートを設計しました。トランザクション境界を明示的に分離することで、3名体制でも安全に新API群を検証・構築できました。',
-    },
-  },
-  {
-    id: 'note-dotnet8-dapper',
-    code: 'NT-02',
-    topic: '.NET & Architecture',
-    status: 'published',
-    updated: '2026-10-25',
-    readTime: '5 min',
-    title: {
-      en: 'Clean Architecture in .NET 8 with Dapper & Two-Container Docker Topology',
-      id: 'Clean Architecture di .NET 8 dengan Dapper & Topologi Docker 2-Kontainer',
-      jp: '.NET 8クリーンアーキテクチャ × Dapper × 2コンテナDocker運用設計',
-    },
-    excerpt: {
-      en: 'Lessons from shipping Indomobil MCA: balancing strict Domain/Application boundaries with raw T-SQL speed via Dapper and Microsoft Graph file storage.',
-      id: 'Pelajaran dari rilis Indomobil MCA: menyeimbangkan batas Domain/Application yang ketat dengan kecepatan T-SQL Dapper dan penyimpanan Microsoft Graph.',
-      jp: 'Indomobil MCAの本番リリースから得た知見。4層分離の保守性とDapperの高速性、Microsoft Graph連携を両立した構成。',
-    },
-    takeaways: {
-      en: [
-        'Use Dapper for complex patrol schedule matrix queries while keeping interfaces defined in Application layer.',
-        'Split CMS Web and API into two lean Docker containers deployed deterministically via Jenkins release tags.',
-        'Offload patrol photo/evidence blobs to Microsoft Graph OneDrive to keep SQL Server lean.',
-      ],
-      id: [
-        'Gunakan Dapper untuk kueri matriks jadwal patroli yang kompleks dengan kontrak interface di layer Application.',
-        'Pisahkan Web CMS dan API menjadi dua kontainer Docker ramping yang dideploy otomatis lewat tag Jenkins.',
-        'Simpan berkas bukti patroli ke OneDrive melalui Microsoft Graph agar ukuran SQL Server tetap ringan.',
-      ],
-      jp: [
-        '複雑な巡回シフト集計クエリにはDapperを採用し、インターフェース定義のみApplication層に配置する。',
-        'Web CMSとAPIを2つの軽量Dockerコンテナへ分離し、JenkinsのGitタグトリガーで再現性高くデプロイする。',
-        '証跡ファイルはMicrosoft Graph経由でOneDriveへ格納し、SQL Serverの肥大化を防ぐ。',
-      ],
-    },
-    body: {
-      en: 'When building Indomobil MCA from scratch, our priority was long-term maintainability for a 5-person team. By enforcing Domain -> Application -> Infrastructure -> Presentation separation, onboarding new features became predictable. Dapper gave us fine-grained control over T-SQL execution plans for DataTables pagination, while Jenkins tag-triggered builds eliminated manual Windows deployment drift.',
-      id: 'Saat membangun Indomobil MCA dari nol, prioritas utama adalah kemudahan pemeliharaan jangka panjang bagi tim 5 orang. Dengan menerapkan pemisahan Domain -> Application -> Infrastructure -> Presentation, penambahan fitur baru menjadi jauh lebih terprediksi. Dapper memberi kontrol penuh atas rencana eksekusi T-SQL untuk paginasi DataTables, sementara Jenkins berbasis tag menghapus risiko deploy manual.',
-      jp: 'Indomobil MCAのゼロからの構築では、5名チームでの長期保守性を最優先にしました。Domain／Application／Infrastructure／Presentationの4層分離を徹底することで機能追加の影響範囲を明確化し、DataTablesの高速検索にはDapperでチューニングしたT-SQLを適用しました。',
-    },
-  },
-  {
-    id: 'note-jlpt-n3-to-n2',
-    code: 'NT-03',
-    topic: 'Japanese & Career',
-    status: 'evergreen',
-    updated: '2026-11-30',
-    readTime: '4 min',
-    title: {
-      en: 'From JLPT N4 to N3 & TOEIC 840 While Working Full-Time — Next Stop N2',
-      id: 'Dari JLPT N4 ke N3 & TOEIC 840 Sambil Bekerja Penuh Waktu — Menuju N2',
-      jp: 'フルタイム勤務と並行したJLPT N4→N3・TOEIC 840達成記録とN2へのロードマップ',
-    },
-    excerpt: {
-      en: 'Time-blocking habits, technical vocabulary mining (要件定義・設計書・結合テスト), and daily shadowing routines for Japanese engineering teams.',
-      id: 'Kebiasaan time-blocking, kosakata teknis sistem Jepang (要件定義・設計書・結合テスト), dan latihan shadowing harian untuk tim teknik Jepang.',
-      jp: '業務と両立した時間管理、IT現場特有の日本語語彙（要件定義・詳細設計・結合テスト等）の定着法、毎日シャドーイングの記録。',
-    },
-    takeaways: {
-      en: [
-        'Pair JLPT grammar drills with real Japanese engineering artifacts (Rirekisho, ERDs, PR review phrases).',
-        'Consistency beats marathon weekends: 60 focused minutes before standup + 30 minutes listening commute.',
-        'Practice explaining architecture trade-offs cleanly in Keigo (結論ファースト / Conclusion-First).',
-      ],
-      id: [
-        'Padukan latihan tata bahasa JLPT dengan dokumen teknik Jepang nyata (Rirekisho, ERD, frasa review PR).',
-        'Konsistensi mengalahkan belajar maraton akhir pekan: 60 menit fokus pagi + 30 menit menyimak harian.',
-        'Latih menjelaskan keputusan arsitektur secara terstruktur dalam Keigo dengan pola Kesimpulan-Pertama.',
-      ],
-      jp: [
-        'JLPT文法学習と並行して、設計書・PRレビュー表現・仕様説明など実務直結の日本語を毎日インプットする。',
-        '週末まとめ学習より毎日継続を重視（始業前60分の読解・漢字＋移動30分のリスニング）。',
-        '技術選定の理由を「結論ファースト」と丁寧語で説明する模擬練習を反復する。',
-      ],
-    },
-    body: {
-      en: 'Passing JLPT N4 in August 2025, JLPT N3 in January 2026, and achieving TOEIC 840 in April 2026 while serving as a full-time lead developer required treating language acquisition like an engineering sprint. Every week I write short Japanese architecture summaries of my actual tickets at work, building natural fluency for long-term engineering life in Tokyo, Osaka, or Fukuoka.',
-      id: 'Meraih JLPT N4 pada Agustus 2025, JLPT N3 pada Januari 2026, dan TOEIC 840 pada April 2026 sembari bekerja penuh waktu sebagai lead developer menuntut kedisiplinan seperti sprint rekayasa. Setiap pekan saya menulis ringkasan arsitektur tiket kerja dalam bahasa Jepang untuk membangun kefasihan alami demi karier jangka panjang di Jepang.',
-      jp: 'フルタイムの主担当エンジニアとして勤務しながら、2025年8月にN4、2026年1月にN3、2026年4月にTOEIC 840を取得できたのは、語学学習をアジャイルスプリントのように定量管理したためです。毎週の実務チケットの設計要点を日本語で要約し、日本での長期キャリアに向けた実践力を磨いています。',
-    },
-  },
-  {
-    id: 'note-threejs-ascii-lenis',
-    code: 'NT-04',
-    topic: 'Creative 3D & UI',
-    status: 'inProgress',
-    updated: '2026-12-04',
-    readTime: '7 min',
-    title: {
-      en: 'Procedural Three.js CRT Portals, Hover-Gated Frosted Glass & 1:1 Micro-Grain',
-      id: 'Portal CRT Three.js Prosedural, Frosted Glass Hover & Micro-Grain 1:1',
-      jp: 'Three.js CRTポータル演出・ホバー限定フロストグラス・1:1微細グレイン実装',
-    },
-    excerpt: {
-      en: 'Avoiding ResizeObserver loops, preventing theme-swap color smearing, and pairing Lenis inertia velocity with procedural 3D ASCII projection.',
-      id: 'Menghindari loop ResizeObserver, mencegah color smearing saat ganti tema, dan menghubungkan kecepatan inersia Lenis ke proyeksi ASCII 3D.',
-      jp: 'ResizeObserverループ回避、テーマ切替時の色滲み防止、Lenisスクロール速度と3D ASCII投影を滑らかに同期させる実装メモ。',
-    },
-    takeaways: {
-      en: [
-        'Call renderer.setSize(w, h, false) inside an rAF-deferred ResizeObserver to eliminate layout thrash.',
-        'Gate all hover-lift transforms inside @media (hover: hover) and keep mobile inputs at 16px to stop iOS zoom.',
-        'Tile micro-grain textures at exact 1:1 device pixels masked to the outer halo so solid surfaces stay crisp.',
-      ],
-      id: [
-        'Panggil renderer.setSize(w, h, false) di dalam ResizeObserver ber-rAF untuk menghapus loop layout.',
-        'Batasi seluruh efek hover-lift di dalam @media (hover: hover) dan jaga input mobile 16px agar iOS tidak auto-zoom.',
-        'Ubin tekstur micro-grain pada rasio 1:1 piksel perangkat yang dimasker di cincin luar agar kanvas tetap tajam.',
-      ],
-      jp: [
-        'ResizeObserverをrAF遅延しrenderer.setSize(w, h, false)を使うことでレイアウト循環エラーを根絶する。',
-        'すべてのホバー浮上演出は@media (hover: hover)で保護し、モバイル入力は16pxでズームを防止する。',
-        '微細グレインは1:1ピクセルタイルを外縁マスクに限定適用し、ソリッド背景の鮮明さを保つ。',
-      ],
-    },
-    body: {
-      en: 'High-craft web interfaces feel effortless because every motion detail respects physics and browser rendering pipelines. In RMDHN Spatial Console, the onboarding camera dives perpendicular into the curved CRT glass before revealing the main index layer, while the ambient backdrop remains clean solid bone-white or obsidian until pointer hover reveals a soft emerald-to-amber studio glow.',
-      id: 'Antarmuka web berkualitas tinggi terasa ringan karena setiap detail gerak menghormati fisika dan pipeline render browser. Di RMDHN Spatial Console, kamera onboarding menyelam tegak lurus masuk ke kaca CRT sebelum membuka halaman utama, sementara latar tetap solid bersih hingga kursor memunculkan cahaya studio emerald-amber yang lembut.',
-      jp: '上質なWeb体験は、物理感とブラウザ描画パイプラインの双方への配慮から生まれます。本ポートフォリオでは、CRTガラスへ垂直に吸い込まれるオンボーディング演出と、ホバー時のみ柔らかなスタジオ光＋微細ノイズが現れるソリッド背景を両立させました。',
+      en: 'Visual feed',
+      id: 'Feed visual',
+      jp: 'ビジュアルフィード',
     },
   },
 ];
@@ -902,6 +573,7 @@ export interface ShokumuProject {
   id: string;
   number: string;
   period: string;
+  periodLocalized: LocalizedText;
   titleJp: string;
   titleLocalized: LocalizedText;
   roleJp: string;
@@ -962,6 +634,11 @@ export const SHOKUMU_DATA = {
       id: 'proj-7-dms-go',
       number: '07',
       period: '2026年7月 ～ 現在',
+      periodLocalized: {
+        en: 'Jul 2026 – Present',
+        id: 'Jul 2026 – Sekarang',
+        jp: '2026年7月 ～ 現在',
+      },
       titleJp: 'DMS マイクロサービス移行（B2B Customer PO モジュール）',
       titleLocalized: {
         en: 'DMS Microservice Migration — B2B Customer PO Module',
@@ -1012,6 +689,11 @@ export const SHOKUMU_DATA = {
       id: 'proj-6-mca',
       number: '06',
       period: '2026年（2026年10月21日リリース）',
+      periodLocalized: {
+        en: 'Oct 2026 Release',
+        id: 'Rilis Okt 2026',
+        jp: '2026年10月リリース',
+      },
       titleJp: 'Indomobil MCA（警備巡回スケジュール管理CMS）',
       titleLocalized: {
         en: 'Indomobil MCA — Security Patrol Schedule CMS (Released Oct 21, 2026)',
@@ -1062,6 +744,11 @@ export const SHOKUMU_DATA = {
       id: 'proj-5-cicd',
       number: '05',
       period: '2026年3月',
+      periodLocalized: {
+        en: 'Mar 2026',
+        id: 'Mar 2026',
+        jp: '2026年3月',
+      },
       titleJp: 'Indostation CI/CD パイプライン統合',
       titleLocalized: {
         en: 'Indostation CI/CD Pipeline Integration (March 2026)',
@@ -1108,6 +795,11 @@ export const SHOKUMU_DATA = {
       id: 'proj-4-dms-mobile',
       number: '04',
       period: '2025年',
+      periodLocalized: {
+        en: '2025',
+        id: '2025',
+        jp: '2025年',
+      },
       titleJp: 'DMS モバイルアプリ開発',
       titleLocalized: {
         en: 'DMS Mobile App — B2B / B2C Field Sales Suite',
@@ -1154,6 +846,11 @@ export const SHOKUMU_DATA = {
       id: 'proj-3-indostation-web',
       number: '03',
       period: '2024年 ～ 2025年',
+      periodLocalized: {
+        en: '2024 – 2025',
+        id: '2024 – 2025',
+        jp: '2024年 ～ 2025年',
+      },
       titleJp: 'Indostation Retail Web 業務基盤拡張',
       titleLocalized: {
         en: 'Indostation Retail Web — HR, Legal DMS & Incentive Engine',
@@ -1200,6 +897,11 @@ export const SHOKUMU_DATA = {
       id: 'proj-2-mobil-retail',
       number: '02',
       period: '2022年',
+      periodLocalized: {
+        en: '2022',
+        id: '2022',
+        jp: '2022年',
+      },
       titleJp: 'Mobil Indostation Retail アプリ（チケット管理）',
       titleLocalized: {
         en: 'Mobil Indostation Retail App — Operator Ticketing System',
@@ -1242,6 +944,11 @@ export const SHOKUMU_DATA = {
       id: 'proj-1-posv2',
       number: '01',
       period: '2022年 ～ 2023年',
+      periodLocalized: {
+        en: '2022 – 2023',
+        id: '2022 – 2023',
+        jp: '2022年 ～ 2023年',
+      },
       titleJp: 'POSv2（Android POS システム）機能拡張',
       titleLocalized: {
         en: 'POSv2 (Android POS System) — Voucher Redemption & FCM Alerts',

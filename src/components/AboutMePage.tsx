@@ -579,7 +579,9 @@ export function AboutMePage({ locale, soundEnabled, onExportPdf, onOpenInquiry }
             <div>
               {SHOKUMU_DATA.companyName} · {SHOKUMU_DATA.periodLocalized[locale]}
             </div>
-            <div className="mt-0.5 text-[11px]">{resumeDates.shokumuHeaderJp}</div>
+            <div className="mt-0.5 text-[11px]">
+              {locale === 'jp' ? resumeDates.shokumuHeaderJp : resumeDates.localizedAsOf[locale]}
+            </div>
           </div>
         </ScrollReveal>
 
@@ -638,7 +640,7 @@ export function AboutMePage({ locale, soundEnabled, onExportPdf, onOpenInquiry }
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#141413]/14 pb-3.5 dark:border-white/12">
                   <div>
                     <div className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#C9561E] dark:text-[#F47C3C]">
-                      PROJECT {proj.number} // {proj.period}
+                      PROJECT {proj.number} · {proj.periodLocalized[locale]}
                     </div>
                     <h3 className="mt-1 font-display text-lg font-extrabold text-[#141413] dark:text-[#F4F1EA]">
                       {proj.titleLocalized[locale]}
