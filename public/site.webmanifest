@@ -1,0 +1,17 @@
+{
+  "name": "RMDHN — Rio Ramadhan Portfolio",
+  "short_name": "RMDHN",
+  "description": "Full-Stack & UI Engineer Portfolio — Rio Ramadhan",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08090B",
+  "theme_color": "#08090B",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

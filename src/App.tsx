@@ -163,16 +163,34 @@ function getInitialViewMode(): ViewMode {
 
 function resolveEmbedConfig(): {
   isNotionEmbed: boolean;
+  isAnyEmbed: boolean;
   embedTheme: 'dark' | 'light' | null;
+  embedLocale: Locale | null;
   embedToken: string;
 } {
   if (typeof window === 'undefined') {
-    return { isNotionEmbed: false, embedTheme: null, embedToken: '' };
+    return {
+      isNotionEmbed: false,
+      isAnyEmbed: false,
+      embedTheme: null,
+      embedLocale: null,
+      embedToken: '',
+    };
   }
   const params = new URLSearchParams(window.location.search);
-  const isNotionEmbed = params.get('embed') === 'notion';
+  const embedParam = (params.get('embed') ?? '').toLowerCase();
+  const isNotionEmbed = embedParam === 'notion';
+  const isAnyEmbed =
+    isNotionEmbed ||
+    embedParam === '1' ||
+    embedParam === 'true' ||
+    embedParam === 'site' ||
+    embedParam === 'portfolio';
   const themeParam = params.get('theme');
   const embedTheme = themeParam === 'dark' || themeParam === 'light' ? themeParam : null;
+  const langParam = params.get('lang');
+  const embedLocale: Locale | null =
+    langParam === 'en' || langParam === 'id' || langParam === 'jp' ? langParam : null;
   const rawToken = params.get('token') ?? '';
 
   // Always remove any token parameter from browser URL immediately so it never persists in history or Referer headers
@@ -186,7 +204,7 @@ function resolveEmbedConfig(): {
   const embedToken =
     isNotionEmbed && rawToken.length > 0 && rawToken.length <= 256 ? rawToken : '';
 
-  return { isNotionEmbed, embedTheme, embedToken };
+  return { isNotionEmbed, isAnyEmbed, embedTheme, embedLocale, embedToken };
 }
 
 export default function App() {
@@ -196,13 +214,13 @@ export default function App() {
 
   const [isDark, setIsDark] = useState(embedConfig.embedTheme !== 'light');
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [locale, setLocale] = useState<Locale>('en');
+  const [locale, setLocale] = useState<Locale>(embedConfig.embedLocale ?? 'en');
   const [activeRoute, setActiveRoute] = useState<SeoRouteId>(initialLocation.route);
   const [attemptedPath, setAttemptedPath] = useState<string>(initialLocation.rawPath);
   const [viewMode, setViewMode] = useState<ViewMode>(initialMode);
   // Desktop Console Mode opens lightweight V2 Glyph Boot Portal on root Overview; Mobile Brief, embeds & deep links skip boot
   const [showOnboarding, setShowOnboarding] = useState<boolean>(
-    !embedConfig.isNotionEmbed && initialMode === 'console' && initialLocation.route === 'overview'
+    !embedConfig.isAnyEmbed && initialMode === 'console' && initialLocation.route === 'overview'
   );
   const [onboardingExiting, setOnboardingExiting] = useState(false);
   const [inquiryModalOpen, setInquiryModalOpen] = useState(false);
@@ -315,7 +333,7 @@ export default function App() {
 
   // Procedural Deep Space Ambient Background SFX strictly on Onboarding, fading out cleanly into Overview
   useEffect(() => {
-    if (embedConfig.isNotionEmbed) return;
+    if (embedConfig.isAnyEmbed) return;
     const shouldPlayAmbient =
       showOnboarding && viewMode === 'console' && !onboardingExiting && soundEnabled;
     if (shouldPlayAmbient) {
@@ -323,7 +341,7 @@ export default function App() {
     } else {
       fadeOutSpaceAmbient(onboardingExiting ? 1.85 : 0.65);
     }
-  }, [soundEnabled, showOnboarding, viewMode, onboardingExiting, embedConfig.isNotionEmbed]);
+  }, [soundEnabled, showOnboarding, viewMode, onboardingExiting, embedConfig.isAnyEmbed]);
 
   useEffect(() => {
     return () => {
@@ -1674,16 +1692,16 @@ export default function App() {
                 {/* SECTION 4: Collaboration · Automated Mail Dispatch */}
                 <section id="studio" className="mt-28 lg:mt-36">
                   <ScrollReveal>
-                    <div className="grid grid-cols-1 gap-10 rounded-none border border-[#141413]/25 bg-[#FAF8F3] p-7 sm:p-10 lg:grid-cols-12 lg:p-12 dark:border-white/20 dark:bg-[#0B0D12]">
+                    <div className="grid grid-cols-1 gap-12 rounded-none border border-[#141413]/25 bg-[#FAF8F3] p-8 sm:p-11 lg:grid-cols-12 lg:gap-16 lg:p-14 dark:border-white/20 dark:bg-[#0B0D12]">
                       <div className="flex flex-col justify-between lg:col-span-5">
                         <div>
                           <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#008A60] dark:text-[#34F5B5]">
                             {t.overview.studioEyebrow}
                           </p>
-                          <h2 className="mt-3 font-display text-[clamp(1.85rem,3vw,2.65rem)] font-extrabold uppercase leading-[1.06] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
+                          <h2 className="mt-3.5 font-display text-[clamp(1.85rem,3vw,2.65rem)] font-extrabold uppercase leading-[1.06] tracking-tight text-[#141413] [text-wrap:balance] dark:text-[#F4F1EA]">
                             {t.overview.studioTitle}
                           </h2>
-                          <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                          <p className="mt-5 max-w-[42ch] text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
                             {t.overview.studioBody}
                           </p>
 
@@ -1693,14 +1711,14 @@ export default function App() {
                               playKeyClick(soundEnabled);
                               setInquiryModalOpen(true);
                             }}
-                            className="press-scale subtle-neon-ring mt-7 inline-flex items-center gap-2 rounded-none border border-[#141413]/25 px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#141413] transition-colors hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/22 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] cursor-pointer"
+                            className="press-scale subtle-neon-ring mt-8 inline-flex items-center gap-2.5 rounded-none border border-[#141413]/25 px-5 py-3 font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[#141413] transition-colors hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/22 dark:text-[#F4F1EA] dark:hover:bg-[#F4F1EA] dark:hover:text-[#08090B] cursor-pointer"
                           >
                             <Mail className="h-3.5 w-3.5 text-[#008A60] dark:text-[#34F5B5]" strokeWidth={1.75} />
                             <span>{t.overview.openMailAutomation}</span>
                           </button>
                         </div>
 
-                        <div className="mt-8 space-y-1.5 border-t border-[#141413]/18 pt-6 text-xs text-[#76736B] dark:border-white/15 dark:text-[#848179]">
+                        <div className="mt-10 space-y-2 border-t border-[#141413]/18 pt-7 text-xs text-[#76736B] dark:border-white/15 dark:text-[#848179]">
                           <div className="font-mono font-bold text-[#141413] dark:text-[#F4F1EA]">
                             {SOCIAL_LINKS.email}
                           </div>
@@ -1709,186 +1727,188 @@ export default function App() {
                       </div>
 
                       <div className="lg:col-span-7">
-                        {formSubmitted ? (
-                          <div className="flex h-full min-h-[290px] flex-col items-start justify-between rounded-none border border-[#008A60] bg-[#008A60]/[0.06] p-6 sm:p-8 dark:border-[#34F5B5] dark:bg-[#34F5B5]/[0.07]">
-                            <div className="w-full">
-                              <CheckCircle2 className="h-7 w-7 text-[#008A60] dark:text-[#34F5B5]" />
-                              <h3 className="mt-4 font-display text-2xl font-extrabold uppercase text-[#141413] dark:text-[#F4F1EA]">
-                                {t.inquiry.sentTitle} {name}.
-                              </h3>
-                              <p className="mt-2 max-w-[50ch] text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
-                                {t.inquiry.sentBody}
-                              </p>
+                        <div className="w-full max-w-xl lg:ml-auto">
+                          {formSubmitted ? (
+                            <div className="flex h-full min-h-[300px] flex-col items-start justify-between rounded-none border border-[#008A60] bg-[#008A60]/[0.06] p-7 sm:p-9 dark:border-[#34F5B5] dark:bg-[#34F5B5]/[0.07]">
+                              <div className="w-full">
+                                <CheckCircle2 className="h-7 w-7 text-[#008A60] dark:text-[#34F5B5]" />
+                                <h3 className="mt-4 font-display text-2xl font-extrabold uppercase text-[#141413] dark:text-[#F4F1EA]">
+                                  {t.inquiry.sentTitle} {name}.
+                                </h3>
+                                <p className="mt-2.5 max-w-[46ch] text-sm leading-relaxed text-[#52504A] dark:text-[#B9B5AA]">
+                                  {t.inquiry.sentBody}
+                                </p>
 
-                              <pre className="mt-4 max-h-[150px] overflow-y-auto rounded-none border border-[#141413]/20 bg-[#F4F1EA] p-3 font-mono text-[11px] leading-relaxed text-[#141413] whitespace-pre-wrap dark:border-white/18 dark:bg-[#08090B] dark:text-[#D9D5CA]">
-                                {`Subject: ${inlineEmailPackage.subject}\n\n${inlineEmailPackage.body}`}
-                              </pre>
-                            </div>
-
-                            <div className="mt-5 flex flex-wrap items-center gap-2">
-                              <a
-                                href={inlineEmailPackage.mailtoHref}
-                                onClick={() => playKeyClick(soundEnabled)}
-                                className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-none border border-[#141413] bg-[#141413] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F1EA] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B]"
-                              >
-                                <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                <span>{t.inquiry.launchMailApp}</span>
-                              </a>
-
-                              <a
-                                href={inlineEmailPackage.gmailHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() => playKeyClick(soundEnabled)}
-                                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-[#C9561E] bg-[#C9561E]/10 px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#C9561E] transition-colors hover:bg-[#C9561E] hover:text-[#F4F1EA] dark:border-[#F47C3C] dark:text-[#F47C3C] dark:hover:bg-[#F47C3C] dark:hover:text-[#08090B]"
-                              >
-                                <span>{t.inquiry.openGmail}</span>
-                                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-                              </a>
-
-                              <button
-                                type="button"
-                                onClick={handleCopyInlineMail}
-                                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-[#141413]/24 px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#141413] dark:border-white/22 dark:text-[#F4F1EA] cursor-pointer"
-                              >
-                                {copiedInlineMail ? (
-                                  <Check className="h-3.5 w-3.5 text-[#008A60] dark:text-[#34F5B5]" />
-                                ) : (
-                                  <Copy className="h-3.5 w-3.5" />
-                                )}
-                                <span>{copiedInlineMail ? t.inquiry.copiedLabel : t.inquiry.copyFormatted}</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  playKeyClick(soundEnabled);
-                                  setFormSubmitted(false);
-                                }}
-                                className="rounded-none px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA] cursor-pointer"
-                              >
-                                {t.inquiry.sendAnother}
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <form onSubmit={handleBriefSubmit} noValidate className="space-y-5">
-                            <div>
-                              <label className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#52504A] dark:text-[#B9B5AA]">
-                                {t.inquiry.focusLabel}
-                              </label>
-                              <div className="mt-2 flex flex-wrap gap-1.5">
-                                {t.inquiry.focusOptions.map((opt, idx) => (
-                                  <button
-                                    key={opt}
-                                    type="button"
-                                    onClick={() => {
-                                      playHoverTick(soundEnabled);
-                                      setSelectedFocusIdx(idx);
-                                    }}
-                                    className={`press-scale rounded-none border px-3.5 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                                      selectedFocusIdx === idx
-                                        ? 'border-[#141413] bg-[#141413] text-[#F4F1EA] dark:border-[#F47C3C] dark:bg-[#F47C3C] dark:text-[#08090B]'
-                                        : 'border-[#141413]/20 bg-[#F4F1EA] text-[#52504A] hover:border-[#141413] hover:text-[#141413] dark:border-white/18 dark:bg-[#08090B] dark:text-[#9A9891] dark:hover:border-white dark:hover:text-[#F4F1EA]'
-                                    }`}
-                                  >
-                                    {opt}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                              <div>
-                                <label
-                                  htmlFor="brief-name"
-                                  className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#52504A] dark:text-[#B9B5AA]"
-                                >
-                                  {t.inquiry.nameLabel}
-                                </label>
-                                <input
-                                  id="brief-name"
-                                  name="name"
-                                  type="text"
-                                  autoComplete="name"
-                                  value={name}
-                                  onChange={(e) => setName(e.target.value)}
-                                  aria-invalid={Boolean(formError && !name.trim())}
-                                  aria-describedby={formError ? 'brief-form-error' : undefined}
-                                  placeholder={t.inquiry.namePlaceholder}
-                                  className="subtle-neon-ring mt-1.5 w-full rounded-none border border-[#141413]/24 bg-[#F4F1EA] px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
-                                />
+                                <pre className="mt-5 max-h-[150px] overflow-y-auto rounded-none border border-[#141413]/20 bg-[#F4F1EA] p-4 font-mono text-[11px] leading-relaxed text-[#141413] whitespace-pre-wrap dark:border-white/18 dark:bg-[#08090B] dark:text-[#D9D5CA]">
+                                  {`Subject: ${inlineEmailPackage.subject}\n\n${inlineEmailPackage.body}`}
+                                </pre>
                               </div>
 
-                              <div>
-                                <label
-                                  htmlFor="brief-email"
-                                  className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#52504A] dark:text-[#B9B5AA]"
+                              <div className="mt-7 flex flex-wrap items-center gap-3">
+                                <a
+                                  href={inlineEmailPackage.mailtoHref}
+                                  onClick={() => playKeyClick(soundEnabled)}
+                                  className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-none border border-[#141413] bg-[#141413] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F1EA] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B]"
                                 >
-                                  {t.inquiry.emailLabel}
-                                </label>
-                                <input
-                                  id="brief-email"
-                                  name="email"
-                                  type="email"
-                                  inputMode="email"
-                                  autoComplete="email"
-                                  value={email}
-                                  onChange={(e) => setEmail(e.target.value)}
-                                  aria-invalid={Boolean(
-                                    formError && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+                                  <Send className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                  <span>{t.inquiry.launchMailApp}</span>
+                                </a>
+
+                                <a
+                                  href={inlineEmailPackage.gmailHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={() => playKeyClick(soundEnabled)}
+                                  className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-[#C9561E] bg-[#C9561E]/10 px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#C9561E] transition-colors hover:bg-[#C9561E] hover:text-[#F4F1EA] dark:border-[#F47C3C] dark:text-[#F47C3C] dark:hover:bg-[#F47C3C] dark:hover:text-[#08090B]"
+                                >
+                                  <span>{t.inquiry.openGmail}</span>
+                                  <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                </a>
+
+                                <button
+                                  type="button"
+                                  onClick={handleCopyInlineMail}
+                                  className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-[#141413]/24 px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#141413] dark:border-white/22 dark:text-[#F4F1EA] cursor-pointer"
+                                >
+                                  {copiedInlineMail ? (
+                                    <Check className="h-3.5 w-3.5 text-[#008A60] dark:text-[#34F5B5]" />
+                                  ) : (
+                                    <Copy className="h-3.5 w-3.5" />
                                   )}
-                                  aria-describedby={formError ? 'brief-form-error' : undefined}
-                                  placeholder={t.inquiry.emailPlaceholder}
-                                  className="subtle-neon-ring mt-1.5 w-full rounded-none border border-[#141413]/24 bg-[#F4F1EA] px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
-                                />
+                                  <span>{copiedInlineMail ? t.inquiry.copiedLabel : t.inquiry.copyFormatted}</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playKeyClick(soundEnabled);
+                                    setFormSubmitted(false);
+                                  }}
+                                  className="rounded-none px-3.5 py-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#52504A] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F1EA] cursor-pointer"
+                                >
+                                  {t.inquiry.sendAnother}
+                                </button>
                               </div>
                             </div>
+                          ) : (
+                            <form onSubmit={handleBriefSubmit} noValidate className="space-y-7">
+                              <div>
+                                <label className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#52504A] dark:text-[#B9B5AA]">
+                                  {t.inquiry.focusLabel}
+                                </label>
+                                <div className="mt-3 flex flex-wrap gap-2.5">
+                                  {t.inquiry.focusOptions.map((opt, idx) => (
+                                    <button
+                                      key={opt}
+                                      type="button"
+                                      onClick={() => {
+                                        playHoverTick(soundEnabled);
+                                        setSelectedFocusIdx(idx);
+                                      }}
+                                      className={`press-scale rounded-none border px-4 py-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                                        selectedFocusIdx === idx
+                                          ? 'border-[#141413] bg-[#141413] text-[#F4F1EA] dark:border-[#F47C3C] dark:bg-[#F47C3C] dark:text-[#08090B]'
+                                          : 'border-[#141413]/20 bg-[#F4F1EA] text-[#52504A] hover:border-[#141413] hover:text-[#141413] dark:border-white/18 dark:bg-[#08090B] dark:text-[#9A9891] dark:hover:border-white dark:hover:text-[#F4F1EA]'
+                                      }`}
+                                    >
+                                      {opt}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
 
-                            <div>
-                              <label
-                                htmlFor="brief-details"
-                                className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#52504A] dark:text-[#B9B5AA]"
-                              >
-                                {t.inquiry.outlineLabel}
-                              </label>
-                              <textarea
-                                id="brief-details"
-                                name="brief"
-                                rows={3}
-                                value={brief}
-                                onChange={(e) => setBrief(e.target.value)}
-                                aria-invalid={Boolean(formError && brief.trim().length < 10)}
-                                aria-describedby={formError ? 'brief-form-error' : undefined}
-                                placeholder={t.inquiry.outlinePlaceholder}
-                                className="subtle-neon-ring mt-1.5 w-full resize-none rounded-none border border-[#141413]/24 bg-[#F4F1EA] px-4 py-2.5 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
-                              />
-                            </div>
+                              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                                <div>
+                                  <label
+                                    htmlFor="brief-name"
+                                    className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#52504A] dark:text-[#B9B5AA]"
+                                  >
+                                    {t.inquiry.nameLabel}
+                                  </label>
+                                  <input
+                                    id="brief-name"
+                                    name="name"
+                                    type="text"
+                                    autoComplete="name"
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                    aria-invalid={Boolean(formError && !name.trim())}
+                                    aria-describedby={formError ? 'brief-form-error' : undefined}
+                                    placeholder={t.inquiry.namePlaceholder}
+                                    className="subtle-neon-ring mt-2.5 w-full rounded-none border border-[#141413]/24 bg-[#F4F1EA] px-4 py-3 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+                                  />
+                                </div>
 
-                            {formError && (
-                              <p
-                                id="brief-form-error"
-                                role="alert"
-                                className="font-mono text-xs font-semibold text-[#B91C1C] dark:text-[#F87171]"
-                              >
-                                {formError}
-                              </p>
-                            )}
+                                <div>
+                                  <label
+                                    htmlFor="brief-email"
+                                    className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#52504A] dark:text-[#B9B5AA]"
+                                  >
+                                    {t.inquiry.emailLabel}
+                                  </label>
+                                  <input
+                                    id="brief-email"
+                                    name="email"
+                                    type="email"
+                                    inputMode="email"
+                                    autoComplete="email"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    aria-invalid={Boolean(
+                                      formError && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+                                    )}
+                                    aria-describedby={formError ? 'brief-form-error' : undefined}
+                                    placeholder={t.inquiry.emailPlaceholder}
+                                    className="subtle-neon-ring mt-2.5 w-full rounded-none border border-[#141413]/24 bg-[#F4F1EA] px-4 py-3 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+                                  />
+                                </div>
+                              </div>
 
-                            <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-                              <span className="font-mono text-[11px] text-[#76736B] dark:text-[#848179]">
-                                {t.inquiry.noSpamNote}
-                              </span>
-                              <button
-                                type="submit"
-                                className="press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-none border border-[#141413] bg-[#141413] px-5 py-3 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#F4F1EA] transition-colors hover:bg-[#008A60] hover:border-[#008A60] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#F4F1EA] dark:hover:border-[#F4F1EA] whitespace-nowrap cursor-pointer"
-                              >
-                                <AsciiHoverText text={t.inquiry.sendBrief} />
-                                <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
-                              </button>
-                            </div>
-                          </form>
-                        )}
+                              <div>
+                                <label
+                                  htmlFor="brief-details"
+                                  className="block font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#52504A] dark:text-[#B9B5AA]"
+                                >
+                                  {t.inquiry.outlineLabel}
+                                </label>
+                                <textarea
+                                  id="brief-details"
+                                  name="brief"
+                                  rows={4}
+                                  value={brief}
+                                  onChange={(e) => setBrief(e.target.value)}
+                                  aria-invalid={Boolean(formError && brief.trim().length < 10)}
+                                  aria-describedby={formError ? 'brief-form-error' : undefined}
+                                  placeholder={t.inquiry.outlinePlaceholder}
+                                  className="subtle-neon-ring mt-2.5 w-full resize-none rounded-none border border-[#141413]/24 bg-[#F4F1EA] px-4 py-3 text-base text-[#141413] placeholder:text-[#8E8A80] sm:text-sm dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:placeholder:text-[#666A73]"
+                                />
+                              </div>
+
+                              {formError && (
+                                <p
+                                  id="brief-form-error"
+                                  role="alert"
+                                  className="font-mono text-xs font-semibold text-[#B91C1C] dark:text-[#F87171]"
+                                >
+                                  {formError}
+                                </p>
+                              )}
+
+                              <div className="flex flex-col gap-4 border-t border-[#141413]/14 pt-6 sm:flex-row sm:items-center sm:justify-between sm:gap-6 dark:border-white/12">
+                                <span className="max-w-[32ch] font-mono text-[11px] leading-relaxed text-[#76736B] dark:text-[#848179]">
+                                  {t.inquiry.noSpamNote}
+                                </span>
+                                <button
+                                  type="submit"
+                                  className="press-scale subtle-neon-ring hero-skew-btn inline-flex shrink-0 items-center justify-center gap-2 rounded-none border border-[#141413] bg-[#141413] px-6 py-3.5 font-mono text-xs font-bold uppercase tracking-[0.14em] text-[#F4F1EA] transition-colors hover:bg-[#008A60] hover:border-[#008A60] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#F4F1EA] dark:hover:border-[#F4F1EA] whitespace-nowrap cursor-pointer"
+                                >
+                                  <AsciiHoverText text={t.inquiry.sendBrief} />
+                                  <ArrowUpRight className="h-4 w-4" strokeWidth={1.75} />
+                                </button>
+                              </div>
+                            </form>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </ScrollReveal>

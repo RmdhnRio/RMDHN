@@ -2432,7 +2432,7 @@ export function NeuralKnowledgeGraph({
 
         {/* Top-Left Minimal Navigation & Live Context */}
         <div
-          className={`pointer-events-none fixed left-4 top-4 z-20 flex flex-wrap items-center gap-2.5 sm:left-6 sm:top-5 ${hudRevealClass}`}
+          className={`pointer-events-none fixed left-4 top-4 z-20 flex flex-wrap items-center gap-3 sm:left-6 sm:top-5 ${hudRevealClass}`}
         >
           {onExitFullscreen && (
             <button
@@ -2441,15 +2441,15 @@ export function NeuralKnowledgeGraph({
                 playKeyClick(soundEnabled);
                 onExitFullscreen();
               }}
-              className="pointer-events-auto press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-xl border border-white/12 bg-[#070B12]/90 px-3.5 py-2 font-mono text-xs font-semibold text-[#F4F1EA] backdrop-blur-sm transition-colors hover:border-[#34F5B5]/55 hover:text-[#34F5B5] whitespace-nowrap cursor-pointer"
+              className="pointer-events-auto press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-none border border-white/20 bg-[#070B12]/92 px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[#F4F1EA] backdrop-blur-sm transition-colors hover:border-[#34F5B5] hover:text-[#34F5B5] whitespace-nowrap cursor-pointer"
             >
-              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.85} />
               <span>{c.backToNotes}</span>
             </button>
           )}
 
-          <div className="pointer-events-auto hidden items-center gap-2 rounded-xl border border-white/10 bg-[#070B12]/88 px-3.5 py-2 font-mono text-[11px] text-[#9A9891] backdrop-blur-sm sm:inline-flex">
-            <span className="font-semibold text-[#34F5B5]">
+          <div className="pointer-events-auto hidden items-center gap-2 rounded-none border border-white/16 bg-[#070B12]/90 px-4 py-2.5 font-mono text-[11px] text-[#9A9891] backdrop-blur-sm sm:inline-flex">
+            <span className="font-bold uppercase tracking-[0.08em] text-[#34F5B5]">
               {dataset === 'notion'
                 ? notionData.source === 'notion-live'
                   ? c.liveLabel
@@ -2476,11 +2476,11 @@ export function NeuralKnowledgeGraph({
                 playHoverTick(soundEnabled);
                 focusStarNode(null);
               }}
-              className="pointer-events-auto press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl border border-[#34F5B5]/35 bg-[#34F5B5]/14 px-3 py-2 font-mono text-[11px] font-semibold text-[#34F5B5] backdrop-blur-sm transition-colors hover:bg-[#34F5B5]/20 whitespace-nowrap cursor-pointer"
+              className="pointer-events-auto press-scale subtle-neon-ring inline-flex items-center gap-2 rounded-none border border-[#34F5B5]/50 bg-[#34F5B5]/14 px-3.5 py-2.5 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#34F5B5] backdrop-blur-sm transition-colors hover:bg-[#34F5B5]/22 whitespace-nowrap cursor-pointer"
             >
-              <Crosshair className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <Crosshair className="h-3.5 w-3.5" strokeWidth={1.85} />
               <span>{c.clearFocus}</span>
-              <span className="text-[10px] opacity-70">(Esc)</span>
+              <span className="text-[10px] opacity-75">(Esc)</span>
             </button>
           )}
         </div>
@@ -2488,7 +2488,7 @@ export function NeuralKnowledgeGraph({
         {/* Right-Side Vertical Control Dock (Dataset + Filters + Sync + Zoom + Reset) */}
         <aside
           aria-label="Graph filters and controls"
-          className={`fixed right-3 top-1/2 z-20 flex max-h-[calc(100dvh-5rem)] w-[138px] -translate-y-1/2 flex-col gap-2 overflow-y-auto overscroll-contain rounded-[20px] border border-white/10 bg-[#070B12]/90 p-2 backdrop-blur-sm sm:right-5 sm:w-[162px] ${
+          className={`fixed right-3 top-1/2 z-20 flex max-h-[calc(100dvh-5rem)] w-[144px] -translate-y-1/2 flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-none border border-white/18 bg-[#070B12]/92 p-2.5 backdrop-blur-sm sm:right-5 sm:w-[170px] ${
             hudHidden
               ? 'opacity-0 translate-x-3 pointer-events-none'
               : entranceStage === 'zooming'
@@ -2497,15 +2497,15 @@ export function NeuralKnowledgeGraph({
           }`}
         >
           {/* Authentic Notion ~日記毎日 Header */}
-          <div className="px-2 py-1 font-mono text-[11px] font-semibold text-[#34F5B5] truncate">
+          <div className="px-2 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#34F5B5] truncate">
             {c.notionShort}
           </div>
 
-          <div className="h-px w-full bg-white/10" />
+          <div className="h-px w-full bg-white/12" />
 
           {/* Vertical Filter Buttons */}
-          <div className="flex flex-col gap-1">
-            <span className="px-2 pt-0.5 font-mono text-[10px] font-medium text-[#767A84]">
+          <div className="flex flex-col gap-1.5">
+            <span className="px-2 pt-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#767A84]">
               {c.filtersLabel}
             </span>
             {['all', ...notionData.categories].map((ctxName) => {
@@ -2519,10 +2519,10 @@ export function NeuralKnowledgeGraph({
                     setSelectedContext(ctxName);
                   }}
                   title={ctxName === 'all' ? c.allContexts : ctxName}
-                  className={`press-scale rounded-[10px] px-2.5 py-1.5 text-left font-mono text-[11px] font-medium transition-colors whitespace-nowrap truncate cursor-pointer ${
+                  className={`press-scale rounded-none border px-2.5 py-1.5 text-left font-mono text-[11px] font-semibold transition-colors whitespace-nowrap truncate cursor-pointer ${
                     active
-                      ? 'bg-white/14 text-[#34F5B5]'
-                      : 'text-[#9A9891] hover:bg-white/[0.05] hover:text-[#F4F1EA]'
+                      ? 'border-[#34F5B5] bg-[#34F5B5]/16 text-[#34F5B5]'
+                      : 'border-transparent text-[#9A9891] hover:border-white/16 hover:bg-white/[0.04] hover:text-[#F4F1EA]'
                   }`}
                 >
                   {ctxName === 'all' ? c.allContexts : ctxName}
@@ -2531,11 +2531,11 @@ export function NeuralKnowledgeGraph({
             })}
           </div>
 
-          <div className="h-px w-full bg-white/10" />
+          <div className="h-px w-full bg-white/12" />
 
           {/* Vertical Action Controls: Sync, Zoom In, Zoom %, Zoom Out, Reset */}
-          <div className="flex flex-col gap-1">
-            <span className="px-2 pt-0.5 font-mono text-[10px] font-medium text-[#767A84]">
+          <div className="flex flex-col gap-1.5">
+            <span className="px-2 pt-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#767A84]">
               {c.controlsLabel}
             </span>
 
@@ -2547,7 +2547,7 @@ export function NeuralKnowledgeGraph({
                   playKeyClick(soundEnabled);
                   void fetchLiveNotionGraph(true);
                 }}
-                className="press-scale subtle-neon-ring inline-flex items-center justify-between rounded-[11px] border border-white/10 bg-white/[0.03] px-2.5 py-2 font-mono text-[11px] font-medium text-[#F4F1EA] transition-colors hover:border-[#34F5B5]/50 hover:text-[#34F5B5] disabled:opacity-50 cursor-pointer"
+                className="press-scale subtle-neon-ring inline-flex items-center justify-between rounded-none border border-white/16 bg-white/[0.03] px-2.5 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#F4F1EA] transition-colors hover:border-[#34F5B5] hover:text-[#34F5B5] disabled:opacity-50 cursor-pointer"
               >
                 <span>{c.refresh}</span>
                 <RefreshCw
@@ -2561,7 +2561,7 @@ export function NeuralKnowledgeGraph({
               type="button"
               onClick={() => handleZoomBy(0.2)}
               aria-label="Zoom in constellation"
-              className="press-scale subtle-neon-ring inline-flex items-center justify-between rounded-[11px] border border-white/10 bg-white/[0.03] px-2.5 py-2 font-mono text-[11px] font-medium text-[#F4F1EA] transition-colors hover:border-[#34F5B5]/50 hover:text-[#34F5B5] cursor-pointer"
+              className="press-scale subtle-neon-ring inline-flex items-center justify-between rounded-none border border-white/16 bg-white/[0.03] px-2.5 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#F4F1EA] transition-colors hover:border-[#34F5B5] hover:text-[#34F5B5] cursor-pointer"
             >
               <span>Zoom +</span>
               <ZoomIn className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -2575,7 +2575,7 @@ export function NeuralKnowledgeGraph({
               type="button"
               onClick={() => handleZoomBy(-0.2)}
               aria-label="Zoom out constellation"
-              className="press-scale subtle-neon-ring inline-flex items-center justify-between rounded-[11px] border border-white/10 bg-white/[0.03] px-2.5 py-2 font-mono text-[11px] font-medium text-[#F4F1EA] transition-colors hover:border-[#34F5B5]/50 hover:text-[#34F5B5] cursor-pointer"
+              className="press-scale subtle-neon-ring inline-flex items-center justify-between rounded-none border border-white/16 bg-white/[0.03] px-2.5 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#F4F1EA] transition-colors hover:border-[#34F5B5] hover:text-[#34F5B5] cursor-pointer"
             >
               <span>Zoom -</span>
               <ZoomOut className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -2584,7 +2584,7 @@ export function NeuralKnowledgeGraph({
             <button
               type="button"
               onClick={handleResetView}
-              className="press-scale subtle-neon-ring inline-flex items-center justify-between rounded-[11px] border border-white/10 bg-white/[0.03] px-2.5 py-2 font-mono text-[11px] font-medium text-[#F4F1EA] transition-colors hover:border-[#F47C3C]/50 hover:text-[#F47C3C] cursor-pointer"
+              className="press-scale subtle-neon-ring inline-flex items-center justify-between rounded-none border border-white/16 bg-white/[0.03] px-2.5 py-2 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#F4F1EA] transition-colors hover:border-[#F47C3C] hover:text-[#F47C3C] cursor-pointer"
             >
               <span>{c.reset}</span>
               <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -2595,7 +2595,7 @@ export function NeuralKnowledgeGraph({
         {/* Bottom-Left Focused Star / Constellation Inspector */}
         {activeNode && (
           <div
-            className={`fixed bottom-4 left-4 z-20 max-w-[calc(100vw-11rem)] rounded-[20px] border border-white/10 bg-[#070B12]/90 p-4 backdrop-blur-sm sm:bottom-5 sm:left-6 sm:max-w-[440px] ${
+            className={`fixed bottom-4 left-4 z-20 max-w-[calc(100vw-11rem)] rounded-none border border-white/18 bg-[#070B12]/92 p-5 backdrop-blur-sm sm:bottom-5 sm:left-6 sm:max-w-[448px] ${
               hudHidden
                 ? 'pointer-events-none opacity-0 translate-y-3'
                 : entranceStage === 'zooming'
@@ -2606,7 +2606,7 @@ export function NeuralKnowledgeGraph({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-                  <span className="font-semibold text-[#34F5B5]">{activeNode.label}</span>
+                  <span className="font-bold text-[#34F5B5]">{activeNode.label}</span>
                   {activeNode.meta?.hiragana && (
                     <span className="text-[#B9B5AA]">
                       ({activeNode.meta.hiragana}
@@ -2614,7 +2614,7 @@ export function NeuralKnowledgeGraph({
                     </span>
                   )}
                   {activeNode.meta?.jlpt && (
-                    <span className="font-semibold text-[#F47C3C]">{activeNode.meta.jlpt}</span>
+                    <span className="font-bold text-[#F47C3C]">{activeNode.meta.jlpt}</span>
                   )}
                   {(activeNode.group === 'kotoba' || activeNode.group === 'bunpou') &&
                     (activeNode.meta?.connectionCount ?? 0) >= 2 && (
@@ -2638,7 +2638,7 @@ export function NeuralKnowledgeGraph({
                     focusStarNode(null);
                   }}
                   aria-label={c.clearFocus}
-                  className="press-scale shrink-0 rounded-lg p-1 text-[#8B909C] transition-colors hover:bg-white/10 hover:text-[#F4F1EA] cursor-pointer"
+                  className="press-scale shrink-0 rounded-none border border-white/16 p-1.5 text-[#8B909C] transition-colors hover:border-white/40 hover:bg-white/10 hover:text-[#F4F1EA] cursor-pointer"
                 >
                   <X className="h-4 w-4" strokeWidth={1.75} />
                 </button>
@@ -2646,8 +2646,10 @@ export function NeuralKnowledgeGraph({
             </div>
 
             {connectedNeighbors.length > 0 && (
-              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2.5">
-                <span className="font-mono text-[10px] text-[#7E8490]">{c.connectedNodes}:</span>
+              <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-white/12 pt-3">
+                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#7E8490]">
+                  {c.connectedNodes}:
+                </span>
                 {connectedNeighbors.slice(0, 10).map((neighbor) => (
                   <button
                     key={neighbor.id}
@@ -2656,7 +2658,7 @@ export function NeuralKnowledgeGraph({
                       playHoverTick(soundEnabled);
                       focusStarNode(neighbor.id);
                     }}
-                    className="press-scale rounded-lg border border-white/12 bg-white/[0.04] px-2 py-0.5 font-mono text-[10.5px] text-[#EAE6DD] transition-colors hover:border-[#34F5B5]/60 hover:text-[#34F5B5] cursor-pointer"
+                    className="press-scale rounded-none border border-white/16 bg-white/[0.04] px-2.5 py-1 font-mono text-[10.5px] text-[#EAE6DD] transition-colors hover:border-[#34F5B5] hover:text-[#34F5B5] cursor-pointer"
                   >
                     {neighbor.label}
                   </button>
@@ -2665,7 +2667,7 @@ export function NeuralKnowledgeGraph({
             )}
 
             {(activeNode.noteId || safeNotionHref) && (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="mt-4 flex flex-wrap items-center gap-2.5">
                 {activeNode.noteId && (
                   <button
                     type="button"
@@ -2673,9 +2675,9 @@ export function NeuralKnowledgeGraph({
                       playKeyClick(soundEnabled);
                       onOpenNoteById(activeNode.noteId!);
                     }}
-                    className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl bg-[#34F5B5] px-3 py-1.5 text-xs font-semibold text-[#05080D] transition-colors hover:bg-[#57F9C4] whitespace-nowrap cursor-pointer"
+                    className="press-scale subtle-neon-ring hero-skew-btn inline-flex items-center gap-1.5 rounded-none border border-[#34F5B5] bg-[#34F5B5] px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#05080D] transition-colors hover:border-[#F4F1EA] hover:bg-[#F4F1EA] whitespace-nowrap cursor-pointer"
                   >
-                    <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <BookOpen className="h-3.5 w-3.5" strokeWidth={1.85} />
                     <span>{c.openNote}</span>
                   </button>
                 )}
@@ -2686,16 +2688,16 @@ export function NeuralKnowledgeGraph({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => playHoverTick(soundEnabled)}
-                    className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl border border-white/16 px-3 py-1.5 text-xs font-semibold text-[#F4F1EA] transition-colors hover:border-[#34F5B5] hover:text-[#34F5B5] whitespace-nowrap"
+                    className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-white/22 px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#F4F1EA] transition-colors hover:border-[#34F5B5] hover:text-[#34F5B5] whitespace-nowrap"
                   >
                     <span>{c.openNotion}</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.85} />
                   </a>
                 )}
               </div>
             )}
 
-            <p className="mt-2.5 hidden font-mono text-[10px] text-[#6B717D] sm:block">
+            <p className="mt-3 hidden font-mono text-[10px] text-[#6B717D] sm:block">
               {c.hintFullscreen}
             </p>
           </div>
@@ -2708,20 +2710,20 @@ export function NeuralKnowledgeGraph({
   // INLINE MODE (Inside /notes & Notion Embed)
   // ============================================================================
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Top Dataset Switcher + Graph Controls */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="space-y-1">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
             {!embedMode && (
-              <span className="font-mono text-[11px] font-semibold text-[#141413] dark:text-[#F4F1EA]">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#141413] dark:text-[#F4F1EA]">
                 {c.notionTab}
               </span>
             )}
 
             {dataset === 'notion' && (
               <span className="font-mono text-[11px] font-medium tabular-nums text-[#52504A] dark:text-[#9A9891]">
-                <span className="font-semibold text-[#008A60] dark:text-[#34F5B5]">
+                <span className="font-bold text-[#008A60] dark:text-[#34F5B5]">
                   {notionData.source === 'notion-live' ? c.liveLabel : c.pocLabel}
                 </span>
                 {' · '}
@@ -2737,7 +2739,7 @@ export function NeuralKnowledgeGraph({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {dataset === 'notion' && (
             <button
               type="button"
@@ -2746,11 +2748,11 @@ export function NeuralKnowledgeGraph({
                 playKeyClick(soundEnabled);
                 void fetchLiveNotionGraph(true);
               }}
-              className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-lg border border-[#141413]/14 px-2.5 py-1.5 font-mono text-[11px] font-medium text-[#141413] transition-colors hover:border-[#008A60] disabled:opacity-50 dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] cursor-pointer"
+              className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-[#141413]/22 bg-[#F4F1EA] px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#141413] transition-colors hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] disabled:opacity-50 dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] dark:hover:text-[#34F5B5] cursor-pointer"
             >
               <RefreshCw
-                className={`h-3 w-3 ${syncing ? 'animate-spin' : ''}`}
-                strokeWidth={1.75}
+                className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`}
+                strokeWidth={1.85}
               />
               <span>{c.refresh}</span>
             </button>
@@ -2760,26 +2762,26 @@ export function NeuralKnowledgeGraph({
             type="button"
             onClick={() => handleZoomBy(0.15)}
             aria-label="Zoom in knowledge graph"
-            className="press-scale subtle-neon-ring inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#141413]/14 text-[#141413] transition-colors hover:border-[#008A60] dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] cursor-pointer"
+            className="press-scale subtle-neon-ring inline-flex h-9 w-9 items-center justify-center rounded-none border border-[#141413]/22 bg-[#F4F1EA] text-[#141413] transition-colors hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] dark:hover:text-[#34F5B5] cursor-pointer"
           >
-            <ZoomIn className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <ZoomIn className="h-3.5 w-3.5" strokeWidth={1.85} />
           </button>
 
           <button
             type="button"
             onClick={() => handleZoomBy(-0.15)}
             aria-label="Zoom out knowledge graph"
-            className="press-scale subtle-neon-ring inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#141413]/14 text-[#141413] transition-colors hover:border-[#008A60] dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] cursor-pointer"
+            className="press-scale subtle-neon-ring inline-flex h-9 w-9 items-center justify-center rounded-none border border-[#141413]/22 bg-[#F4F1EA] text-[#141413] transition-colors hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] dark:hover:text-[#34F5B5] cursor-pointer"
           >
-            <ZoomOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <ZoomOut className="h-3.5 w-3.5" strokeWidth={1.85} />
           </button>
 
           <button
             type="button"
             onClick={handleResetView}
-            className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-lg border border-[#141413]/14 px-2.5 py-1.5 font-mono text-[11px] font-medium text-[#141413] transition-colors hover:border-[#008A60] dark:border-white/14 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] whitespace-nowrap cursor-pointer"
+            className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-[#141413]/22 bg-[#F4F1EA] px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#141413] transition-colors hover:border-[#141413] hover:bg-[#141413] hover:text-[#F4F1EA] dark:border-white/20 dark:bg-[#08090B] dark:text-[#F4F1EA] dark:hover:border-[#F47C3C] dark:hover:text-[#F47C3C] whitespace-nowrap cursor-pointer"
           >
-            <RotateCcw className="h-3 w-3" strokeWidth={1.75} />
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.85} />
             <span>{c.reset}</span>
           </button>
 
@@ -2790,9 +2792,9 @@ export function NeuralKnowledgeGraph({
                 playKeyClick(soundEnabled);
                 onEnterFullscreen(dataset);
               }}
-              className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-lg bg-[#141413] px-3 py-1.5 font-mono text-[11px] font-semibold text-[#F4F1EA] transition-colors hover:bg-[#232321] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:bg-[#57F9C4] whitespace-nowrap cursor-pointer"
+              className="press-scale subtle-neon-ring hero-skew-btn inline-flex items-center gap-1.5 rounded-none border border-[#141413] bg-[#141413] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#F4F1EA] transition-colors hover:border-[#008A60] hover:bg-[#008A60] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:border-[#F4F1EA] dark:hover:bg-[#F4F1EA] whitespace-nowrap cursor-pointer"
             >
-              <Maximize2 className="h-3 w-3" strokeWidth={1.75} />
+              <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.9} />
               <span>{c.fullscreen}</span>
             </button>
           )}
@@ -2801,7 +2803,7 @@ export function NeuralKnowledgeGraph({
 
       {/* Dataset-Specific Filter Bar */}
       {dataset === 'notion' && notionData.categories.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {['all', ...notionData.categories].map((ctxName) => {
             const active = selectedContext === ctxName;
             return (
@@ -2812,10 +2814,10 @@ export function NeuralKnowledgeGraph({
                   playHoverTick(soundEnabled);
                   setSelectedContext(ctxName);
                 }}
-                className={`press-scale rounded-lg px-2.5 py-1 font-mono text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                className={`press-scale rounded-none border px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] transition-colors whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'bg-[#141413] text-[#F4F1EA] dark:bg-[#34F5B5] dark:text-[#08090B]'
-                    : 'border border-[#141413]/12 text-[#52504A] hover:text-[#141413] dark:border-white/12 dark:text-[#9A9891] dark:hover:text-[#F4F1EA]'
+                    ? 'border-[#141413] bg-[#141413] text-[#F4F1EA] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B]'
+                    : 'border-[#141413]/18 bg-[#F4F1EA] text-[#52504A] hover:border-[#141413] hover:text-[#141413] dark:border-white/16 dark:bg-[#08090B] dark:text-[#9A9891] dark:hover:border-white dark:hover:text-[#F4F1EA]'
                 }`}
               >
                 {ctxName === 'all' ? c.allContexts : ctxName}
@@ -2829,7 +2831,7 @@ export function NeuralKnowledgeGraph({
       {/* Interactive 2D Force Graph Viewport */}
       <div
         ref={containerRef}
-        className="lcd-grid-bg relative overflow-hidden rounded-[20px] border border-[#141413]/12 bg-[#ECE7DC]/70 dark:border-white/10 dark:bg-[#0A0D12]/90"
+        className="lcd-grid-bg relative overflow-hidden rounded-none border border-[#141413]/20 bg-[#ECE7DC]/75 dark:border-white/16 dark:bg-[#0A0D12]/92"
       >
         <canvas
           ref={canvasRef}
@@ -2838,48 +2840,48 @@ export function NeuralKnowledgeGraph({
         />
 
         {/* Inline Legend */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#141413]/10 bg-[#FAF8F3]/80 px-4 py-2.5 font-mono text-[10.5px] text-[#52504A] dark:border-white/10 dark:bg-[#0D1015]/85 dark:text-[#9A9891]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#141413]/14 bg-[#FAF8F3]/85 px-4 py-3 font-mono text-[10.5px] text-[#52504A] dark:border-white/12 dark:bg-[#0D1015]/88 dark:text-[#9A9891]">
           {dataset === 'notion' ? (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#141413] dark:bg-[#F4F1EA]" />
+                <span className="h-2 w-2 rounded-none bg-[#141413] dark:bg-[#F4F1EA]" />
                 {c.legendHub}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#008A60] dark:bg-[#34F5B5]" />
+                <span className="h-2 w-2 rounded-none bg-[#008A60] dark:bg-[#34F5B5]" />
                 {c.legendNikki}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#C9561E] dark:bg-[#F47C3C]" />
+                <span className="h-2 w-2 rounded-none bg-[#C9561E] dark:bg-[#F47C3C]" />
                 {c.legendKotoba}
               </span>
               {hasBunpouNodes && (
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-[#0284C7] dark:bg-[#38BDF8]" />
+                  <span className="h-2 w-2 rounded-none bg-[#0284C7] dark:bg-[#38BDF8]" />
                   {c.legendBunpou}
                 </span>
               )}
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full border border-[#008A60] bg-[#C9561E] dark:border-[#34F5B5] dark:bg-[#F47C3C]" />
+                <span className="h-2.5 w-2.5 rounded-none border border-[#008A60] bg-[#C9561E] dark:border-[#34F5B5] dark:bg-[#F47C3C]" />
                 {c.legendBridge}
               </span>
             </div>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#141413] dark:bg-[#F4F1EA]" />
+                <span className="h-2 w-2 rounded-none bg-[#141413] dark:bg-[#F4F1EA]" />
                 {c.legendCore}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#C9561E] dark:bg-[#F47C3C]" />
+                <span className="h-2 w-2 rounded-none bg-[#C9561E] dark:bg-[#F47C3C]" />
                 {c.legendTopic}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#008A60] dark:bg-[#34F5B5]" />
+                <span className="h-2 w-2 rounded-none bg-[#008A60] dark:bg-[#34F5B5]" />
                 {c.legendNote}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[#6E6B64] dark:bg-[#7C8594]" />
+                <span className="h-2 w-2 rounded-none bg-[#6E6B64] dark:bg-[#7C8594]" />
                 {c.legendSkill}
               </span>
             </div>
@@ -2894,10 +2896,10 @@ export function NeuralKnowledgeGraph({
 
       {/* Selected Node Inspector + Direct Backlink Navigation */}
       {activeNode && (
-        <div className="flex flex-col justify-between gap-4 rounded-[18px] border border-[#141413]/10 bg-[#FAF8F3]/75 p-4 sm:flex-row sm:items-start dark:border-white/10 dark:bg-[#0D1015]/85">
-          <div className="min-w-0 space-y-2">
+        <div className="flex flex-col justify-between gap-5 rounded-none border border-[#141413]/18 bg-[#FAF8F3] p-5 sm:flex-row sm:items-start dark:border-white/14 dark:bg-[#0B0E13]">
+          <div className="min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-              <span className="font-semibold text-[#008A60] dark:text-[#34F5B5]">
+              <span className="font-bold text-[#008A60] dark:text-[#34F5B5]">
                 {activeNode.label}
               </span>
               {activeNode.meta?.hiragana && (
@@ -2907,7 +2909,7 @@ export function NeuralKnowledgeGraph({
                 </span>
               )}
               {activeNode.meta?.jlpt && (
-                <span className="font-semibold text-[#C9561E] dark:text-[#F47C3C]">
+                <span className="font-bold text-[#C9561E] dark:text-[#F47C3C]">
                   {activeNode.meta.jlpt}
                 </span>
               )}
@@ -2925,8 +2927,8 @@ export function NeuralKnowledgeGraph({
             </p>
 
             {connectedNeighbors.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="font-mono text-[10px] text-[#76736B] dark:text-[#848179]">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#76736B] dark:text-[#848179]">
                   {c.connectedNodes}:
                 </span>
                 {connectedNeighbors.map((neighbor) => (
@@ -2937,7 +2939,7 @@ export function NeuralKnowledgeGraph({
                       playHoverTick(soundEnabled);
                       setActiveNodeId(neighbor.id);
                     }}
-                    className="press-scale rounded-md border border-[#141413]/12 px-2 py-0.5 font-mono text-[10.5px] text-[#141413] transition-colors hover:border-[#008A60] dark:border-white/12 dark:text-[#EAE6DD] dark:hover:border-[#34F5B5] cursor-pointer"
+                    className="press-scale rounded-none border border-[#141413]/18 bg-[#F4F1EA] px-2.5 py-1 font-mono text-[10.5px] text-[#141413] transition-colors hover:border-[#008A60] hover:text-[#008A60] dark:border-white/16 dark:bg-[#08090B] dark:text-[#EAE6DD] dark:hover:border-[#34F5B5] dark:hover:text-[#34F5B5] cursor-pointer"
                   >
                     {neighbor.label}
                   </button>
@@ -2946,7 +2948,7 @@ export function NeuralKnowledgeGraph({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 self-start">
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5 self-start">
             {activeNode.noteId && (
               <button
                 type="button"
@@ -2954,9 +2956,9 @@ export function NeuralKnowledgeGraph({
                   playKeyClick(soundEnabled);
                   onOpenNoteById(activeNode.noteId!);
                 }}
-                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl bg-[#141413] px-3.5 py-2 text-xs font-semibold text-[#F4F1EA] transition-colors hover:bg-[#232321] dark:bg-[#34F5B5] dark:text-[#08090B] whitespace-nowrap cursor-pointer"
+                className="press-scale subtle-neon-ring hero-skew-btn inline-flex items-center gap-1.5 rounded-none border border-[#141413] bg-[#141413] px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#F4F1EA] transition-colors hover:border-[#008A60] hover:bg-[#008A60] dark:border-[#34F5B5] dark:bg-[#34F5B5] dark:text-[#08090B] dark:hover:border-[#F4F1EA] dark:hover:bg-[#F4F1EA] whitespace-nowrap cursor-pointer"
               >
-                <BookOpen className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <BookOpen className="h-3.5 w-3.5" strokeWidth={1.85} />
                 <span>{c.openNote}</span>
               </button>
             )}
@@ -2967,10 +2969,10 @@ export function NeuralKnowledgeGraph({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => playHoverTick(soundEnabled)}
-                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-xl border border-[#141413]/16 px-3.5 py-2 text-xs font-semibold text-[#141413] transition-colors hover:border-[#008A60] hover:text-[#008A60] dark:border-white/16 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] dark:hover:text-[#34F5B5] whitespace-nowrap"
+                className="press-scale subtle-neon-ring inline-flex items-center gap-1.5 rounded-none border border-[#141413]/22 px-4 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#141413] transition-colors hover:border-[#008A60] hover:text-[#008A60] dark:border-white/22 dark:text-[#F4F1EA] dark:hover:border-[#34F5B5] dark:hover:text-[#34F5B5] whitespace-nowrap"
               >
                 <span>{c.openNotion}</span>
-                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.85} />
               </a>
             )}
           </div>
